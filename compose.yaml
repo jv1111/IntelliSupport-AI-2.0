@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: intellisupport_ai
+      POSTGRES_USER: intellisupport
+      POSTGRES_PASSWORD: intellisupport_dev
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - intellisupport_ai_postgres_data:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/001-user-business.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U intellisupport -d intellisupport_ai']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  intellisupport_ai_postgres_data:
