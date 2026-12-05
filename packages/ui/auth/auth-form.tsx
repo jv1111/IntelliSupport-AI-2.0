@@ -3,10 +3,13 @@
 import type { ReactNode, SubmitEventHandler } from 'react';
 import { ArrowRight, Eye, EyeOff, Lock, User } from 'lucide-react';
 
-import { Card } from './card';
-import { Button } from './button';
-import { Input } from './input';
-import { PasswordInput } from './password-input';
+import type { SignUpValues } from '@intellisupport/validations/auth';
+
+import { Card } from '../display/card';
+import { Button } from '../actions/button';
+import { Input } from '../forms/input';
+import { PasswordInput } from '../forms/password-input';
+import { SignUpForm } from './sign-up-form';
 
 export type AuthMode = 'signin' | 'signup';
 
@@ -18,6 +21,7 @@ export interface AuthFormProps {
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
+  onSignUpSubmit?: (values: SignUpValues) => void | Promise<void>;
   onGoogleAuth?: () => void;
   forgotPasswordLink?: ReactNode;
 }
@@ -30,6 +34,7 @@ export function AuthForm({
   onUsernameChange,
   onPasswordChange,
   onSubmit,
+  onSignUpSubmit,
   onGoogleAuth,
   forgotPasswordLink,
 }: AuthFormProps) {
@@ -85,7 +90,12 @@ export function AuthForm({
           fullWidth
           onClick={onGoogleAuth}
           leftIcon={
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
               <path
                 className="fill-google-blue"
                 d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.22z"
@@ -114,43 +124,55 @@ export function AuthForm({
           <div className="h-px flex-1 bg-border" />
         </div>
 
-        <form onSubmit={onSubmit} className="flex flex-col gap-5">
-          <Input
-            id="auth-username"
-            label="Username"
-            type="text"
-            value={username}
-            onChange={(event) => onUsernameChange(event.target.value)}
-            placeholder="Enter your username"
-            autoComplete="username"
-            leadingIcon={<User size={16} className="text-text-subtle" />}
-          />
+        {mode === 'signin' ? (
+          <form onSubmit={onSubmit} className="flex flex-col gap-5">
+            <Input
+              id="auth-username"
+              label="Username"
+              type="text"
+              value={username}
+              onChange={(event) => onUsernameChange(event.target.value)}
+              placeholder="Enter your username"
+              autoComplete="username"
+              leadingIcon={
+                <User size={16} className="text-text-subtle" />
+              }
+            />
 
-          <PasswordInput
-            id="auth-password"
-            label="Password"
-            labelAction={mode === 'signin' ? forgotPasswordLink : null}
-            value={password}
-            onChange={(event) => onPasswordChange(event.target.value)}
-            placeholder="Enter your password"
-            autoComplete={
-              mode === 'signin' ? 'current-password' : 'new-password'
-            }
-            leadingIcon={<Lock size={16} className="text-text-subtle" />}
-            showPasswordIcon={<Eye size={16} aria-hidden="true" />}
-            hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
-          />
+            <PasswordInput
+              id="auth-password"
+              label="Password"
+              labelAction={forgotPasswordLink}
+              value={password}
+              onChange={(event) => onPasswordChange(event.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              leadingIcon={
+                <Lock size={16} className="text-text-subtle" />
+              }
+              showPasswordIcon={
+                <Eye size={16} aria-hidden="true" />
+              }
+              hidePasswordIcon={
+                <EyeOff size={16} aria-hidden="true" />
+              }
+            />
 
-          <Button
-            type="submit"
-            variant="primary"
-            fullWidth
-            className="mt-2"
-            rightIcon={<ArrowRight size={16} aria-hidden="true" />}
-          >
-            <span>{mode === 'signin' ? 'Sign In' : 'Create Account'}</span>
-          </Button>
-        </form>
+            <Button
+              type="submit"
+              variant="primary"
+              fullWidth
+              className="mt-2"
+              rightIcon={
+                <ArrowRight size={16} aria-hidden="true" />
+              }
+            >
+              <span>Sign In</span>
+            </Button>
+          </form>
+        ) : (
+          <SignUpForm onSubmit={onSignUpSubmit} />
+        )}
 
         <p className="mt-6 text-center text-xs leading-[1.6] text-text-subtle">
           By continuing, you agree to IntelliSupport&apos;s{' '}

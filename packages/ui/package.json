@@ -13,6 +13,8 @@
     "@types/react": "^19.0.0"
   },
   "dependencies": {
-    "lucide-react": "catalog:"
+    "formik": "^2.4.9",
+    "lucide-react": "catalog:",
+    "@intellisupport/validations": "workspace:*"
   }
 }

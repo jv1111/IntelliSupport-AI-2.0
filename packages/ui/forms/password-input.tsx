@@ -1,6 +1,6 @@
 import { forwardRef, useState, type ReactNode } from 'react';
 
-import { Button } from './button';
+import { Button } from '../actions/button';
 import { Input, type InputProps } from './input';
 
 export interface PasswordInputProps extends Omit<
