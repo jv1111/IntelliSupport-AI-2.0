@@ -9,6 +9,19 @@
     "dev:api": "pnpm --filter api start:dev",
     "build:client": "pnpm --filter client build",
     "build:business": "pnpm --filter business build",
-    "build:api": "pnpm --filter api build"
+    "build:api": "pnpm --filter api build",
+    "lint": "eslint apps/business apps/client packages && pnpm --filter api lint",
+    "lint:fix": "eslint apps/business apps/client packages --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "format-fix-all": "prettier --write . && eslint apps/business apps/client packages --fix && pnpm --filter api exec oxlint --type-aware --fix src/ test/",
+    "check-all": "prettier --check . && pnpm lint"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "eslint-config-next": "16.5.0",
+    "eslint-config-prettier": "^10.1.9",
+    "prettier": "^3.10.2",
+    "prettier-plugin-tailwindcss": "^0.8.1"
   }
 }

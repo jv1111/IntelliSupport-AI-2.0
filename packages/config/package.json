@@ -1,0 +1,8 @@
+{
+  "name": "@intellisupport/config",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./postcss": "./postcss.config.mjs"
+  }
+}

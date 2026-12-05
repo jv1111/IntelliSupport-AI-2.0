@@ -1,6 +1,11 @@
+catalog:
+  '@tailwindcss/postcss': ^4.3.5
+  'lucide-react': ^1.87.0
+  tailwindcss: ^4.3.5
+
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 
 allowBuilds:
   sharp: false
