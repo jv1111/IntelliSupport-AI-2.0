@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import Link from 'next/link';
+import { useState, type SubmitEvent } from 'react';
 import { BookOpen, Package, Sparkles } from 'lucide-react';
 
 import { Badge, Brand, Feature, FeatureList } from '@intellisupport/ui';
@@ -12,7 +13,7 @@ export default function AuthPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
   };
 
@@ -81,6 +82,14 @@ export default function AuthPage() {
         onUsernameChange={setUsername}
         onPasswordChange={setPassword}
         onSubmit={handleSubmit}
+        forgotPasswordLink={
+          <Link
+            href="/auth/forgot-password"
+            className="text-xs font-medium text-brand-600 no-underline transition-colors duration-150 ease-in hover:text-brand-700 hover:underline"
+          >
+            Forgot password?
+          </Link>
+        }
       />
     </div>
   );

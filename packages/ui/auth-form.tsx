@@ -1,6 +1,6 @@
 'use client';
 
-import type { FormEventHandler } from 'react';
+import type { ReactNode, SubmitEventHandler } from 'react';
 import { ArrowRight, Eye, EyeOff, Lock, User } from 'lucide-react';
 
 import { Card } from './card';
@@ -17,8 +17,9 @@ export interface AuthFormProps {
   onModeChange: (mode: AuthMode) => void;
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
-  onSubmit: FormEventHandler<HTMLFormElement>;
+  onSubmit: SubmitEventHandler<HTMLFormElement>;
   onGoogleAuth?: () => void;
+  forgotPasswordLink?: ReactNode;
 }
 
 export function AuthForm({
@@ -30,6 +31,7 @@ export function AuthForm({
   onPasswordChange,
   onSubmit,
   onGoogleAuth,
+  forgotPasswordLink,
 }: AuthFormProps) {
   return (
     <section
@@ -127,16 +129,7 @@ export function AuthForm({
           <PasswordInput
             id="auth-password"
             label="Password"
-            labelAction={
-              mode === 'signin' ? (
-                <a
-                  href="#forgot-password"
-                  className="text-xs font-medium text-brand-600 no-underline transition-colors duration-150 ease-in hover:text-brand-700 hover:underline"
-                >
-                  Forgot password?
-                </a>
-              ) : null
-            }
+            labelAction={mode === 'signin' ? forgotPasswordLink : null}
             value={password}
             onChange={(event) => onPasswordChange(event.target.value)}
             placeholder="Enter your password"
