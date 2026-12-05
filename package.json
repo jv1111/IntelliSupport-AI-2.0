@@ -1,0 +1,14 @@
+{
+  "name": "intellisupport-ai",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev:client": "pnpm --filter client dev",
+    "dev:business": "pnpm --filter business dev",
+    "dev:api": "pnpm --filter api start:dev",
+    "build:client": "pnpm --filter client build",
+    "build:business": "pnpm --filter business build",
+    "build:api": "pnpm --filter api build"
+  }
+}
