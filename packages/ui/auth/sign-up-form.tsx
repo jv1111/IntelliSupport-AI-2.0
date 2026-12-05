@@ -20,9 +20,7 @@ const initialValues: SignUpValues = {
   password: '',
 };
 
-function validateSignUp(
-  values: SignUpValues,
-): FormikErrors<SignUpValues> {
+function validateSignUp(values: SignUpValues): FormikErrors<SignUpValues> {
   const result = signUpSchema.safeParse(values);
 
   if (result.success) {
@@ -33,10 +31,7 @@ function validateSignUp(
     (errors, issue) => {
       const field = issue.path[0];
 
-      if (
-        (field === 'username' || field === 'password') &&
-        !errors[field]
-      ) {
+      if ((field === 'username' || field === 'password') && !errors[field]) {
         errors[field] = issue.message;
       }
 
@@ -64,9 +59,7 @@ export function SignUpForm({ onSubmit }: SignUpFormProps) {
             type="text"
             placeholder="Enter your username"
             autoComplete="username"
-            leadingIcon={
-              <User size={16} className="text-text-subtle" />
-            }
+            leadingIcon={<User size={16} className="text-text-subtle" />}
           />
 
           <FormikInput
@@ -76,15 +69,9 @@ export function SignUpForm({ onSubmit }: SignUpFormProps) {
             type="password"
             placeholder="Enter your password"
             autoComplete="new-password"
-            leadingIcon={
-              <Lock size={16} className="text-text-subtle" />
-            }
-            showPasswordIcon={
-              <Eye size={16} aria-hidden="true" />
-            }
-            hidePasswordIcon={
-              <EyeOff size={16} aria-hidden="true" />
-            }
+            leadingIcon={<Lock size={16} className="text-text-subtle" />}
+            showPasswordIcon={<Eye size={16} aria-hidden="true" />}
+            hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
           />
 
           <Button
@@ -93,9 +80,7 @@ export function SignUpForm({ onSubmit }: SignUpFormProps) {
             fullWidth
             className="mt-2"
             disabled={isSubmitting}
-            rightIcon={
-              <ArrowRight size={16} aria-hidden="true" />
-            }
+            rightIcon={<ArrowRight size={16} aria-hidden="true" />}
           >
             <span>Create Account</span>
           </Button>

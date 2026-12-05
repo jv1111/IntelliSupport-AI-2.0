@@ -30,3 +30,5 @@ Thumbs.db
 .temp/
 
 /packages/validations/dist
+
+/apps/api/src/generated/prisma/

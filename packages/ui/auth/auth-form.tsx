@@ -90,12 +90,7 @@ export function AuthForm({
           fullWidth
           onClick={onGoogleAuth}
           leftIcon={
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 className="fill-google-blue"
                 d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.22z"
@@ -134,9 +129,7 @@ export function AuthForm({
               onChange={(event) => onUsernameChange(event.target.value)}
               placeholder="Enter your username"
               autoComplete="username"
-              leadingIcon={
-                <User size={16} className="text-text-subtle" />
-              }
+              leadingIcon={<User size={16} className="text-text-subtle" />}
             />
 
             <PasswordInput
@@ -147,15 +140,9 @@ export function AuthForm({
               onChange={(event) => onPasswordChange(event.target.value)}
               placeholder="Enter your password"
               autoComplete="current-password"
-              leadingIcon={
-                <Lock size={16} className="text-text-subtle" />
-              }
-              showPasswordIcon={
-                <Eye size={16} aria-hidden="true" />
-              }
-              hidePasswordIcon={
-                <EyeOff size={16} aria-hidden="true" />
-              }
+              leadingIcon={<Lock size={16} className="text-text-subtle" />}
+              showPasswordIcon={<Eye size={16} aria-hidden="true" />}
+              hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
             />
 
             <Button
@@ -163,9 +150,7 @@ export function AuthForm({
               variant="primary"
               fullWidth
               className="mt-2"
-              rightIcon={
-                <ArrowRight size={16} aria-hidden="true" />
-              }
+              rightIcon={<ArrowRight size={16} aria-hidden="true" />}
             >
               <span>Sign In</span>
             </Button>

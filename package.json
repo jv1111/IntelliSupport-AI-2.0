@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "format-fix-all": "prettier --write . && eslint apps/business apps/client packages --fix && pnpm --filter api exec oxlint --type-aware --fix src/ test/",
-    "check-all": "prettier --check . && pnpm lint"
+    "check-all": "prettier --check . && pnpm lint",
+    "test:api": "pnpm --filter api test"
   },
   "devDependencies": {
     "eslint": "^10.16.0",

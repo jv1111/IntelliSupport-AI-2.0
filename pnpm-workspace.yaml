@@ -8,5 +8,8 @@ packages:
   - 'packages/*'
 
 allowBuilds:
+  '@apollo/protobufjs': true
+  '@prisma/engines': true
+  prisma: true
   sharp: false
   unrs-resolver: false

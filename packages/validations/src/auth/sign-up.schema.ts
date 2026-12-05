@@ -1,10 +1,7 @@
 import { z } from 'zod';
 
 export const signUpSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(3, 'Username must be at least 3 characters'),
+  username: z.string().trim().min(3, 'Username must be at least 3 characters'),
   password: z
     .string()
     .regex(

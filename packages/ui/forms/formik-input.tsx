@@ -3,10 +3,7 @@
 import { useField } from 'formik';
 
 import { Input, type InputProps } from './input';
-import {
-  PasswordInput,
-  type PasswordInputProps,
-} from './password-input';
+import { PasswordInput, type PasswordInputProps } from './password-input';
 
 export interface FormikInputProps extends Omit<
   PasswordInputProps,
@@ -53,12 +50,5 @@ export function FormikInput({
     );
   }
 
-  return (
-    <Input
-      {...field}
-      {...inputProps}
-      type={type}
-      error={error}
-    />
-  );
+  return <Input {...field} {...inputProps} type={type} error={error} />;
 }
