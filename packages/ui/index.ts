@@ -1,29 +1,31 @@
 export { Button } from './actions/button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './actions/button';
-
+export { ActionMenu } from './actions/action-menu';
+export type {
+  ActionMenuItem,
+  ActionMenuItemVariant,
+  ActionMenuProps,
+} from './actions/action-menu';
+export { ConfirmationModal } from './actions/confirmation-modal';
+export type {
+  ConfirmationModalProps,
+  ConfirmationModalVariant,
+} from './actions/confirmation-modal';
 export { AuthForm } from './auth/auth-form';
 export type { AuthFormProps, AuthMode } from './auth/auth-form';
-
 export { Badge } from './display/badge';
 export type { BadgeProps, BadgeVariant } from './display/badge';
-
 export { Brand } from './display/brand';
 export type { BrandProps } from './display/brand';
-
 export { Card } from './display/card';
 export type { CardProps } from './display/card';
-
 export { Feature } from './features/feature';
 export type { FeatureProps } from './features/feature';
-
 export { FeatureList } from './features/feature-list';
 export type { FeatureListProps } from './features/feature-list';
-
 export { FormikInput } from './forms/formik-input';
 export type { FormikInputProps } from './forms/formik-input';
-
 export { Input } from './forms/input';
 export type { InputProps, InputSize } from './forms/input';
-
 export { PasswordInput } from './forms/password-input';
 export type { PasswordInputProps } from './forms/password-input';

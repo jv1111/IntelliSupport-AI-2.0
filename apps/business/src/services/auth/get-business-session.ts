@@ -1,59 +1,39 @@
 import { cookies } from 'next/headers';
 
+import { requestGraphQL } from '@/lib/graphql';
+import { BUSINESS_SESSION_COOKIE_NAME } from '@/lib/auth/session-cookie';
+
 type BusinessSessionUser = {
   id: string;
   username: string;
 };
 
-type SessionGraphQLResponse = {
-  data?: {
-    me?: BusinessSessionUser | null;
-  };
-  errors?: { message?: string }[];
+type BusinessSessionData = {
+  me?: BusinessSessionUser | null;
 };
-
-const isProduction = process.env.NODE_ENV === 'production';
-
-const SESSION_COOKIE_NAME = isProduction
-  ? '__Host-intellisupport-session'
-  : 'intellisupport-session';
 
 export async function getBusinessSession(): Promise<BusinessSessionUser | null> {
   const cookieStore = await cookies();
-  const sessionToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sessionToken = cookieStore.get(BUSINESS_SESSION_COOKIE_NAME)?.value;
 
   if (!sessionToken) {
     return null;
   }
 
-  try {
-    const response = await fetch(
-      process.env.GRAPHQL_API_URL ?? 'http://localhost:3002/graphql',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Cookie: `${SESSION_COOKIE_NAME}=${sessionToken}`,
-        },
-        body: JSON.stringify({
-          query: 'query BusinessSession { me { id username } }',
-        }),
-        cache: 'no-store',
-      },
-    );
+  const result = await requestGraphQL<BusinessSessionData>(
+    'query BusinessSession { me { id username } }',
+    {
+      cookie: `${BUSINESS_SESSION_COOKIE_NAME}=${sessionToken}`,
+    },
+  );
 
-    if (!response.ok) {
-      return null;
-    }
-
-    const payload = (await response.json()) as SessionGraphQLResponse;
-
-    if (payload.errors?.length) {
-      return null;
-    }
-
-    return payload.data?.me ?? null;
-  } catch {
+  if (!result.success || !result.response.ok) {
     return null;
   }
+
+  if (result.payload.errors?.length) {
+    return null;
+  }
+
+  return result.payload.data?.me ?? null;
 }

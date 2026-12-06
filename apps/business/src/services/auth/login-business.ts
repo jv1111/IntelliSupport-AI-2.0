@@ -2,74 +2,47 @@
 
 import { cookies } from 'next/headers';
 
-type LoginGraphQLResponse = {
-  data?: {
-    login?: {
-      user?: {
-        id: string;
-        username: string;
-      };
-      expiresAt?: string;
-    } | null;
-  };
-  errors?: { message?: string }[];
-};
+import { requestGraphQL } from '@/lib/graphql';
+import {
+  BUSINESS_SESSION_COOKIE_NAME,
+  BUSINESS_SESSION_COOKIE_OPTIONS,
+} from '@/lib/auth/session-cookie';
 
-const isProduction = process.env.NODE_ENV === 'production';
+interface LoginData {
+  login?: {
+    user?: {
+      id: string;
+      username: string;
+    };
+    expiresAt?: string;
+  } | null;
+}
 
-const SESSION_COOKIE_NAME = isProduction
-  ? '__Host-intellisupport-session'
-  : 'intellisupport-session';
-
-export async function loginBusinessAccount(input: {
+interface LoginInput {
   username: string;
   password: string;
-}) {
-  let response: Response;
+}
 
-  try {
-    response = await fetch(
-      process.env.GRAPHQL_API_URL ?? 'http://localhost:3002/graphql',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          query:
-            'mutation Login($input: LoginInput!) { login(input: $input) { user { id username } expiresAt } }',
-          variables: { input },
-        }),
-        cache: 'no-store',
-      },
-    );
-  } catch {
+export async function loginBusinessAccount(input: LoginInput) {
+  const result = await requestGraphQL<LoginData, { input: LoginInput }>(
+    'mutation Login($input: LoginInput!) { login(input: $input) { user { id username } expiresAt } }',
+    {
+      variables: { input },
+    },
+  );
+
+  if (!result.success) {
     return {
       success: false as const,
       message:
-        'Unable to connect to the authentication service. Please try again.',
+        result.reason === 'network'
+          ? 'Unable to connect to the authentication service. Please try again.'
+          : 'Unable to complete login. Please try again.',
     };
   }
 
-  let result: unknown;
+  const { response, payload } = result;
 
-  try {
-    result = await response.json();
-  } catch {
-    return {
-      success: false as const,
-      message: 'Unable to complete login. Please try again.',
-    };
-  }
-
-  if (typeof result !== 'object' || result === null) {
-    return {
-      success: false as const,
-      message: 'Unable to complete login. Please try again.',
-    };
-  }
-
-  const payload = result as LoginGraphQLResponse;
   const errors = (Array.isArray(payload.errors) ? payload.errors : [])
     .map((error) => error.message)
     .filter((message): message is string => Boolean(message));
@@ -113,7 +86,7 @@ export async function loginBusinessAccount(input: {
   const expiresAt = new Date(login.expiresAt);
 
   if (
-    cookieName !== SESSION_COOKIE_NAME ||
+    cookieName !== BUSINESS_SESSION_COOKIE_NAME ||
     !sessionToken ||
     Number.isNaN(expiresAt.getTime())
   ) {
@@ -126,11 +99,8 @@ export async function loginBusinessAccount(input: {
   try {
     const cookieStore = await cookies();
 
-    cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
-      path: '/',
+    cookieStore.set(BUSINESS_SESSION_COOKIE_NAME, sessionToken, {
+      ...BUSINESS_SESSION_COOKIE_OPTIONS,
       expires: expiresAt,
     });
   } catch {
