@@ -4,17 +4,47 @@ import Link from 'next/link';
 import { useState, type SubmitEvent } from 'react';
 import { BookOpen, Package, Sparkles } from 'lucide-react';
 
-import { Badge, Brand, Feature, FeatureList } from '@intellisupport/ui';
+import {
+  AuthForm,
+  Badge,
+  Brand,
+  Feature,
+  FeatureList,
+  type AuthFormProps,
+  type AuthMode,
+} from '@intellisupport/ui';
+import { registerBusinessAccount } from '@/services/auth/register-business';
 
-import { AuthForm, type AuthMode } from '@intellisupport/ui';
+type SignUpValues = Parameters<
+  NonNullable<AuthFormProps['onSignUpSubmit']>
+>[0];
 
 export default function AuthPage() {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+  };
+
+  const handleModeChange = (nextMode: AuthMode) => {
+    setSuccessMessage('');
+    setMode(nextMode);
+  };
+
+  const handleSignUpSubmit = async (values: SignUpValues) => {
+    const result = await registerBusinessAccount(values);
+
+    if (!result.success) {
+      throw new Error(result.message);
+    }
+
+    setUsername(result.username);
+    setPassword('');
+    setSuccessMessage('Account created. Sign in with your credentials.');
+    setMode('signin');
   };
 
   return (
@@ -78,10 +108,12 @@ export default function AuthPage() {
         mode={mode}
         username={username}
         password={password}
-        onModeChange={setMode}
+        onModeChange={handleModeChange}
         onUsernameChange={setUsername}
         onPasswordChange={setPassword}
         onSubmit={handleSubmit}
+        onSignUpSubmit={handleSignUpSubmit}
+        successMessage={successMessage}
         forgotPasswordLink={
           <Link
             href="/auth/forgot-password"

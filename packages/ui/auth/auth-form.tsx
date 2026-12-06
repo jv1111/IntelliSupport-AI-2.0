@@ -24,6 +24,7 @@ export interface AuthFormProps {
   onSignUpSubmit?: (values: SignUpValues) => void | Promise<void>;
   onGoogleAuth?: () => void;
   forgotPasswordLink?: ReactNode;
+  successMessage?: string;
 }
 
 export function AuthForm({
@@ -37,6 +38,7 @@ export function AuthForm({
   onSignUpSubmit,
   onGoogleAuth,
   forgotPasswordLink,
+  successMessage,
 }: AuthFormProps) {
   return (
     <section
@@ -118,6 +120,15 @@ export function AuthForm({
           <span>or continue with credentials</span>
           <div className="h-px flex-1 bg-border" />
         </div>
+
+        {mode === 'signin' && successMessage ? (
+          <p
+            role="status"
+            className="mb-5 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-700"
+          >
+            {successMessage}
+          </p>
+        ) : null}
 
         {mode === 'signin' ? (
           <form onSubmit={onSubmit} className="flex flex-col gap-5">

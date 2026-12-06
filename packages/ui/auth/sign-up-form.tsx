@@ -46,12 +46,25 @@ export function SignUpForm({ onSubmit }: SignUpFormProps) {
     <Formik
       initialValues={initialValues}
       validate={validateSignUp}
-      onSubmit={async (values) => {
-        await onSubmit?.(signUpSchema.parse(values));
+      onSubmit={async (values, { setStatus }) => {
+        setStatus(undefined);
+
+        try {
+          await onSubmit?.(signUpSchema.parse(values));
+        } catch (error) {
+          setStatus(
+            error instanceof Error
+              ? error.message
+              : 'Unable to create your account. Please try again.',
+          );
+        }
       }}
     >
-      {({ isSubmitting }) => (
-        <Form className="flex flex-col gap-5">
+      {({ isSubmitting, status, setStatus }) => (
+        <Form
+          className="flex flex-col gap-5"
+          onChange={() => setStatus(undefined)}
+        >
           <FormikInput
             id="auth-username"
             name="username"
@@ -73,6 +86,12 @@ export function SignUpForm({ onSubmit }: SignUpFormProps) {
             showPasswordIcon={<Eye size={16} aria-hidden="true" />}
             hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
           />
+
+          {typeof status === 'string' && status ? (
+            <p role="alert" className="text-xs text-feedback-danger-strong">
+              {status}
+            </p>
+          ) : null}
 
           <Button
             type="submit"
