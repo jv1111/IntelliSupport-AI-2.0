@@ -17,6 +17,8 @@
     "format-fix-all": "prettier --write . && eslint apps/business apps/client packages --fix && pnpm --filter api exec oxlint --type-aware --fix src/ test/",
     "check-all": "prettier --check . && pnpm lint",
     "test:api": "pnpm --filter api test",
+    "test:api:auth": "pnpm --filter api test -- test/auth.service.spec.ts",
+    "test:api:session": "pnpm --filter api test -- test/sessions.service.spec.ts",
     "test:e2eb": "pnpm --filter business test:e2e",
     "test:e2eb:register": "pnpm --filter business exec playwright test e2e/signup.spec.ts"
   },

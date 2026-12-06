@@ -2,18 +2,28 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { signUpSchema } from '@intellisupport/validations/auth';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUser } from './models/auth-user.model.js';
 import type { RegisterInput } from './dto/register.input.js';
+import type { LoginInput } from './dto/login.input.js';
 import { PasswordService } from './services/password.service.js';
+import { SessionsService } from '../sessions/sessions.service.js';
+
+export interface AuthenticatedLogin {
+  user: AuthUser;
+  sessionToken: string;
+  expiresAt: Date;
+}
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly sessionsService: SessionsService,
     private readonly passwordService: PasswordService,
   ) {}
 
@@ -51,5 +61,46 @@ export class AuthService {
 
       throw error;
     }
+  }
+
+  async login(input: LoginInput): Promise<AuthenticatedLogin> {
+    const username =
+      typeof input.username === 'string' ? input.username.trim() : '';
+    const password = typeof input.password === 'string' ? input.password : '';
+
+    if (!username) {
+      throw new BadRequestException('Username is required');
+    }
+
+    if (!password) {
+      throw new BadRequestException('Password is required');
+    }
+
+    const user = await this.prisma.userBusiness.findUnique({
+      where: { username },
+      select: { id: true, username: true, passwordHash: true },
+    });
+
+    if (
+      !user?.passwordHash ||
+      !(await this.passwordService.verifyPassword(password, user.passwordHash))
+    ) {
+      throw new UnauthorizedException('Invalid username or password');
+    }
+
+    const { sessionToken, expiresAt } =
+      await this.sessionsService.create({
+        type: 'business',
+        userId: user.id,
+      });
+
+    return {
+      user: {
+        id: user.id,
+        username: user.username ?? username,
+      },
+      sessionToken,
+      expiresAt,
+    };
   }
 }
