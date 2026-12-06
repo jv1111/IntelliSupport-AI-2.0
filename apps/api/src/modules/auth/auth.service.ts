@@ -88,11 +88,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid username or password');
     }
 
-    const { sessionToken, expiresAt } =
-      await this.sessionsService.create({
-        type: 'business',
-        userId: user.id,
-      });
+    const { sessionToken, expiresAt } = await this.sessionsService.create({
+      type: 'business',
+      userId: user.id,
+    });
 
     return {
       user: {

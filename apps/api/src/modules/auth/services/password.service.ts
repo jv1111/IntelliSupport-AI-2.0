@@ -7,7 +7,10 @@ export class PasswordService {
     return hash(password, 12);
   }
 
-  async verifyPassword(password: string, passwordHash: string): Promise<boolean> {
+  async verifyPassword(
+    password: string,
+    passwordHash: string,
+  ): Promise<boolean> {
     return compare(password, passwordHash);
   }
 }

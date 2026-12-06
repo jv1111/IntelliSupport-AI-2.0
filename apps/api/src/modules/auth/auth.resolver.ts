@@ -74,9 +74,7 @@ export class AuthResolver {
   }
 
   @Query(() => AuthUser, { nullable: true })
-  async me(
-    @Context() context: AuthGraphQLContext,
-  ): Promise<AuthUser | null> {
+  async me(@Context() context: AuthGraphQLContext): Promise<AuthUser | null> {
     const sessionToken = getSessionToken(context.req);
 
     if (!sessionToken) {
@@ -86,29 +84,21 @@ export class AuthResolver {
     const user = await this.sessionsService.validate(sessionToken);
 
     if (!user) {
-      context.res.clearCookie(
-        SESSION_COOKIE_NAME,
-        SESSION_COOKIE_OPTIONS,
-      );
+      context.res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
     }
 
     return user;
   }
 
   @Mutation(() => Boolean)
-  async logout(
-    @Context() context: AuthGraphQLContext,
-  ): Promise<boolean> {
+  async logout(@Context() context: AuthGraphQLContext): Promise<boolean> {
     const sessionToken = getSessionToken(context.req);
 
     if (sessionToken) {
       await this.sessionsService.revoke(sessionToken);
     }
 
-    context.res.clearCookie(
-      SESSION_COOKIE_NAME,
-      SESSION_COOKIE_OPTIONS,
-    );
+    context.res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
 
     return true;
   }

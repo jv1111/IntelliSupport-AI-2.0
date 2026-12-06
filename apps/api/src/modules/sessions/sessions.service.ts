@@ -5,8 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type SessionOwner =
-  | { type: 'business'; userId: string }
-  | { type: 'client'; userId: string };
+  { type: 'business'; userId: string } | { type: 'client'; userId: string };
 
 export interface CreatedSession {
   sessionToken: string;

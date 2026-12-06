@@ -20,8 +20,7 @@ export default defineConfig({
       env: { PORT: '3002' },
     },
     {
-      command:
-        'pnpm exec next dev --hostname localhost --port 3000',
+      command: 'pnpm exec next dev --hostname localhost --port 3000',
       url: `${baseURL}/auth`,
       reuseExistingServer: true,
       timeout: 120_000,

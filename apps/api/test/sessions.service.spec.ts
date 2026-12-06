@@ -47,11 +47,9 @@ describe('SessionsService', () => {
   const findUnique = vi.fn<FindSession>();
   const deleteMany = vi.fn<DeleteSessions>();
 
-  const service = new SessionsService(
-    {
-      session: { create, findUnique, deleteMany },
-    } as unknown as PrismaService,
-  );
+  const service = new SessionsService({
+    session: { create, findUnique, deleteMany },
+  } as unknown as PrismaService);
 
   beforeEach(() => {
     create.mockReset();
@@ -125,9 +123,7 @@ describe('SessionsService', () => {
 
     expect(findUnique).toHaveBeenCalledWith({
       where: {
-        tokenHash: createHash('sha256')
-          .update(sessionToken)
-          .digest('hex'),
+        tokenHash: createHash('sha256').update(sessionToken).digest('hex'),
       },
       select: {
         id: true,
@@ -182,9 +178,7 @@ describe('SessionsService', () => {
 
     expect(deleteMany).toHaveBeenCalledWith({
       where: {
-        tokenHash: createHash('sha256')
-          .update(sessionToken)
-          .digest('hex'),
+        tokenHash: createHash('sha256').update(sessionToken).digest('hex'),
       },
     });
   });

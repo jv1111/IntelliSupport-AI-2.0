@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, type SubmitEvent } from 'react';
 import { BookOpen, Package, Sparkles } from 'lucide-react';
 
@@ -14,23 +15,36 @@ import {
   type AuthMode,
 } from '@intellisupport/ui';
 import { registerBusinessAccount } from '@/services/auth/register-business';
+import { loginBusinessAccount } from '@/services/auth/login-business';
 
-type SignUpValues = Parameters<
-  NonNullable<AuthFormProps['onSignUpSubmit']>
->[0];
+type SignUpValues = Parameters<NonNullable<AuthFormProps['onSignUpSubmit']>>[0];
 
 export default function AuthPage() {
+  const router = useRouter();
   const [mode, setMode] = useState<AuthMode>('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
+  const handleSignInSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setErrorMessage('');
+
+    const result = await loginBusinessAccount({ username, password });
+
+    if (!result.success) {
+      setErrorMessage(result.message);
+      return;
+    }
+
+    setPassword('');
+    router.replace('/');
   };
 
   const handleModeChange = (nextMode: AuthMode) => {
     setSuccessMessage('');
+    setErrorMessage('');
     setMode(nextMode);
   };
 
@@ -104,25 +118,36 @@ export default function AuthPage() {
         </div>
       </section>
 
-      <AuthForm
-        mode={mode}
-        username={username}
-        password={password}
-        onModeChange={handleModeChange}
-        onUsernameChange={setUsername}
-        onPasswordChange={setPassword}
-        onSubmit={handleSubmit}
-        onSignUpSubmit={handleSignUpSubmit}
-        successMessage={successMessage}
-        forgotPasswordLink={
-          <Link
-            href="/auth/forgot-password"
-            className="text-xs font-medium text-brand-600 no-underline transition-colors duration-150 ease-in hover:text-brand-700 hover:underline"
+      <div className="relative flex min-h-screen items-center justify-center bg-canvas">
+        {errorMessage ? (
+          <p
+            role="alert"
+            className="absolute top-4 left-1/2 z-10 w-[min(90%,28rem)] -translate-x-1/2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
-            Forgot password?
-          </Link>
-        }
-      />
+            {errorMessage}
+          </p>
+        ) : null}
+
+        <AuthForm
+          mode={mode}
+          username={username}
+          password={password}
+          onModeChange={handleModeChange}
+          onUsernameChange={setUsername}
+          onPasswordChange={setPassword}
+          onSignInSubmit={handleSignInSubmit}
+          onSignUpSubmit={handleSignUpSubmit}
+          successMessage={successMessage}
+          forgotPasswordLink={
+            <Link
+              href="/auth/forgot-password"
+              className="text-xs font-medium text-brand-600 no-underline transition-colors duration-150 ease-in hover:text-brand-700 hover:underline"
+            >
+              Forgot password?
+            </Link>
+          }
+        />
+      </div>
     </div>
   );
 }
