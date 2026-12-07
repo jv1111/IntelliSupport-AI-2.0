@@ -4,10 +4,10 @@
   "private": true,
   "packageManager": "pnpm@12.26.0",
   "scripts": {
-    "dev:client": "pnpm --filter client dev",
+    "dev:client": "pnpm --filter @intellisupport/validations build && pnpm --filter client dev",
     "dev:business": "pnpm --filter @intellisupport/validations build && pnpm --filter business dev",
     "dev:api": "pnpm --filter @intellisupport/validations build && pnpm --filter api start:dev",
-    "build:client": "pnpm --filter client build",
+    "build:client": "pnpm --filter @intellisupport/validations build && pnpm --filter client build",
     "build:business": "pnpm --filter @intellisupport/validations build && pnpm --filter business build",
     "build:api": "pnpm --filter @intellisupport/validations build && pnpm --filter api build",
     "lint": "eslint apps/business apps/client packages && pnpm --filter api lint",

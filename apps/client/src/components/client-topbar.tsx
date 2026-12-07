@@ -112,7 +112,7 @@ export function ClientTopbar() {
           className="flex shrink-0 items-center gap-1 justify-self-end whitespace-nowrap"
         >
           <Link
-            href="/auth/login"
+            href="/auth?mode=signin"
             className="rounded-md px-2 py-1 text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
           >
             Sign In
@@ -123,7 +123,7 @@ export function ClientTopbar() {
           </span>
 
           <Link
-            href="/auth/register"
+            href="/auth?mode=signup"
             className="rounded-md px-2 py-1 text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
           >
             Sign Up

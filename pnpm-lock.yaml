@@ -370,6 +370,12 @@ importers:
       '@intellisupport/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@intellisupport/validations':
+        specifier: workspace:*
+        version: link:../../packages/validations
+      formik:
+        specifier: ^2.4.9
+        version: 2.4.9(@types/react@19.3.3)(react@19.3.1)
       lucide-react:
         specifier: 'catalog:'
         version: 1.87.0(@types/react@19.3.3)(react@19.3.1)
