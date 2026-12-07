@@ -1,4 +1,5 @@
 @theme {
+  --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   --text-3xs: 0.625rem;
   --text-2xs: 0.6875rem;
   --text-compact: 0.8125rem;

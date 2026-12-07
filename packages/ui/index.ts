@@ -31,3 +31,8 @@ export { Input } from './forms/input';
 export type { InputProps, InputSize } from './forms/input';
 export { PasswordInput } from './forms/password-input';
 export type { PasswordInputProps } from './forms/password-input';
+export { NavigationItem } from './navigation/navigation-item';
+export type {
+  NavigationItemProps,
+  NavigationItemVariant,
+} from './navigation/navigation-item';

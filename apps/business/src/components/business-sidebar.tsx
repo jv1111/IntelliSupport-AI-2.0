@@ -22,6 +22,7 @@ import {
   ActionMenu,
   Brand,
   ConfirmationModal,
+  NavigationItem,
   type ActionMenuItem,
 } from '@intellisupport/ui';
 import {
@@ -88,14 +89,14 @@ const PROFILE_MENU_ITEMS: ActionMenuItem[] = [
 ];
 
 const NAV_ICONS: Record<BusinessSidebarNavKey, ReactNode> = {
-  dashboard: <LayoutDashboard size={16} aria-hidden="true" />,
-  conversations: <MessageSquare size={16} aria-hidden="true" />,
-  'support-tickets': <LifeBuoy size={16} aria-hidden="true" />,
-  products: <Package size={16} aria-hidden="true" />,
-  knowledge: <Bot size={16} aria-hidden="true" />,
-  'bot-manager': <Sparkles size={16} aria-hidden="true" />,
-  playground: <FlaskConical size={16} aria-hidden="true" />,
-  sample: <FlaskConical size={16} aria-hidden="true" />,
+  dashboard: <LayoutDashboard size={18} aria-hidden="true" />,
+  conversations: <MessageSquare size={18} aria-hidden="true" />,
+  'support-tickets': <LifeBuoy size={18} aria-hidden="true" />,
+  products: <Package size={18} aria-hidden="true" />,
+  knowledge: <Bot size={18} aria-hidden="true" />,
+  'bot-manager': <Sparkles size={18} aria-hidden="true" />,
+  playground: <FlaskConical size={18} aria-hidden="true" />,
+  sample: <FlaskConical size={18} aria-hidden="true" />,
 };
 
 export function BusinessSidebar({ username }: BusinessSidebarProps) {
@@ -155,32 +156,20 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
   const renderNavItem = (item: BusinessSidebarNavItem) => {
     const isActive = item.key === activeKey;
 
-    const className = [
-      'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-compact transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none',
-      isActive
-        ? 'bg-brand-600 font-semibold text-text-inverse'
-        : 'font-medium text-text-secondary hover:bg-surface-subtle hover:text-text-primary',
-    ].join(' ');
-
     return (
       <li key={item.key}>
         <Link
           href={item.href}
-          className={className}
+          className="group block rounded-lg focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
           aria-current={isActive ? 'page' : undefined}
         >
-          <span
-            className={[
-              'inline-flex shrink-0 items-center justify-center transition-colors duration-150',
-              isActive
-                ? 'text-text-inverse'
-                : 'text-text-subtle group-hover:text-text-secondary',
-            ].join(' ')}
-            aria-hidden="true"
+          <NavigationItem
+            active={isActive}
+            icon={NAV_ICONS[item.key]}
+            variant="sidebar"
           >
-            {NAV_ICONS[item.key]}
-          </span>
-          <span className="truncate">{item.label}</span>
+            {item.label}
+          </NavigationItem>
         </Link>
       </li>
     );
@@ -195,7 +184,7 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
           <div className="mb-5 border-b border-border-subtle px-1.5 pb-4">
             <Brand
-              className="gap-2.5 [&_>div:first-child]:h-8 [&_>div:first-child]:w-8 [&_>div:first-child]:rounded-lg [&_>div:first-child]:bg-brand-600 [&_>div:first-child]:bg-none [&_>div:first-child]:shadow-none [&_>div:last-child>div:first-child]:text-sm [&_>div:last-child>div:last-child]:text-text-muted"
+              className="gap-2.5 [&_>div:first-child]:h-8 [&_>div:first-child]:w-8 [&_>div:first-child]:rounded-lg [&_>div:first-child]:bg-brand-600 [&_>div:first-child]:bg-none [&_>div:first-child]:shadow-none [&_>div:last-child>div:first-child]:text-sm"
               icon={
                 <Sparkles
                   size={15}
@@ -251,10 +240,10 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
                 <User size={15} aria-hidden="true" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-compact font-medium text-text-primary">
+                <span className="block truncate text-sm font-medium text-text-primary">
                   {username}
                 </span>
-                <span className="block truncate text-2xs text-text-muted">
+                <span className="block truncate text-xs text-text-muted">
                   Business Workspace
                 </span>
               </span>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   BookOpen,
   Coffee,
@@ -43,11 +44,17 @@ const categoryStyles: Record<
 };
 
 export default function Home() {
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const [selectedStore, setSelectedStore] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const plannerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const navigateToStore = (name: string) => {
+    window.sessionStorage.setItem('selectedStoreName', name);
+    window.dispatchEvent(new Event('selected-store-change'));
+    router.push(`/store/${encodeURIComponent(name)}`);
+  };
 
   const selectedDetails = featuredStores.find(
     (store) => store.name === selectedStore,
@@ -95,14 +102,6 @@ export default function Home() {
     inputRef.current?.focus();
   };
 
-  const handleFeaturedSelect = (name: string) => {
-    confirmStore(name);
-    plannerRef.current?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center',
-    });
-  };
-
   return (
     <main className="relative flex-1 overflow-hidden bg-canvas">
       <div
@@ -127,10 +126,7 @@ export default function Home() {
           visit pass, and get instant directions to any retail spot in town.
         </p>
 
-        <Card
-          ref={plannerRef}
-          className="mt-12 w-full p-6 text-left shadow-auth-card sm:p-8"
-        >
+        <Card className="mt-12 w-full p-6 text-left shadow-auth-card sm:p-8">
           <form onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
               <Input
@@ -226,7 +222,7 @@ export default function Home() {
                 type="button"
                 variant="outline"
                 size="md"
-                onClick={handleClear}
+                onClick={() => navigateToStore(selectedStore)}
                 className="w-full shrink-0 sm:w-auto"
               >
                 Select Store
@@ -297,7 +293,7 @@ export default function Home() {
                     variant="outline"
                     size="md"
                     fullWidth
-                    onClick={() => handleFeaturedSelect(store.name)}
+                    onClick={() => navigateToStore(store.name)}
                     className="mt-6"
                   >
                     Select Store

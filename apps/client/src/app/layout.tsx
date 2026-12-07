@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { Suspense } from 'react';
+import { ClientTopbar } from '@/components/client-topbar';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -20,7 +22,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body>{children}</body>
+      <body>
+        <Suspense fallback={null}>
+          <ClientTopbar />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }
