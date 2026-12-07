@@ -8,8 +8,7 @@ import {
   type SignUpValues,
 } from '@intellisupport/validations/auth';
 
-import { Button } from '../actions/button';
-import { FormikInput } from '../forms/formik-input';
+import { Button, FormikInput } from '@intellisupport/ui';
 
 interface SignUpFormProps {
   onSubmit?: (values: SignUpValues) => void | Promise<void>;

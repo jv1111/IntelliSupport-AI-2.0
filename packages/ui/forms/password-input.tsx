@@ -1,4 +1,5 @@
 import { forwardRef, useState, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 
 import { Button } from '../actions/button';
 import { Input, type InputProps } from './input';
@@ -13,41 +14,9 @@ export interface PasswordInputProps extends Omit<
   hidePasswordLabel?: string;
 }
 
-const defaultShowPasswordIcon = (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-    <circle cx="12" cy="12" r="3" />
-  </svg>
-);
+const defaultShowPasswordIcon = <Eye size={16} aria-hidden="true" />;
 
-const defaultHidePasswordIcon = (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="m3 3 18 18" />
-    <path d="M10.58 10.58a2 2 0 0 0 2.83 2.83" />
-    <path d="M9.88 5.09A10.94 10.94 0 0 1 12 4.9c6.5 0 10 7.1 10 7.1a16.4 16.4 0 0 1-3.2 4.15" />
-    <path d="M6.61 6.61C3.58 8.64 2 12 2 12s3.5 7.1 10 7.1a10.9 10.9 0 0 0 5.39-1.4" />
-  </svg>
-);
+const defaultHidePasswordIcon = <EyeOff size={16} aria-hidden="true" />;
 
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
   function PasswordInput(

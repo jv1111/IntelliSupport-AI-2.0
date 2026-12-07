@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "formik": "^2.4.9",
-    "lucide-react": "catalog:",
-    "@intellisupport/validations": "workspace:*"
+    "lucide-react": "catalog:"
   }
 }

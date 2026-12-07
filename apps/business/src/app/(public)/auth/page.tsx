@@ -7,13 +7,10 @@ import { BookOpen, Package, Sparkles } from 'lucide-react';
 
 import {
   AuthForm,
-  Badge,
-  Brand,
-  Feature,
-  FeatureList,
   type AuthFormProps,
   type AuthMode,
-} from '@intellisupport/ui';
+} from '@/components/auth/auth-form';
+import { Badge, Brand, Feature, FeatureList } from '@intellisupport/ui';
 import { registerBusinessAccount } from '@/services/auth/register-business';
 import { loginBusinessAccount } from '@/services/auth/login-business';
 
@@ -68,7 +65,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="relative grid min-h-screen w-full grid-cols-[repeat(auto-fit,minmax(360px,1fr))] overflow-hidden bg-canvas font-[var(--font-geist-sans),Arial,Helvetica,sans-serif] text-text-primary">
+    <div className="relative grid min-h-screen w-full grid-cols-[repeat(auto-fit,minmax(360px,1fr))] overflow-hidden bg-canvas font-sans text-text-primary">
       <section
         aria-label="Platform overview"
         className="relative flex min-h-screen flex-col justify-between gap-12 overflow-hidden bg-hero bg-[radial-gradient(circle_at_20%_25%,var(--color-hero-glow),transparent_48%),radial-gradient(circle_at_80%_75%,var(--color-hero-glow-secondary),transparent_52%)] px-14 pt-12 pb-10 text-hero-foreground max-sm:px-6 max-sm:py-8"
@@ -90,14 +87,14 @@ export default function AuthPage() {
         <div className="max-w-135">
           <Badge variant="accent">AI-Powered Customer Experience</Badge>
 
-          <h1 className="mb-6 leading-[1.1] font-bold tracking-[-0.03em] text-hero text-white">
+          <h1 className="mb-6 text-5xl leading-none font-bold tracking-tight text-white">
             Deliver smarter customer support,{' '}
             <span className="bg-linear-to-r from-brand-300 via-brand-400 to-indigo-200 bg-clip-text text-transparent">
               with AI.
             </span>
           </h1>
 
-          <p className="mb-10 text-base leading-[1.7] text-hero-muted">
+          <p className="mb-10 text-base leading-relaxed text-hero-muted">
             Bring your product information, support guides, and automated
             replies together. Give customers helpful, consistent answers while
             you stay in control of how your business handles support.
@@ -118,7 +115,7 @@ export default function AuthPage() {
           </FeatureList>
         </div>
 
-        <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-t-hero-border pt-6 text-2xs font-semibold tracking-[0.08em] text-hero-subtle uppercase">
+        <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-t-hero-border pt-6 text-2xs font-semibold tracking-widest text-hero-subtle uppercase">
           <span>INTELLISUPPORT AI • INTELLIGENT SUPPORT WORKSPACE</span>
           <span className="text-hero-dim">POWERED BY INTELLISUPPORT AI</span>
         </div>

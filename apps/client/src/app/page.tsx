@@ -235,7 +235,7 @@ export default function Home() {
       <section className="relative mx-auto max-w-6xl border-t border-border-subtle px-6 py-24">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold tracking-[0.2em] text-brand-600 uppercase">
+            <p className="text-xs font-semibold tracking-widest text-brand-600 uppercase">
               Curated Spotlight
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-text-primary">
@@ -258,7 +258,7 @@ export default function Home() {
               <article key={store.id}>
                 <Card
                   className={[
-                    'flex h-full flex-col p-6 transition-[border-color,box-shadow,translate] duration-200 ease-in-out hover:-translate-y-0.5 hover:shadow-auth-card',
+                    'flex h-full flex-col p-6 transition duration-200 ease-in-out hover:-translate-y-0.5 hover:shadow-auth-card',
                     isSelected ? 'border-brand-300' : '',
                   ].join(' ')}
                 >

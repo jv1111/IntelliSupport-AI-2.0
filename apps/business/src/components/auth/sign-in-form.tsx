@@ -3,9 +3,7 @@
 import type { ReactNode, SubmitEventHandler } from 'react';
 import { Eye, EyeOff, Lock, User } from 'lucide-react';
 
-import { Button } from '../actions/button';
-import { Input } from '../forms/input';
-import { PasswordInput } from '../forms/password-input';
+import { Button, Input, PasswordInput } from '@intellisupport/ui';
 
 export interface SignInFormProps {
   username: string;

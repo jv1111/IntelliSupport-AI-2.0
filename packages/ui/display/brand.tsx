@@ -29,7 +29,7 @@ export function Brand({
       </div>
 
       <div>
-        <div className="text-base leading-[1.2] font-bold tracking-[-0.01em]">
+        <div className="text-base leading-tight font-bold tracking-normal">
           {name}
         </div>
 

@@ -4,8 +4,8 @@ import type { ReactNode, SubmitEventHandler } from 'react';
 
 import type { SignUpValues } from '@intellisupport/validations/auth';
 
-import { Card } from '../display/card';
-import { Button } from '../actions/button';
+import { Button, Card } from '@intellisupport/ui';
+
 import { SignInForm } from './sign-in-form';
 import { SignUpForm } from './sign-up-form';
 
@@ -77,11 +77,11 @@ export function AuthForm({
         </div>
 
         <div className="mb-7 text-center">
-          <h2 className="mb-2 bg-linear-to-r from-text-primary via-brand-800 to-brand-600 bg-clip-text text-auth-title leading-[1.2] font-bold tracking-[-0.02em] text-transparent">
+          <h2 className="mb-2 bg-linear-to-r from-text-primary via-brand-800 to-brand-600 bg-clip-text text-auth-title leading-tight font-bold tracking-tight text-transparent">
             {mode === 'signin' ? 'Welcome back' : 'Create your account'}
           </h2>
 
-          <p className="text-sm leading-[1.6] text-text-muted">
+          <p className="text-sm leading-relaxed text-text-muted">
             {mode === 'signin'
               ? 'Sign in to manage your AI knowledge base and customer replies.'
               : 'Get started with your AI knowledge base and customer replies.'}
@@ -147,7 +147,7 @@ export function AuthForm({
           <SignUpForm onSubmit={onSignUpSubmit} />
         )}
 
-        <p className="mt-6 text-center text-xs leading-[1.6] text-text-subtle">
+        <p className="mt-6 text-center text-xs leading-relaxed text-text-subtle">
           By continuing, you agree to IntelliSupport&apos;s{' '}
           <a href="#terms" className="text-text-secondary underline">
             Terms of Service

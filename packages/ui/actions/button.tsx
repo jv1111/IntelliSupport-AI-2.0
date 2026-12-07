@@ -17,7 +17,7 @@ export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
 }
 
 const baseClassName =
-  'inline-flex cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-in-out focus-visible:ring-4 focus-visible:ring-brand-500/20 focus-visible:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 hover:scale-[1.01] active:scale-[0.99] motion-reduce:transition-none';
+  'inline-flex cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-in-out focus-visible:ring-4 focus-visible:ring-brand-500/20 focus-visible:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 hover:scale-101 active:scale-99 motion-reduce:transition-none';
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
@@ -36,7 +36,7 @@ const sizeClasses: Record<ButtonSize, string> = {
   md: 'h-11 rounded-xl px-4 text-sm',
   lg: 'h-12 rounded-xl px-5 text-sm',
   icon: 'h-8 w-8 rounded-xl p-1',
-  tab: 'h-auto rounded-[9px] px-3 py-2.5 text-compact',
+  tab: 'h-auto rounded-lg px-3 py-2.5 text-compact',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

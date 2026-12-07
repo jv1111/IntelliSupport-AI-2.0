@@ -318,6 +318,12 @@ importers:
       '@intellisupport/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@intellisupport/validations':
+        specifier: workspace:*
+        version: link:../../packages/validations
+      formik:
+        specifier: ^2.4.9
+        version: 2.4.9(@types/react@19.3.3)(react@19.3.1)
       lucide-react:
         specifier: 'catalog:'
         version: 1.87.0(@types/react@19.3.3)(react@19.3.1)
@@ -369,7 +375,7 @@ importers:
         version: 1.87.0(@types/react@19.3.3)(react@19.3.1)
       next:
         specifier: 16.5.0
-        version: 16.5.0(@babel/core@7.29.17(supports-color@7.2.0))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.0(@babel/core@7.29.17(supports-color@7.2.0))(@playwright/test@1.65.2)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -408,9 +414,6 @@ importers:
 
   packages/ui:
     dependencies:
-      '@intellisupport/validations':
-        specifier: workspace:*
-        version: link:../validations
       formik:
         specifier: ^2.4.9
         version: 2.4.9(@types/react@19.3.3)(react@19.3.1)
@@ -8293,33 +8296,6 @@ snapshots:
       '@next/swc-win32-arm64-msvc': 16.5.0
       '@next/swc-win32-x64-msvc': 16.5.0
       '@playwright/test': 1.65.2
-      sharp: 0.35.6(@types/node@20.19.43)
-    transitivePeerDependencies:
-      - '@babel/core'
-      - '@next/safe-image-optimization-wasm32'
-      - '@types/node'
-      - babel-plugin-macros
-
-  next@16.5.0(@babel/core@7.29.17(supports-color@7.2.0))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
-    dependencies:
-      '@next/env': 16.5.0
-      '@next/safe-image-optimization': 0.0.5
-      '@swc/helpers': 0.5.24
-      baseline-browser-mapping: 2.11.42
-      caniuse-lite: 1.0.30001830
-      postcss: 8.5.23
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      styled-jsx: 5.1.6(@babel/core@7.29.17(supports-color@7.2.0))(react@19.3.1)
-    optionalDependencies:
-      '@next/swc-darwin-arm64': 16.5.0
-      '@next/swc-darwin-x64': 16.5.0
-      '@next/swc-linux-arm64-gnu': 16.5.0
-      '@next/swc-linux-arm64-musl': 16.5.0
-      '@next/swc-linux-x64-gnu': 16.5.0
-      '@next/swc-linux-x64-musl': 16.5.0
-      '@next/swc-win32-arm64-msvc': 16.5.0
-      '@next/swc-win32-x64-msvc': 16.5.0
       sharp: 0.35.6(@types/node@20.19.43)
     transitivePeerDependencies:
       - '@babel/core'

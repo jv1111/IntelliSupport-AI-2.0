@@ -11,8 +11,7 @@ export type {
   ConfirmationModalProps,
   ConfirmationModalVariant,
 } from './actions/confirmation-modal';
-export { AuthForm } from './auth/auth-form';
-export type { AuthFormProps, AuthMode } from './auth/auth-form';
+
 export { Badge } from './display/badge';
 export type { BadgeProps, BadgeVariant } from './display/badge';
 export { SmallBadge } from './display/small-badge';
@@ -25,12 +24,14 @@ export { Feature } from './features/feature';
 export type { FeatureProps } from './features/feature';
 export { FeatureList } from './features/feature-list';
 export type { FeatureListProps } from './features/feature-list';
-export { FormikInput } from './forms/formik-input';
-export type { FormikInputProps } from './forms/formik-input';
+
 export { Input } from './forms/input';
 export type { InputProps, InputSize } from './forms/input';
 export { PasswordInput } from './forms/password-input';
 export type { PasswordInputProps } from './forms/password-input';
+export { FormikInput } from './forms/formik-input';
+export type { FormikInputProps } from './forms/formik-input';
+
 export { NavigationItem } from './navigation/navigation-item';
 export type {
   NavigationItemProps,

@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@intellisupport/ui": "workspace:*",
+    "@intellisupport/validations": "workspace:*",
+    "formik": "^2.4.9",
     "lucide-react": "catalog:",
     "next": "16.5.0",
     "react": "19.3.1",
