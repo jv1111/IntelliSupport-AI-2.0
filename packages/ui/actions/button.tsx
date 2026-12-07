@@ -4,7 +4,7 @@ import {
   type ReactNode,
 } from 'react';
 
-export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'tab';
+export type ButtonVariant = 'primary' | 'danger' | 'outline' | 'ghost' | 'tab';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'tab';
 
 export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
@@ -17,11 +17,13 @@ export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
 }
 
 const baseClassName =
-  'inline-flex cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap font-medium transition-[background-color,border-color,color,box-shadow,scale,translate] duration-200 ease-in-out focus-visible:ring-4 focus-visible:ring-brand-500/20 focus-visible:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 hover:scale-[1.01] active:scale-[0.99] motion-reduce:transition-none';
+  'inline-flex cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-in-out focus-visible:ring-4 focus-visible:ring-brand-500/20 focus-visible:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 hover:scale-[1.01] active:scale-[0.99] motion-reduce:transition-none';
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'border-0 bg-linear-to-br from-brand-600 to-brand-700 text-text-inverse shadow-brand-button hover:-translate-y-0.5 hover:shadow-brand-button-hover active:translate-y-0 active:shadow-brand-button',
+    'border-0 bg-linear-to-br from-brand-600 to-brand-700 text-text-inverse shadow-brand-button  active:shadow-brand-button',
+  danger:
+    'border-0 bg-feedback-danger-strong text-text-inverse shadow-none hover:bg-feedback-danger hover:shadow-none active:bg-feedback-danger-strong',
   outline:
     'border border-border bg-surface text-text-primary hover:border-brand-200 hover:bg-brand-50 active:bg-brand-100',
   ghost:

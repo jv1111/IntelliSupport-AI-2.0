@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode, SubmitEventHandler } from 'react';
-import { ArrowRight, Eye, EyeOff, Lock, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, User } from 'lucide-react';
 
 import { Button } from '../actions/button';
 import { Input } from '../forms/input';
@@ -13,7 +13,9 @@ export interface SignInFormProps {
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSignInSubmit: SubmitEventHandler<HTMLFormElement>;
+  isSigningIn?: boolean;
   forgotPasswordLink?: ReactNode;
+  errorMessage?: string;
 }
 
 export function SignInForm({
@@ -22,7 +24,9 @@ export function SignInForm({
   onUsernameChange,
   onPasswordChange,
   onSignInSubmit,
+  isSigningIn = false,
   forgotPasswordLink,
+  errorMessage,
 }: SignInFormProps) {
   return (
     <form onSubmit={onSignInSubmit} className="flex flex-col gap-5">
@@ -50,14 +54,23 @@ export function SignInForm({
         hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
       />
 
+      {errorMessage ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-feedback-danger/30 bg-feedback-danger/10 px-3 py-2 text-sm text-feedback-danger-strong"
+        >
+          {errorMessage}
+        </p>
+      ) : null}
+
       <Button
         type="submit"
         variant="primary"
         fullWidth
         className="mt-2"
-        rightIcon={<ArrowRight size={16} aria-hidden="true" />}
+        disabled={isSigningIn}
       >
-        <span>Sign In</span>
+        <span>{isSigningIn ? 'Signing in...' : 'Sign In'}</span>
       </Button>
     </form>
   );

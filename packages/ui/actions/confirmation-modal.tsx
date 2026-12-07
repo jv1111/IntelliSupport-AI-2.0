@@ -42,11 +42,6 @@ export function ConfirmationModal({
 
   if (!open) return null;
 
-  const confirmClass =
-    variant === 'danger'
-      ? 'bg-none bg-feedback-danger-strong shadow-none hover:bg-feedback-danger hover:shadow-none active:bg-feedback-danger-strong'
-      : undefined;
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
@@ -85,11 +80,10 @@ export function ConfirmationModal({
           </Button>
           <Button
             type="button"
-            variant="primary"
+            variant={variant === 'danger' ? 'danger' : 'primary'}
             size="sm"
             disabled={isLoading}
             onClick={onConfirm}
-            className={confirmClass}
           >
             {confirmLabel}
           </Button>

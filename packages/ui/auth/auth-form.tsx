@@ -19,10 +19,12 @@ export interface AuthFormProps {
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSignInSubmit: SubmitEventHandler<HTMLFormElement>;
+  isSigningIn?: boolean;
   onSignUpSubmit?: (values: SignUpValues) => void | Promise<void>;
   onGoogleAuth?: () => void;
   forgotPasswordLink?: ReactNode;
   successMessage?: string;
+  errorMessage?: string;
 }
 
 export function AuthForm({
@@ -33,10 +35,12 @@ export function AuthForm({
   onUsernameChange,
   onPasswordChange,
   onSignInSubmit,
+  isSigningIn = false,
   onSignUpSubmit,
   onGoogleAuth,
   forgotPasswordLink,
   successMessage,
+  errorMessage,
 }: AuthFormProps) {
   return (
     <section
@@ -135,7 +139,9 @@ export function AuthForm({
             onUsernameChange={onUsernameChange}
             onPasswordChange={onPasswordChange}
             onSignInSubmit={onSignInSubmit}
+            isSigningIn={isSigningIn}
             forgotPasswordLink={forgotPasswordLink}
+            errorMessage={errorMessage}
           />
         ) : (
           <SignUpForm onSubmit={onSignUpSubmit} />

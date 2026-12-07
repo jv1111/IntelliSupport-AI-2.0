@@ -1,7 +1,7 @@
 'use client';
 
 import { Form, Formik, type FormikErrors } from 'formik';
-import { ArrowRight, Eye, EyeOff, Lock, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, User } from 'lucide-react';
 
 import {
   signUpSchema,
@@ -99,9 +99,10 @@ export function SignUpForm({ onSubmit }: SignUpFormProps) {
             fullWidth
             className="mt-2"
             disabled={isSubmitting}
-            rightIcon={<ArrowRight size={16} aria-hidden="true" />}
           >
-            <span>Create Account</span>
+            <span>
+              {isSubmitting ? 'Creating account...' : 'Create Account'}
+            </span>
           </Button>
         </Form>
       )}

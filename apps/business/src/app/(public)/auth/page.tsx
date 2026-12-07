@@ -24,22 +24,28 @@ export default function AuthPage() {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
   const handleSignInSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage('');
+    setIsSigningIn(true);
 
-    const result = await loginBusinessAccount({ username, password });
+    try {
+      const result = await loginBusinessAccount({ username, password });
 
-    if (!result.success) {
-      setErrorMessage(result.message);
-      return;
+      if (!result.success) {
+        setErrorMessage(result.message);
+        return;
+      }
+
+      setPassword('');
+      router.replace('/');
+    } finally {
+      setIsSigningIn(false);
     }
-
-    setPassword('');
-    router.replace('/');
   };
 
   const handleModeChange = (nextMode: AuthMode) => {
@@ -119,15 +125,6 @@ export default function AuthPage() {
       </section>
 
       <div className="relative flex min-h-screen items-center justify-center bg-canvas">
-        {errorMessage ? (
-          <p
-            role="alert"
-            className="absolute top-4 left-1/2 z-10 w-[min(90%,28rem)] -translate-x-1/2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {errorMessage}
-          </p>
-        ) : null}
-
         <AuthForm
           mode={mode}
           username={username}
@@ -136,8 +133,10 @@ export default function AuthPage() {
           onUsernameChange={setUsername}
           onPasswordChange={setPassword}
           onSignInSubmit={handleSignInSubmit}
+          isSigningIn={isSigningIn}
           onSignUpSubmit={handleSignUpSubmit}
           successMessage={successMessage}
+          errorMessage={errorMessage}
           forgotPasswordLink={
             <Link
               href="/auth/forgot-password"
