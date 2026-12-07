@@ -10,14 +10,15 @@ interface RegisterData {
 
 interface RegisterInput {
   username: string;
+  storeName: string;
   password: string;
 }
 
 export async function registerBusinessAccount(input: RegisterInput) {
-  const result = await requestGraphQL<RegisterData, RegisterInput>(
+  const result = await requestGraphQL<RegisterData, { input: RegisterInput }>(
     'mutation Register($input: RegisterInput!) { register(input: $input) { id username } }',
     {
-      variables: input,
+      variables: { input },
     },
   );
 

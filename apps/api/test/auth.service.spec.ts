@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '../src/generated/prisma/client.js';
 import { compare } from 'bcryptjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +14,11 @@ type CreateUser = (args: {
   data: {
     username: string;
     passwordHash: string;
+    store: {
+      create: {
+        name: string;
+      };
+    };
   };
 }) => Promise<{
   id: string;
@@ -69,6 +70,7 @@ describe('AuthService', () => {
 
       const result = await service.register({
         username: '  jeremy  ',
+        storeName: '  Jeremy Store  ',
         password: 'Password123',
       });
 
@@ -82,6 +84,7 @@ describe('AuthService', () => {
       const savedData = create.mock.calls[0]![0].data;
 
       expect(savedData.username).toBe('jeremy');
+      expect(savedData.store.create.name).toBe('Jeremy Store');
       expect(savedData.passwordHash).not.toBe('Password123');
       expect(await compare('Password123', savedData.passwordHash)).toBe(true);
 
@@ -92,6 +95,19 @@ describe('AuthService', () => {
       await expect(
         service.register({
           username: 'ab',
+          storeName: 'Test Store',
+          password: 'Password123',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('should reject an empty store name', async () => {
+      await expect(
+        service.register({
+          username: 'jeremy',
+          storeName: '   ',
           password: 'Password123',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -103,6 +119,7 @@ describe('AuthService', () => {
       await expect(
         service.register({
           username: 'jeremy',
+          storeName: 'Test Store',
           password: 'passwordonly',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -115,15 +132,35 @@ describe('AuthService', () => {
         new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
           code: 'P2002',
           clientVersion: '7.10.1',
+          meta: { target: ['username'] },
         }),
       );
 
       await expect(
         service.register({
           username: 'jeremy',
+          storeName: 'Test Store',
           password: 'Password123',
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toThrow('Username already exists');
+    });
+
+    it('should reject duplicate store names', async () => {
+      create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: '7.10.1',
+          meta: { target: ['name'] },
+        }),
+      );
+
+      await expect(
+        service.register({
+          username: 'another-user',
+          storeName: 'Existing Store',
+          password: 'Password123',
+        }),
+      ).rejects.toThrow('Store name already exists');
     });
   });
 

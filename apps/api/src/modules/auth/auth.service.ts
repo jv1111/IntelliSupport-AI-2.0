@@ -36,7 +36,7 @@ export class AuthService {
       );
     }
 
-    const { username, password } = validation.data;
+    const { username, password, storeName } = validation.data;
     const passwordHash = await this.passwordService.hashPassword(password);
 
     try {
@@ -44,6 +44,11 @@ export class AuthService {
         data: {
           username,
           passwordHash,
+          store: {
+            create: {
+              name: storeName,
+            },
+          },
         },
       });
 
@@ -56,7 +61,18 @@ export class AuthService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException('Username already exists');
+        const target = error.meta?.target;
+        const targets = Array.isArray(target) ? target : [target];
+        const isStoreNameConflict = targets.some((field) => {
+          const value = String(field).toLowerCase();
+          return value === 'name' || value.includes('store_name');
+        });
+
+        throw new ConflictException(
+          isStoreNameConflict
+            ? 'Store name already exists'
+            : 'Username already exists',
+        );
       }
 
       throw error;

@@ -6,5 +6,8 @@ export class RegisterInput {
   username!: string;
 
   @Field(() => String)
+  storeName!: string;
+
+  @Field(() => String)
   password!: string;
 }

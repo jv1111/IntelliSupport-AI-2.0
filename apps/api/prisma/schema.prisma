@@ -12,8 +12,18 @@ model UserBusiness {
   username     String? @unique
   passwordHash String? @map("password_hash")
   sessions     Session[]
+  store        Store?
 
   @@map("user_business")
+}
+
+model Store {
+  id             String       @id @default(cuid())
+  name           String       @unique
+  userBusinessId String       @unique @map("user_business_id")
+  userBusiness   UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+
+  @@map("store")
 }
 
 model Session {

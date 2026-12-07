@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('shows validation errors for an invalid username and password', async ({
   page,
 }) => {
+  await page.getByLabel('Store Name').fill('Test Store');
   await page.getByLabel('Username').fill('ab');
   await page.getByRole('textbox', { name: 'Password' }).fill('passwordonly');
   await page.getByRole('button', { name: 'Create Account' }).click();
@@ -24,9 +25,19 @@ test('shows validation errors for an invalid username and password', async ({
   );
 });
 
+test('requires a store name', async ({ page }) => {
+  await page.getByLabel('Username').fill('jeremy');
+  await page.getByRole('textbox', { name: 'Password' }).fill('Password123');
+  await page.getByRole('button', { name: 'Create Account' }).click();
+
+  await expect(page.getByText('Store name is required')).toBeVisible();
+});
+
 test('returns to sign-in after successful signup', async ({ page }) => {
   const username = `e2e-${Date.now()}`;
+  const storeName = `e2e-store-${Date.now()}`;
 
+  await page.getByLabel('Store Name').fill(storeName);
   await page.getByLabel('Username').fill(username);
   await page.getByRole('textbox', { name: 'Password' }).fill('Password123');
   await page.getByRole('button', { name: 'Create Account' }).click();

@@ -1,7 +1,7 @@
 'use client';
 
 import { Form, Formik, type FormikErrors } from 'formik';
-import { Eye, EyeOff, Lock, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, Store, User } from 'lucide-react';
 
 import {
   signUpSchema,
@@ -17,6 +17,7 @@ interface SignUpFormProps {
 
 const initialValues: SignUpValues = {
   username: '',
+  storeName: '',
   password: '',
 };
 
@@ -31,7 +32,12 @@ function validateSignUp(values: SignUpValues): FormikErrors<SignUpValues> {
     (errors, issue) => {
       const field = issue.path[0];
 
-      if ((field === 'username' || field === 'password') && !errors[field]) {
+      if (
+        (field === 'username' ||
+          field === 'storeName' ||
+          field === 'password') &&
+        !errors[field]
+      ) {
         errors[field] = issue.message;
       }
 
@@ -65,6 +71,15 @@ export function SignUpForm({ onSubmit }: SignUpFormProps) {
           className="flex flex-col gap-5"
           onChange={() => setStatus(undefined)}
         >
+          <FormikInput
+            id="auth-store-name"
+            name="storeName"
+            label="Store Name"
+            type="text"
+            placeholder="Enter your store name"
+            leadingIcon={<Store size={16} className="text-text-subtle" />}
+          />
+
           <FormikInput
             id="auth-username"
             name="username"
