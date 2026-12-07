@@ -4,7 +4,8 @@
   "private": true,
   "types": "./index.ts",
   "exports": {
-    ".": "./index.ts"
+    ".": "./index.ts",
+    "./not-found-page": "./display/not-found-page.tsx"
   },
   "peerDependencies": {
     "react": "^19.0.0"

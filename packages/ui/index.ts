@@ -37,3 +37,6 @@ export type {
   NavigationItemProps,
   NavigationItemVariant,
 } from './navigation/navigation-item';
+
+export { NotFoundPage } from './display/not-found-page';
+export type { NotFoundPageProps } from './display/not-found-page';
