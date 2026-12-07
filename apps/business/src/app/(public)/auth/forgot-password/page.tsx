@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
 
       <Card className="w-full max-w-110 p-10 shadow-auth-card max-sm:px-5 max-sm:py-7">
         <div className="mb-7 text-center">
-          <h1 className="mb-2 bg-linear-to-r from-text-primary via-brand-800 to-brand-600 bg-clip-text text-[26px] leading-[1.2] font-bold tracking-[-0.02em] text-transparent">
+          <h1 className="mb-2 bg-linear-to-r from-text-primary via-brand-800 to-brand-600 bg-clip-text text-auth-title leading-[1.2] font-bold tracking-[-0.02em] text-transparent">
             Forgot password
           </h1>
 

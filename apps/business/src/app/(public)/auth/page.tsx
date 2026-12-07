@@ -90,7 +90,7 @@ export default function AuthPage() {
         <div className="max-w-135">
           <Badge variant="accent">AI-Powered Customer Experience</Badge>
 
-          <h1 className="mb-6 text-[clamp(2.25rem,3.6vw,3.25rem)] leading-[1.1] font-bold tracking-[-0.03em] text-white">
+          <h1 className="mb-6 leading-[1.1] font-bold tracking-[-0.03em] text-hero text-white">
             Deliver smarter customer support,{' '}
             <span className="bg-linear-to-r from-brand-300 via-brand-400 to-indigo-200 bg-clip-text text-transparent">
               with AI.
@@ -118,7 +118,7 @@ export default function AuthPage() {
           </FeatureList>
         </div>
 
-        <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-t-hero-border pt-6 text-[11px] font-semibold tracking-[0.08em] text-hero-subtle uppercase">
+        <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-t-hero-border pt-6 text-2xs font-semibold tracking-[0.08em] text-hero-subtle uppercase">
           <span>INTELLISUPPORT AI • INTELLIGENT SUPPORT WORKSPACE</span>
           <span className="text-hero-dim">POWERED BY INTELLISUPPORT AI</span>
         </div>

@@ -77,7 +77,7 @@ export function AuthForm({
         </div>
 
         <div className="mb-7 text-center">
-          <h2 className="mb-2 bg-linear-to-r from-text-primary via-brand-800 to-brand-600 bg-clip-text text-[26px] leading-[1.2] font-bold tracking-[-0.02em] text-transparent">
+          <h2 className="mb-2 bg-linear-to-r from-text-primary via-brand-800 to-brand-600 bg-clip-text text-auth-title leading-[1.2] font-bold tracking-[-0.02em] text-transparent">
             {mode === 'signin' ? 'Welcome back' : 'Create your account'}
           </h2>
 

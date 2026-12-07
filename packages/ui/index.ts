@@ -15,6 +15,8 @@ export { AuthForm } from './auth/auth-form';
 export type { AuthFormProps, AuthMode } from './auth/auth-form';
 export { Badge } from './display/badge';
 export type { BadgeProps, BadgeVariant } from './display/badge';
+export { SmallBadge } from './display/small-badge';
+export type { SmallBadgeProps, SmallBadgeVariant } from './display/small-badge';
 export { Brand } from './display/brand';
 export type { BrandProps } from './display/brand';
 export { Card } from './display/card';

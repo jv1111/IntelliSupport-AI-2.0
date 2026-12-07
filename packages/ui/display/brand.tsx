@@ -33,7 +33,7 @@ export function Brand({
           {name}
         </div>
 
-        <div className="mt-0.75 text-[10px] font-semibold tracking-widest text-brand-400 uppercase">
+        <div className="mt-0.75 text-3xs font-semibold tracking-widest text-brand-400 uppercase">
           {tagline}
         </div>
       </div>

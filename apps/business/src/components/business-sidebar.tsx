@@ -156,7 +156,7 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
     const isActive = item.key === activeKey;
 
     const className = [
-      'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none',
+      'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-compact transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none',
       isActive
         ? 'bg-brand-600 font-semibold text-text-inverse'
         : 'font-medium text-text-secondary hover:bg-surface-subtle hover:text-text-primary',
@@ -208,7 +208,7 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
 
           <nav aria-label="Main navigation" className="flex flex-col gap-5">
             <div>
-              <p className="mb-1.5 px-2.5 text-[11px] font-medium tracking-wide text-text-subtle uppercase">
+              <p className="mb-1.5 px-2.5 text-2xs font-medium tracking-wide text-text-subtle uppercase">
                 Overview
               </p>
               <ul className="flex list-none flex-col gap-0.5">
@@ -217,7 +217,7 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
             </div>
 
             <div className="border-t border-border-subtle pt-4">
-              <p className="mb-1.5 px-2.5 text-[11px] font-medium tracking-wide text-text-subtle uppercase">
+              <p className="mb-1.5 px-2.5 text-2xs font-medium tracking-wide text-text-subtle uppercase">
                 Workspace
               </p>
               <ul className="flex list-none flex-col gap-0.5">
@@ -251,10 +251,10 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
                 <User size={15} aria-hidden="true" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[13px] font-medium text-text-primary">
+                <span className="block truncate text-compact font-medium text-text-primary">
                   {username}
                 </span>
-                <span className="block truncate text-[11px] text-text-muted">
+                <span className="block truncate text-2xs text-text-muted">
                   Business Workspace
                 </span>
               </span>

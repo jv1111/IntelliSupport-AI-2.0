@@ -28,7 +28,7 @@ const containerBaseClassName =
 const inputBaseClassName =
   'h-full min-w-0 w-full border-0 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-subtle disabled:cursor-not-allowed';
 
-const labelBaseClassName = 'text-[13px] font-semibold text-text-label';
+const labelBaseClassName = 'text-compact font-semibold text-text-label';
 
 const messageBaseClassName = 'mt-1.5 text-xs';
 

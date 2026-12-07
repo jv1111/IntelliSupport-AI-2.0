@@ -36,7 +36,7 @@ const sizeClasses: Record<ButtonSize, string> = {
   md: 'h-11 rounded-xl px-4 text-sm',
   lg: 'h-12 rounded-xl px-5 text-sm',
   icon: 'h-8 w-8 rounded-xl p-1',
-  tab: 'h-auto rounded-[9px] px-3 py-2.5 text-[13px]',
+  tab: 'h-auto rounded-[9px] px-3 py-2.5 text-compact',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
