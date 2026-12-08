@@ -103,13 +103,8 @@ export default function Home() {
   };
 
   return (
-    <main className="relative flex-1 overflow-hidden bg-canvas">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-160 bg-[radial-gradient(60%_60%_at_75%_0%,var(--color-brand-soft),transparent),radial-gradient(40%_50%_at_10%_20%,var(--color-brand-soft),transparent)]"
-      />
-
-      <section className="relative mx-auto flex max-w-3xl flex-col items-center px-6 pt-16 pb-20 text-center sm:pt-20">
+    <main className="flex-1">
+      <section className="mx-auto flex max-w-3xl flex-col items-center px-6 pt-16 pb-20 text-center sm:pt-20">
         <Badge variant="accent" className="mb-0 px-3.5 py-1.5">
           Instant In-Store Visit Concierge
         </Badge>
@@ -232,7 +227,7 @@ export default function Home() {
         </Card>
       </section>
 
-      <section className="relative mx-auto max-w-6xl border-t border-border-subtle px-6 py-24">
+      <section className="client-container relative border-t border-border-subtle py-24">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold tracking-widest text-brand-600 uppercase">

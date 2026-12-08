@@ -1,17 +1,26 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 
-export type CardProps = ComponentPropsWithoutRef<'div'>;
+export type CardVariant = 'default' | 'compact';
 
-const baseClassName = 'rounded-3xl border border-border-subtle bg-surface';
+export interface CardProps extends ComponentPropsWithoutRef<'div'> {
+  variant?: CardVariant;
+}
+
+const variantClasses: Record<CardVariant, string> = {
+  default: 'rounded-3xl border border-border-subtle bg-surface',
+  compact: 'rounded-2xl border border-border bg-surface',
+};
 
 export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
-  { className, ...props },
+  { variant = 'default', className, ...props },
   ref,
 ) {
   return (
     <div
       ref={ref}
-      className={[baseClassName, className].filter(Boolean).join(' ')}
+      className={[variantClasses[variant], className]
+        .filter(Boolean)
+        .join(' ')}
       {...props}
     />
   );

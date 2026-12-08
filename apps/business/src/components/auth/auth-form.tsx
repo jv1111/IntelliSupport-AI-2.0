@@ -45,7 +45,7 @@ export function AuthForm({
   return (
     <section
       aria-label="Authentication form"
-      className="flex items-center justify-center bg-canvas px-6 py-12 max-sm:px-4 max-sm:py-8"
+      className="flex items-center justify-center px-6 py-12 max-sm:px-4 max-sm:py-8"
     >
       <Card className="w-full max-w-110 p-10 shadow-auth-card max-sm:px-5 max-sm:py-7">
         <div

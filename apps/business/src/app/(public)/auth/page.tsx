@@ -65,7 +65,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="relative grid min-h-screen w-full grid-cols-[repeat(auto-fit,minmax(360px,1fr))] overflow-hidden bg-canvas font-sans text-text-primary">
+    <div className="relative grid min-h-screen w-full grid-cols-[repeat(auto-fit,minmax(360px,1fr))] overflow-hidden font-sans text-text-primary">
       <section
         aria-label="Platform overview"
         className="relative flex min-h-screen flex-col justify-between gap-12 overflow-hidden bg-hero bg-[radial-gradient(circle_at_20%_25%,var(--color-hero-glow),transparent_48%),radial-gradient(circle_at_80%_75%,var(--color-hero-glow-secondary),transparent_52%)] px-14 pt-12 pb-10 text-hero-foreground max-sm:px-6 max-sm:py-8"
@@ -121,7 +121,7 @@ export default function AuthPage() {
         </div>
       </section>
 
-      <div className="relative flex min-h-screen items-center justify-center bg-canvas">
+      <div className="relative flex min-h-screen items-center justify-center">
         <AuthForm
           mode={mode}
           username={username}

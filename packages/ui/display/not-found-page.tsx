@@ -8,7 +8,7 @@ export function NotFoundPage({
   homeLabel = 'Back to home',
 }: NotFoundPageProps) {
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-canvas px-6 py-16 text-center text-text-primary">
+    <main className="flex min-h-screen w-full items-center justify-center px-6 py-16 text-center text-text-primary">
       <div className="flex w-full max-w-xl flex-col items-center">
         <p className="text-8xl leading-none font-extrabold tracking-tight text-brand-600 sm:text-9xl">
           404

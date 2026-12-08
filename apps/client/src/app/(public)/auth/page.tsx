@@ -3,7 +3,7 @@ import { AuthForm } from '@/components/auth/auth-form';
 
 export default function AuthPage() {
   return (
-    <Suspense fallback={<main className="min-h-svh bg-canvas" />}>
+    <Suspense fallback={<main className="min-h-svh" />}>
       <AuthForm />
     </Suspense>
   );

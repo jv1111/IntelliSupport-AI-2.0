@@ -18,7 +18,7 @@ export default async function ProtectedLayout({
   }
 
   return (
-    <div className="flex min-h-screen w-full bg-canvas text-text-primary">
+    <div className="flex min-h-screen w-full text-text-primary">
       <BusinessSidebar username={user.username} />
       <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
     </div>

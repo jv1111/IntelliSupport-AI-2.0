@@ -17,7 +17,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="flex min-h-screen w-full flex-col items-center justify-center bg-canvas px-6 py-12 font-sans text-text-primary max-sm:px-4 max-sm:py-8">
+    <main className="flex min-h-screen w-full flex-col items-center justify-center px-6 py-12 font-sans text-text-primary max-sm:px-4 max-sm:py-8">
       <div className="mb-8 flex justify-center">
         <Brand
           icon={

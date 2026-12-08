@@ -52,7 +52,7 @@ export function ClientTopbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
-      <div className="mx-auto grid max-w-350 grid-cols-1 items-center gap-3 px-4 py-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-6 sm:px-6">
+      <div className="client-container grid grid-cols-1 items-center gap-3 py-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-6">
         <Link
           href="/"
           aria-label="IntelliSupport home"

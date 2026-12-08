@@ -4,7 +4,13 @@ import {
   type ReactNode,
 } from 'react';
 
-export type ButtonVariant = 'primary' | 'danger' | 'outline' | 'ghost' | 'tab';
+export type ButtonVariant =
+  | 'primary'
+  | 'danger'
+  | 'outline'
+  | 'ghost'
+  | 'soft'
+  | 'tab';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'tab';
 
 export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
@@ -16,8 +22,8 @@ export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
   rightIcon?: ReactNode;
 }
 
-const baseClassName =
-  'inline-flex cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-in-out focus-visible:ring-4 focus-visible:ring-brand-500/20 focus-visible:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 hover:scale-101 active:scale-99 motion-reduce:transition-none';
+export const buttonBaseClassName =
+  'inline-flex cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-in-out focus-visible:ring-4 focus-visible:ring-brand-500/20 focus-visible:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none';
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
@@ -28,6 +34,7 @@ const variantClasses: Record<ButtonVariant, string> = {
     'border border-border bg-surface text-text-primary hover:border-brand-200 hover:bg-brand-50 active:bg-brand-100',
   ghost:
     'border border-transparent bg-transparent text-text-muted hover:bg-surface-muted hover:text-text-primary active:bg-border-subtle',
+  soft: 'border-0 bg-brand-50 text-brand-600 shadow-none hover:bg-brand-100 hover:text-brand-700 active:bg-brand-200',
   tab: 'border font-semibold transition-all duration-150',
 };
 
@@ -67,7 +74,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         className={[
-          baseClassName,
+          buttonBaseClassName,
+          'hover:scale-101 active:scale-99',
           variantClasses[variant],
           sizeClasses[size],
           tabState,

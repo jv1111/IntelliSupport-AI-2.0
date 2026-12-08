@@ -34,13 +34,8 @@ export function AuthForm() {
   const isSignIn = mode === 'signin';
 
   return (
-    <main className="relative isolate flex min-h-svh w-full items-center justify-center overflow-hidden bg-canvas px-4 py-12 text-text-primary">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_55%_at_50%_0%,var(--color-brand-soft),transparent)]"
-      />
-
-      <div className="relative z-10 w-full max-w-md">
+    <main className="flex min-h-svh w-full items-center justify-center px-4 py-12 text-text-primary">
+      <div className="w-full max-w-md">
         <Card className="w-full p-7 shadow-auth-card sm:p-10">
           <div className="mb-8 flex flex-col items-center text-center">
             <Brand

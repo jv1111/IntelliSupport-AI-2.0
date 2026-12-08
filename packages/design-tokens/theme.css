@@ -105,6 +105,22 @@
   --foreground: var(--color-text-primary);
 }
 
+.app-canvas-background {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(
+      60% 60% at 75% 0%,
+      var(--color-brand-soft),
+      transparent
+    ),
+    radial-gradient(
+      40% 50% at 10% 20%,
+      var(--color-brand-soft),
+      transparent
+    );
+  background-attachment: fixed;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: var(--color-background-dark);

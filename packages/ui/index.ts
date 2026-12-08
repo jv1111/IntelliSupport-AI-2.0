@@ -1,5 +1,10 @@
 export { Button } from './actions/button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './actions/button';
+export { ToggleButton } from './actions/toggle-button';
+export type {
+  ToggleButtonProps,
+  ToggleButtonVariant,
+} from './actions/toggle-button';
 export { ActionMenu } from './actions/action-menu';
 export type {
   ActionMenuItem,
@@ -19,7 +24,9 @@ export type { SmallBadgeProps, SmallBadgeVariant } from './display/small-badge';
 export { Brand } from './display/brand';
 export type { BrandProps } from './display/brand';
 export { Card } from './display/card';
-export type { CardProps } from './display/card';
+export type { CardProps, CardVariant } from './display/card';
+export { ProductCard } from './display/product-card';
+export type { ProductCardProps } from './display/product-card';
 export { Feature } from './features/feature';
 export type { FeatureProps } from './features/feature';
 export { FeatureList } from './features/feature-list';
