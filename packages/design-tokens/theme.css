@@ -77,6 +77,9 @@
   --color-overlay-surface: rgba(255, 255, 255, 0.05);
   --color-overlay-border: rgba(255, 255, 255, 0.1);
 
+  --color-danger: #f43f5e;
+  --color-danger-strong: #e11d48;
+
   --color-feedback-danger: #f43f5e;
   --color-feedback-danger-strong: #e11d48;
 

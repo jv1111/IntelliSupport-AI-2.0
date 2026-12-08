@@ -12,7 +12,6 @@ export default function SavedProductsServicesPage() {
           button={{
             label: 'Browse Store Front',
             href: '/store/IntelliSupport%20Official%20Store',
-            icon: <Plus className="h-4 w-4" />,
           }}
         />
         <SavedProductList />

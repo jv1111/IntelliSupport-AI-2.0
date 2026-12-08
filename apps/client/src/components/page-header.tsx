@@ -9,7 +9,8 @@ export interface PageHeaderProps {
   description?: string;
   button?: {
     label: string;
-    href: string;
+    href?: string;
+    onClick?: () => void;
     icon?: ReactNode;
   };
 }
@@ -37,7 +38,13 @@ export function PageHeader({ title, description, button }: PageHeaderProps) {
             variant="primary"
             size="sm"
             leftIcon={button.icon}
-            onClick={() => router.push(button.href)}
+            onClick={() => {
+              if (button.onClick) {
+                button.onClick();
+              } else if (button.href) {
+                router.push(button.href);
+              }
+            }}
             className="shrink-0"
           >
             {button.label}
