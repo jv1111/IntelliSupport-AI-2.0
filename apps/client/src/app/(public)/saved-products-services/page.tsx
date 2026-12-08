@@ -1,4 +1,3 @@
-import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { SavedProductList } from '@/components/saved-products/saved-product-list';
 

@@ -38,6 +38,8 @@ export type { FeatureListProps } from './features/feature-list';
 
 export { Input } from './forms/input';
 export type { InputProps, InputSize } from './forms/input';
+export { SearchInput } from './forms/search-input';
+export type { SearchInputProps } from './forms/search-input';
 export { PasswordInput } from './forms/password-input';
 export type { PasswordInputProps } from './forms/password-input';
 export { FormikInput } from './forms/formik-input';
@@ -48,6 +50,11 @@ export type {
   NavigationItemProps,
   NavigationItemVariant,
 } from './navigation/navigation-item';
+export { FilterTabs } from './navigation/filter-tabs';
+export type {
+  FilterTabOption,
+  FilterTabsProps,
+} from './navigation/filter-tabs';
 
 export { NotFoundPage } from './display/not-found-page';
 export type { NotFoundPageProps } from './display/not-found-page';

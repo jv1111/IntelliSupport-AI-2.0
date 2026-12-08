@@ -1,7 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { DataTable, SmallBadge, type DataTableColumn } from '@intellisupport/ui';
+import {
+  DataTable,
+  SmallBadge,
+  type DataTableColumn,
+} from '@intellisupport/ui';
 import { PageHeader } from '@/components/page-header';
 import {
   supportTickets,
