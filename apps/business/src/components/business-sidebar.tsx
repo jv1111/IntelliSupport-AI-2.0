@@ -179,10 +179,10 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
     <>
       <aside
         aria-label="Primary sidebar"
-        className="flex h-screen w-60 shrink-0 flex-col justify-between border-r border-border bg-surface text-text-primary"
+        className="ui-divider-border-r flex h-screen w-60 shrink-0 flex-col justify-between bg-surface text-text-primary"
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
-          <div className="mb-5 border-b border-border-subtle px-1.5 pb-4">
+          <div className="ui-divider-border-b mb-5 px-1.5 pb-4">
             <Brand
               className="gap-2.5 [&_>div:first-child]:h-8 [&_>div:first-child]:w-8 [&_>div:first-child]:rounded-lg [&_>div:first-child]:bg-brand-600 [&_>div:first-child]:bg-none [&_>div:first-child]:shadow-none [&_>div:last-child>div:first-child]:text-sm"
               icon={
@@ -205,7 +205,7 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
               </ul>
             </div>
 
-            <div className="border-t border-border-subtle pt-4">
+            <div className="ui-divider-border-t pt-4">
               <p className="mb-1.5 px-2.5 text-2xs font-medium tracking-wide text-text-subtle uppercase">
                 Workspace
               </p>
@@ -218,7 +218,7 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
 
         <div
           ref={dropdownRef}
-          className="relative border-t border-border bg-surface p-2.5"
+          className="ui-divider-border-t relative bg-surface p-2.5"
         >
           {profileOpen && (
             <ActionMenu

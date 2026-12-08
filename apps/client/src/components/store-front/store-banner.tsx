@@ -28,11 +28,7 @@ export function StoreBanner({
         .join(' ')}
     >
       <Badge variant="neutral">
-        <Sparkles
-          size={12}
-          className="text-amber-300"
-          aria-hidden="true"
-        />
+        <Sparkles size={12} className="text-amber-300" aria-hidden="true" />
         <span className="ml-1 text-[10px] font-semibold tracking-[0.12em] text-white uppercase">
           {badgeLabel}
         </span>

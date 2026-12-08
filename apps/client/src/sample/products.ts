@@ -89,3 +89,5 @@ export const storeProducts: StoreProductSample[] = [
     imageSrc: '/sample-items/sp_camera.jpg',
   },
 ];
+
+export const savedProducts = storeProducts.slice(0, 1);

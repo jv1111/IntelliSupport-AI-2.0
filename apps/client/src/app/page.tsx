@@ -168,7 +168,7 @@ export default function Home() {
             </div>
           </form>
 
-          <div className="mt-8 flex flex-wrap items-center gap-2.5 border-t border-border-subtle pt-6">
+          <div className="ui-divider-border-t mt-8 flex flex-wrap items-center gap-2.5 pt-6">
             <span className="text-xs font-semibold text-text-subtle">
               Popular right now:
             </span>
@@ -227,7 +227,7 @@ export default function Home() {
         </Card>
       </section>
 
-      <section className="client-container relative border-t border-border-subtle py-24">
+      <section className="client-container ui-divider-border-t relative py-24">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold tracking-widest text-brand-600 uppercase">

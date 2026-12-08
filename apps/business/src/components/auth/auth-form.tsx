@@ -4,7 +4,7 @@ import type { ReactNode, SubmitEventHandler } from 'react';
 
 import type { SignUpValues } from '@intellisupport/validations/auth';
 
-import { Button, Card } from '@intellisupport/ui';
+import { Button, Card, Divider } from '@intellisupport/ui';
 
 import { SignInForm } from './sign-in-form';
 import { SignUpForm } from './sign-up-form';
@@ -118,9 +118,9 @@ export function AuthForm({
         </Button>
 
         <div className="my-6 flex items-center gap-3.5 text-xs text-text-subtle">
-          <div className="h-px flex-1 bg-border" />
+          <Divider className="flex-1" />
           <span>or continue with credentials</span>
-          <div className="h-px flex-1 bg-border" />
+          <Divider className="flex-1" />
         </div>
 
         {mode === 'signin' && successMessage ? (

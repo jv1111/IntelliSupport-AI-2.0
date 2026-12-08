@@ -115,7 +115,7 @@ export default function AuthPage() {
           </FeatureList>
         </div>
 
-        <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-t-hero-border pt-6 text-2xs font-semibold tracking-widest text-hero-subtle uppercase">
+        <div className="ui-divider-border-t ui-divider-inverse relative flex flex-wrap items-center justify-between gap-3 pt-6 text-2xs font-semibold tracking-widest text-hero-subtle uppercase">
           <span>INTELLISUPPORT AI • INTELLIGENT SUPPORT WORKSPACE</span>
           <span className="text-hero-dim">POWERED BY INTELLISUPPORT AI</span>
         </div>

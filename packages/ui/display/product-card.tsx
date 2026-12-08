@@ -6,6 +6,7 @@ import { ArrowUpRight, Bookmark } from 'lucide-react';
 import { Button } from '../actions/button';
 import { ToggleButton } from '../actions/toggle-button';
 import { Card } from './card';
+import { Divider } from './divider';
 import { SmallBadge } from './small-badge';
 
 export interface ProductCardProps {
@@ -76,7 +77,7 @@ export function ProductCard({
           </p>
 
           <div className="mt-auto pt-5">
-            <div className="mb-4 h-px bg-border-subtle" />
+            <Divider className="mb-4" />
 
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">

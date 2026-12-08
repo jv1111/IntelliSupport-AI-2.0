@@ -103,21 +103,46 @@
 :root {
   --background: var(--color-surface);
   --foreground: var(--color-text-primary);
+  --divider-color: var(--color-border);
+  --divider-color-inverse: var(--color-hero-border);
+  --divider-thickness: 1px;
+}
+
+.ui-divider {
+  background-color: var(--divider-color);
+}
+
+.ui-divider-horizontal {
+  width: 100%;
+  height: var(--divider-thickness);
+}
+
+.ui-divider-vertical {
+  width: var(--divider-thickness);
+  align-self: stretch;
+}
+
+.ui-divider-border-t {
+  border-top: var(--divider-thickness) solid var(--divider-color);
+}
+
+.ui-divider-border-b {
+  border-bottom: var(--divider-thickness) solid var(--divider-color);
+}
+
+.ui-divider-border-r {
+  border-right: var(--divider-thickness) solid var(--divider-color);
+}
+
+.ui-divider-inverse {
+  --divider-color: var(--divider-color-inverse);
 }
 
 .app-canvas-background {
   background-color: var(--color-canvas);
   background-image:
-    radial-gradient(
-      60% 60% at 75% 0%,
-      var(--color-brand-soft),
-      transparent
-    ),
-    radial-gradient(
-      40% 50% at 10% 20%,
-      var(--color-brand-soft),
-      transparent
-    );
+    radial-gradient(60% 60% at 75% 0%, var(--color-brand-soft), transparent),
+    radial-gradient(40% 50% at 10% 20%, var(--color-brand-soft), transparent);
   background-attachment: fixed;
 }
 

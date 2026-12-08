@@ -18,9 +18,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
   return (
     <div
       ref={ref}
-      className={[variantClasses[variant], className]
-        .filter(Boolean)
-        .join(' ')}
+      className={[variantClasses[variant], className].filter(Boolean).join(' ')}
       {...props}
     />
   );

@@ -54,7 +54,7 @@ export function ActionMenu({
             onClick={() => onItemClick(item)}
             className={[
               actionClassName,
-              hasGroupDivider ? 'mt-1 border-t border-border-subtle pt-2' : '',
+              hasGroupDivider ? 'ui-divider-border-t mt-1 pt-2' : '',
               variantClasses[variant],
             ]
               .filter(Boolean)

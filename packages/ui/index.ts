@@ -25,6 +25,8 @@ export { Brand } from './display/brand';
 export type { BrandProps } from './display/brand';
 export { Card } from './display/card';
 export type { CardProps, CardVariant } from './display/card';
+export { Divider } from './display/divider';
+export type { DividerOrientation, DividerProps } from './display/divider';
 export { ProductCard } from './display/product-card';
 export type { ProductCardProps } from './display/product-card';
 export { Feature } from './features/feature';

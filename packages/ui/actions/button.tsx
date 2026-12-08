@@ -5,12 +5,7 @@ import {
 } from 'react';
 
 export type ButtonVariant =
-  | 'primary'
-  | 'danger'
-  | 'outline'
-  | 'ghost'
-  | 'soft'
-  | 'tab';
+  'primary' | 'danger' | 'outline' | 'ghost' | 'soft' | 'tab';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'tab';
 
 export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
