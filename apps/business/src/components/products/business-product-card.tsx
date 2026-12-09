@@ -1,11 +1,19 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { MessageSquare, Pencil } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Eye, MessageSquare, Pencil, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
-import { Button, Card, Divider, SmallBadge } from '@intellisupport/ui';
+import {
+  Button,
+  Card,
+  DeleteConfirmationModal,
+  Divider,
+  SmallBadge,
+} from '@intellisupport/ui';
 
 export interface BusinessProductCardProps {
+  productId: string;
   image: ReactNode;
   category: string;
   provider: string;
@@ -15,10 +23,13 @@ export interface BusinessProductCardProps {
   billingPeriod: string;
   inquiryCount: number;
   needsUpdateReason?: string;
+  onViewClick?: () => void;
   onEditClick?: () => void;
+  onDeleteClick?: () => void;
 }
 
 export function BusinessProductCard({
+  productId,
   image,
   category,
   provider,
@@ -28,8 +39,19 @@ export function BusinessProductCard({
   billingPeriod,
   inquiryCount,
   needsUpdateReason,
+  onViewClick,
   onEditClick,
+  onDeleteClick,
 }: BusinessProductCardProps) {
+  const router = useRouter();
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const handleEditClick =
+    onEditClick ?? (() => router.push(`/products/${productId}/edit`));
+  const handleDeleteConfirm = () => {
+    onDeleteClick?.();
+    setDeleteModalOpen(false);
+  };
+
   return (
     <article className="h-full">
       <Card variant="compact" className="flex h-full flex-col">
@@ -78,7 +100,7 @@ export function BusinessProductCard({
           <div className="mt-auto pt-5">
             <Divider className="mb-4" />
 
-            <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs text-text-muted">Starting at</p>
                 <p className="mt-0.5 text-sm font-bold whitespace-nowrap text-text-primary">
@@ -87,19 +109,49 @@ export function BusinessProductCard({
                 </p>
               </div>
 
-              <Button
-                type="button"
-                variant="soft"
-                size="sm"
-                rightIcon={<Pencil size={14} />}
-                onClick={onEditClick}
-              >
-                Edit
-              </Button>
+              <div className="flex shrink-0 items-center justify-end gap-1.5">
+                <Button
+                  type="button"
+                  variant="muted"
+                  size="sm"
+                  leftIcon={<Eye size={14} />}
+                  onClick={onViewClick}
+                >
+                  View
+                </Button>
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  rightIcon={<Pencil size={14} />}
+                  onClick={handleEditClick}
+                >
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger-soft"
+                  size="icon"
+                  aria-label={`Delete ${title}`}
+                  onClick={() => setDeleteModalOpen(true)}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </Button>
+              </div>
             </div>
           </div>
         </div>
       </Card>
+
+      <DeleteConfirmationModal
+        open={deleteModalOpen}
+        itemName={title}
+        itemType="product"
+        warningMessage="This will permanently delete this product and its associated information."
+        confirmLabel="Delete product"
+        onConfirm={handleDeleteConfirm}
+        onClose={() => setDeleteModalOpen(false)}
+      />
     </article>
   );
 }

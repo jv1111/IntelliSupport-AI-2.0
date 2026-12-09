@@ -16,6 +16,8 @@ export type {
   ConfirmationModalProps,
   ConfirmationModalVariant,
 } from './actions/confirmation-modal';
+export { DeleteConfirmationModal } from './actions/delete-confirmation-modal';
+export type { DeleteConfirmationModalProps } from './actions/delete-confirmation-modal';
 
 export { Badge } from './display/badge';
 export type { BadgeProps, BadgeVariant } from './display/badge';

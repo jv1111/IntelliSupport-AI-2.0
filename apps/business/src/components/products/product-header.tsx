@@ -7,10 +7,11 @@ import { useRouter } from 'next/navigation';
 import type { SelectOption } from '@intellisupport/ui';
 import { Button, SearchInput, Select } from '@intellisupport/ui';
 
-export type ProductHeaderVariant = 'products' | 'create';
+export type ProductHeaderVariant = 'products' | 'create' | 'edit';
 
 export interface ProductHeaderProps {
   variant: ProductHeaderVariant;
+  productName?: string;
 }
 
 const PRODUCT_CATEGORY_OPTIONS: SelectOption[] = [
@@ -30,13 +31,14 @@ const PRODUCT_SORT_OPTIONS: SelectOption[] = [
   { value: 'oldest', label: 'Sort: Oldest' },
 ];
 
-export function ProductHeader({ variant }: ProductHeaderProps) {
+export function ProductHeader({ variant, productName }: ProductHeaderProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [inquiryVolume, setInquiryVolume] = useState('high-to-low');
   const [sort, setSort] = useState('newest');
   const isProductsPage = variant === 'products';
+  const isEditPage = variant === 'edit';
 
   return (
     <header className="ui-divider-border-b flex min-h-16 shrink-0 flex-nowrap items-center justify-between gap-3 bg-surface px-6 py-2.5">
@@ -62,11 +64,22 @@ export function ProductHeader({ variant }: ProductHeaderProps) {
                 </li>
                 <li aria-hidden="true">/</li>
                 <li
-                  aria-current="page"
+                  aria-current={isEditPage && productName ? undefined : 'page'}
                   className="font-medium text-text-primary"
                 >
-                  Add Product
+                  {isEditPage ? 'Edit Product' : 'Add Product'}
                 </li>
+                {isEditPage && productName && (
+                  <>
+                    <li aria-hidden="true">/</li>
+                    <li
+                      aria-current="page"
+                      className="truncate font-medium text-text-primary"
+                    >
+                      {productName}
+                    </li>
+                  </>
+                )}
               </>
             )}
           </ol>

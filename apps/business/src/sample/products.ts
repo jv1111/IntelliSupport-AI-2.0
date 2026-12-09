@@ -5,22 +5,32 @@ export type BusinessProductSample = Omit<
   'image' | 'onEditClick'
 > & {
   imageSrc: string;
+  modelSku: string;
+  organization: string;
+  imageName: string;
+  imageSize: string;
 };
 
 export const businessProducts: BusinessProductSample[] = [
   {
+    productId: 'cloudscale-enterprise-cluster',
     category: 'Product',
     provider: 'IntelliSupport',
     title: 'CloudScale Enterprise Cluster',
     description:
-      'Auto-scaling Kubernetes infrastructure with multi-region failover and 99.99% SLA uptime guarantee.',
+      'Auto-scaling Kubernetes infrastructure with multi-region failover and 99.99% SLA. Includes enterprise-grade managed container orchestration, automated load balancing, cluster self-healing, dedicated ingress controllers, and cross-region replication.',
     startingPrice: '$490',
     billingPeriod: '/ mo',
     imageSrc: '/sample-items/sp_camera.jpg',
+    imageName: 'sp_camera.jpg',
+    imageSize: '630 KB',
+    modelSku: 'CS-ENT-K8S-01',
+    organization: 'Stratos Systems',
     inquiryCount: 342,
     needsUpdateReason: 'Getting most tickets',
   },
   {
+    productId: 'support-copilot-pro',
     category: 'Service',
     provider: 'IntelliSupport',
     title: 'Support Copilot Pro',
@@ -29,9 +39,14 @@ export const businessProducts: BusinessProductSample[] = [
     startingPrice: '$129',
     billingPeriod: '/ mo',
     imageSrc: '/sample-items/sp_camera.jpg',
+    imageName: 'sp_camera.jpg',
+    imageSize: '630 KB',
+    modelSku: '',
+    organization: 'Stratos Systems',
     inquiryCount: 218,
   },
   {
+    productId: 'customer-support-analytics',
     category: 'Product',
     provider: 'IntelliSupport',
     title: 'Customer Support Analytics',
@@ -40,9 +55,14 @@ export const businessProducts: BusinessProductSample[] = [
     startingPrice: '$89',
     billingPeriod: '/ mo',
     imageSrc: '/sample-items/sp_camera.jpg',
+    imageName: 'sp_camera.jpg',
+    imageSize: '630 KB',
+    modelSku: '',
+    organization: 'Stratos Systems',
     inquiryCount: 156,
   },
   {
+    productId: 'secure-knowledge-hub',
     category: 'Product',
     provider: 'IntelliSupport',
     title: 'Secure Knowledge Hub',
@@ -51,9 +71,14 @@ export const businessProducts: BusinessProductSample[] = [
     startingPrice: '$75',
     billingPeriod: '/ mo',
     imageSrc: '/sample-items/sp_camera.jpg',
+    imageName: 'sp_camera.jpg',
+    imageSize: '630 KB',
+    modelSku: '',
+    organization: 'Stratos Systems',
     inquiryCount: 97,
   },
   {
+    productId: 'priority-ticketing-suite',
     category: 'Service',
     provider: 'IntelliSupport',
     title: 'Priority Ticketing Suite',
@@ -62,10 +87,15 @@ export const businessProducts: BusinessProductSample[] = [
     startingPrice: '$199',
     billingPeriod: '/ mo',
     imageSrc: '/sample-items/sp_camera.jpg',
+    imageName: 'sp_camera.jpg',
+    imageSize: '630 KB',
+    modelSku: '',
+    organization: 'Stratos Systems',
     inquiryCount: 264,
     needsUpdateReason: 'Getting most tickets',
   },
   {
+    productId: 'omnichannel-connect',
     category: 'Product',
     provider: 'IntelliSupport',
     title: 'Omnichannel Connect',
@@ -74,9 +104,14 @@ export const businessProducts: BusinessProductSample[] = [
     startingPrice: '$149',
     billingPeriod: '/ mo',
     imageSrc: '/sample-items/sp_camera.jpg',
+    imageName: 'sp_camera.jpg',
+    imageSize: '630 KB',
+    modelSku: '',
+    organization: 'Stratos Systems',
     inquiryCount: 84,
   },
   {
+    productId: 'workflow-automation-engine',
     category: 'Service',
     provider: 'IntelliSupport',
     title: 'Workflow Automation Engine',
@@ -85,9 +120,14 @@ export const businessProducts: BusinessProductSample[] = [
     startingPrice: '$99',
     billingPeriod: '/ mo',
     imageSrc: '/sample-items/sp_camera.jpg',
+    imageName: 'sp_camera.jpg',
+    imageSize: '630 KB',
+    modelSku: '',
+    organization: 'Stratos Systems',
     inquiryCount: 61,
   },
   {
+    productId: 'agent-assist-enterprise',
     category: 'Service',
     provider: 'IntelliSupport',
     title: 'Agent Assist Enterprise',
@@ -96,6 +136,14 @@ export const businessProducts: BusinessProductSample[] = [
     startingPrice: '$249',
     billingPeriod: '/ mo',
     imageSrc: '/sample-items/sp_camera.jpg',
+    imageName: 'sp_camera.jpg',
+    imageSize: '630 KB',
+    modelSku: '',
+    organization: 'Stratos Systems',
     inquiryCount: 1204,
   },
 ];
+
+export function getBusinessProduct(productId: string) {
+  return businessProducts.find((product) => product.productId === productId);
+}

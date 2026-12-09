@@ -17,21 +17,42 @@ export default function ProductsPage() {
           aria-label="Products and services"
           className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         >
-          {businessProducts.map(({ imageSrc, ...product }) => (
-            <BusinessProductCard
-              key={product.title}
-              {...product}
-              image={
-                <Image
-                  src={imageSrc}
-                  alt=""
-                  fill
-                  sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
-                  className="object-cover"
-                />
-              }
-            />
-          ))}
+          {businessProducts.map(
+            ({
+              productId,
+              imageSrc,
+              category,
+              provider,
+              title,
+              description,
+              startingPrice,
+              billingPeriod,
+              inquiryCount,
+              needsUpdateReason,
+            }) => (
+              <BusinessProductCard
+                key={productId}
+                productId={productId}
+                category={category}
+                provider={provider}
+                title={title}
+                description={description}
+                startingPrice={startingPrice}
+                billingPeriod={billingPeriod}
+                inquiryCount={inquiryCount}
+                needsUpdateReason={needsUpdateReason}
+                image={
+                  <Image
+                    src={imageSrc}
+                    alt=""
+                    fill
+                    sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
+                    className="object-cover"
+                  />
+                }
+              />
+            ),
+          )}
         </section>
       </div>
     </div>
