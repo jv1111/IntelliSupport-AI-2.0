@@ -1,11 +1,15 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   DataTable,
+  FilterTabs,
   SmallBadge,
   type DataTableColumn,
+  type FilterTabOption,
 } from '@intellisupport/ui';
+import { ListToolbar } from '@/components/list-toolbar';
 import { PageHeader } from '@/components/page-header';
 import {
   supportTickets,
@@ -18,6 +22,15 @@ function statusVariant(status: TicketStatus) {
   if (status === 'In Progress') return 'info';
   return 'success';
 }
+
+type StatusFilter = 'all' | TicketStatus;
+
+const statusFilterOptions: readonly FilterTabOption<StatusFilter>[] = [
+  { value: 'all', label: 'All' },
+  { value: 'Open', label: 'Open' },
+  { value: 'In Progress', label: 'In Progress' },
+  { value: 'Resolved', label: 'Resolved' },
+];
 
 const ticketColumns: DataTableColumn<SupportTicketSample>[] = [
   {
@@ -93,6 +106,20 @@ const ticketColumns: DataTableColumn<SupportTicketSample>[] = [
 ];
 
 export function TicketPageContent() {
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('all');
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const isFiltering = normalizedQuery !== '' || status !== 'all';
+
+  const visibleTickets = supportTickets.filter(
+    (ticket) =>
+      (status === 'all' || ticket.status === status) &&
+      (normalizedQuery === '' ||
+        ticket.id.toLowerCase().includes(normalizedQuery) ||
+        ticket.relatedItem.toLowerCase().includes(normalizedQuery)),
+  );
+
   return (
     <main className="flex-1">
       <div className="client-container py-6 sm:py-8">
@@ -101,14 +128,30 @@ export function TicketPageContent() {
           description="Track active service requests, provisioning statuses, and technical inquiries."
         />
 
+        <ListToolbar
+          searchLabel="Search tickets"
+          searchPlaceholder="Search by ticket ID or item name"
+          query={query}
+          onQueryChange={setQuery}
+        >
+          <FilterTabs
+            ariaLabel="Filter tickets by status"
+            options={statusFilterOptions}
+            value={status}
+            onValueChange={setStatus}
+          />
+        </ListToolbar>
+
         <DataTable
           ariaLabel="Support and order tickets"
           columns={ticketColumns}
-          rows={supportTickets}
+          rows={visibleTickets}
           getRowKey={(ticket) => ticket.id}
           className="mt-6"
           tableClassName="min-w-212.5"
-          emptyState="No tickets yet."
+          emptyState={
+            isFiltering ? 'No tickets match your search.' : 'No tickets yet.'
+          }
         />
       </div>
     </main>

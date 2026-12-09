@@ -40,6 +40,8 @@ export { Input } from './forms/input';
 export type { InputProps, InputSize } from './forms/input';
 export { SearchInput } from './forms/search-input';
 export type { SearchInputProps } from './forms/search-input';
+export { Select } from './forms/select';
+export type { SelectOption, SelectProps } from './forms/select';
 export { PasswordInput } from './forms/password-input';
 export type { PasswordInputProps } from './forms/password-input';
 export { FormikInput } from './forms/formik-input';

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { Card } from '../display/card';
+
 export type ActionMenuItemVariant = 'default' | 'danger';
 
 export interface ActionMenuItem {
@@ -18,7 +20,7 @@ export interface ActionMenuProps {
 }
 
 const containerClassName =
-  'absolute right-2.5 bottom-full mb-1.5 left-2.5 z-20 rounded-xl border border-border bg-surface p-1 shadow-sm';
+  'absolute right-2.5 bottom-full mb-1.5 left-2.5 z-20 p-1';
 
 const actionClassName =
   'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none';
@@ -36,7 +38,8 @@ export function ActionMenu({
   className,
 }: ActionMenuProps) {
   return (
-    <div
+    <Card
+      variant="panel"
       role="menu"
       aria-label={ariaLabel}
       className={[containerClassName, className].filter(Boolean).join(' ')}
@@ -76,6 +79,6 @@ export function ActionMenu({
           </button>
         );
       })}
-    </div>
+    </Card>
   );
 }
