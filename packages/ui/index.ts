@@ -42,6 +42,11 @@ export { SearchInput } from './forms/search-input';
 export type { SearchInputProps } from './forms/search-input';
 export { Select } from './forms/select';
 export type { SelectOption, SelectProps } from './forms/select';
+export { ComboboxInput } from './forms/combobox-input';
+export type {
+  ComboboxInputProps,
+  ComboboxOption,
+} from './forms/combobox-input';
 export { PasswordInput } from './forms/password-input';
 export type { PasswordInputProps } from './forms/password-input';
 export { FormikInput } from './forms/formik-input';

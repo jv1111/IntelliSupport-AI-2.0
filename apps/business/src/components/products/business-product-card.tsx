@@ -33,7 +33,7 @@ export function BusinessProductCard({
   return (
     <article className="h-full">
       <Card variant="compact" className="flex h-full flex-col">
-        <div className="relative aspect-[16/10] overflow-hidden rounded-t-2xl bg-surface-muted">
+        <div className="relative aspect-16/10 overflow-hidden rounded-t-2xl bg-surface-muted">
           {image}
           {needsUpdateReason && (
             <SmallBadge

@@ -2,13 +2,13 @@ import Image from 'next/image';
 
 import { BusinessProductCard } from '@/components/products/business-product-card';
 import { ProductsBanner } from '@/components/products/products-banner';
-import { ProductsHeader } from '@/components/products/products-header';
+import { ProductHeader } from '@/components/products/product-header';
 import { businessProducts } from '@/sample/products';
 
 export default function ProductsPage() {
   return (
     <div className="flex h-full flex-col">
-      <ProductsHeader />
+      <ProductHeader variant="products" />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
         <ProductsBanner />
