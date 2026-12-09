@@ -1,0 +1,39 @@
+import Image from 'next/image';
+
+import { BusinessProductCard } from '@/components/products/business-product-card';
+import { ProductsBanner } from '@/components/products/products-banner';
+import { ProductsHeader } from '@/components/products/products-header';
+import { businessProducts } from '@/sample/products';
+
+export default function ProductsPage() {
+  return (
+    <div className="flex h-full flex-col">
+      <ProductsHeader />
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+        <ProductsBanner />
+
+        <section
+          aria-label="Products and services"
+          className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
+          {businessProducts.map(({ imageSrc, ...product }) => (
+            <BusinessProductCard
+              key={product.title}
+              {...product}
+              image={
+                <Image
+                  src={imageSrc}
+                  alt=""
+                  fill
+                  sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
+                  className="object-cover"
+                />
+              }
+            />
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}

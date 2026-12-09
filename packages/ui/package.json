@@ -5,6 +5,7 @@
   "types": "./index.ts",
   "exports": {
     ".": "./index.ts",
+    "./card": "./display/card.tsx",
     "./not-found-page": "./display/not-found-page.tsx"
   },
   "peerDependencies": {
