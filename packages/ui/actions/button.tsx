@@ -11,8 +11,10 @@ export type ButtonVariant =
   | 'muted'
   | 'outline'
   | 'ghost'
+  | 'text'
   | 'soft'
   | 'tab';
+
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'tab';
 
 export interface ButtonProps extends ComponentPropsWithoutRef<'button'> {
@@ -29,18 +31,27 @@ export const buttonBaseClassName =
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'border-0 bg-linear-to-br from-brand-600 to-brand-700 text-text-inverse shadow-brand-button  active:shadow-brand-button',
+    'border-0 bg-linear-to-br from-brand-600 to-brand-700 text-text-inverse shadow-brand-button active:shadow-brand-button',
+
   danger:
     'border-0 bg-feedback-danger-strong text-text-inverse shadow-none hover:bg-feedback-danger hover:shadow-none active:bg-feedback-danger-strong',
+
   'danger-soft':
     'border-0 bg-feedback-danger/10 text-feedback-danger-strong shadow-none hover:bg-feedback-danger/15 active:bg-feedback-danger/20',
+
   muted:
     'border-0 bg-surface-muted text-text-label shadow-none hover:bg-border-subtle hover:text-text-primary active:bg-border',
+
   outline:
     'border border-border bg-surface text-text-primary hover:border-brand-200 hover:bg-brand-50 active:bg-brand-100',
+
   ghost:
     'border border-transparent bg-transparent text-text-muted hover:bg-surface-muted hover:text-text-primary active:bg-border-subtle',
+
+  text: 'border border-transparent bg-transparent text-brand-600 hover:bg-transparent hover:text-brand-700 hover:underline hover:underline-offset-4 active:bg-transparent',
+
   soft: 'border-0 bg-brand-50 text-brand-600 shadow-none hover:bg-brand-100 hover:text-brand-700 active:bg-brand-200',
+
   tab: 'border font-semibold transition-all duration-150',
 };
 
