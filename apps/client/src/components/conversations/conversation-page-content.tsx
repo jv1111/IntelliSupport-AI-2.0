@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
-import { Building2, Hash, Send } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Building2, Hash } from 'lucide-react';
 import {
-  Button,
   Card,
+  ChatBox,
   FilterTabs,
-  Input,
+  formatChatTime,
   SearchInput,
   SmallBadge,
 } from '@intellisupport/ui';
@@ -53,7 +53,6 @@ export function ConversationPageContent({
   );
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const [search, setSearch] = useState('');
-  const [messageDraft, setMessageDraft] = useState('');
 
   const filteredConversations = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -72,16 +71,10 @@ export function ConversationPageContent({
       (conversation) => conversation.id === selectedConversationId,
     ) ?? filteredConversations[0];
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function sendMessage(text: string) {
+    if (!activeConversation) return;
 
-    const text = messageDraft.trim();
-    if (!text || !activeConversation) return;
-
-    const time = new Intl.DateTimeFormat('en', {
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(new Date());
+    const time = formatChatTime();
 
     setConversations((current) =>
       current.map((conversation) =>
@@ -98,7 +91,6 @@ export function ConversationPageContent({
           : conversation,
       ),
     );
-    setMessageDraft('');
   }
 
   const directMessageCount = conversations.filter(
@@ -243,127 +235,54 @@ export function ConversationPageContent({
           </aside>
 
           {activeConversation ? (
-            <section
-              aria-label={`Conversation with ${activeConversation.title}`}
-              className="flex min-h-128 min-w-0 flex-col"
-            >
-              <header className="ui-divider-border-b flex min-w-0 items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text-secondary">
-                    {activeConversation.kind === 'ticket' ? (
-                      <Hash size={20} aria-hidden="true" />
-                    ) : (
-                      <Building2 size={19} aria-hidden="true" />
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <h2 className="truncate text-sm font-semibold text-text-primary">
-                        {activeConversation.kind === 'ticket'
-                          ? activeConversation.title
-                          : activeConversation.organization}
-                      </h2>
-                      <SmallBadge
-                        variant="muted"
-                        className="px-2 py-0.5 text-3xs"
-                      >
-                        {activeConversation.kind === 'ticket'
-                          ? `Ticket ${activeConversation.ticketId ?? ''}`
-                          : 'Direct Message'}
-                      </SmallBadge>
-                    </div>
-                    <p className="truncate text-xs text-text-secondary">
-                      {activeConversation.kind === 'ticket'
-                        ? activeConversation.relatedItem
-                        : activeConversation.subtitle}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-3">
-                  {activeConversation.online &&
-                    activeConversation.kind === 'direct-message' && (
-                      <span className="hidden items-center gap-1.5 text-xs font-medium text-emerald-700 sm:flex">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                        Online
-                      </span>
-                    )}
-                  {activeConversation.ticketStatus && (
-                    <SmallBadge
-                      variant={statusVariant(activeConversation.ticketStatus)}
-                      className="hidden sm:inline-flex"
-                    >
-                      {activeConversation.ticketStatus}
-                    </SmallBadge>
-                  )}
-                </div>
-              </header>
-
-              <div className="border-b border-border-subtle px-4 py-3 sm:px-5">
-                <div className="rounded-xl border border-border-subtle bg-surface-subtle px-3 py-2 text-center text-xs leading-relaxed text-text-label">
-                  {activeConversation.kind === 'direct-message'
-                    ? 'This is a direct message thread with your account manager.'
-                    : `Ticket ${activeConversation.ticketId} · ${activeConversation.ticketStatus ?? 'Open'} · Conversation history`}
-                </div>
-              </div>
-
-              <div
-                aria-label="Message history"
-                className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-5 sm:px-5"
-              >
-                {activeConversation.messages.map((message, index) => {
-                  const isCustomer = message.author === 'customer';
-
-                  return (
-                    <div
-                      key={`${activeConversation.id}-${index}`}
-                      className={[
-                        'flex flex-col gap-1',
-                        isCustomer ? 'items-end' : 'items-start',
-                      ].join(' ')}
-                    >
-                      <p
-                        className={[
-                          'max-w-[90%] rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[82%]',
-                          isCustomer
-                            ? 'border-brand-600 bg-brand-600 text-text-inverse'
-                            : 'border-border-subtle bg-surface text-text-primary',
-                        ].join(' ')}
-                      >
-                        {message.text}
-                      </p>
-                      <time className="px-1 text-3xs text-text-muted">
-                        {message.time}
-                      </time>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <form
-                onSubmit={sendMessage}
-                className="ui-divider-border-t flex items-center gap-2 p-3 sm:gap-2.5 sm:p-4"
-              >
-                <Input
-                  aria-label="Type your message"
-                  placeholder="Type your message to the specialist..."
-                  value={messageDraft}
-                  onChange={(event) => setMessageDraft(event.target.value)}
-                  size="md"
-                  containerClassName="min-w-0 flex-1"
-                  className="text-sm"
-                />
-                <Button
-                  type="submit"
-                  size="md"
-                  rightIcon={<Send size={15} aria-hidden="true" />}
-                  disabled={!messageDraft.trim()}
-                  className="h-11 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"
-                >
-                  Send
-                </Button>
-              </form>
-            </section>
+            <ChatBox
+              key={activeConversation.id}
+              ariaLabel={`Conversation with ${activeConversation.title}`}
+              title={
+                activeConversation.kind === 'ticket'
+                  ? activeConversation.title
+                  : (activeConversation.organization ??
+                    activeConversation.title)
+              }
+              subtitle={
+                activeConversation.kind === 'ticket'
+                  ? activeConversation.relatedItem
+                  : activeConversation.subtitle
+              }
+              badgeLabel={
+                activeConversation.kind === 'ticket'
+                  ? `Ticket ${activeConversation.ticketId ?? ''}`
+                  : 'Direct Message'
+              }
+              icon={
+                activeConversation.kind === 'ticket' ? (
+                  <Hash size={20} aria-hidden="true" />
+                ) : (
+                  <Building2 size={19} aria-hidden="true" />
+                )
+              }
+              online={
+                activeConversation.kind === 'direct-message' &&
+                activeConversation.online
+              }
+              status={
+                activeConversation.ticketStatus
+                  ? {
+                      label: activeConversation.ticketStatus,
+                      variant: statusVariant(activeConversation.ticketStatus),
+                    }
+                  : undefined
+              }
+              notice={
+                activeConversation.kind === 'direct-message'
+                  ? 'This is a direct message thread with your account manager.'
+                  : `Ticket ${activeConversation.ticketId} · ${activeConversation.ticketStatus ?? 'Open'} · Conversation history`
+              }
+              messages={activeConversation.messages}
+              placeholder="Type your message to the specialist..."
+              className="min-h-128"
+              onSendMessage={sendMessage}
+            />
           ) : (
             <section className="flex min-h-88 min-w-0 items-center justify-center p-6 text-center">
               <p className="text-sm text-text-muted">

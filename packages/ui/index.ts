@@ -68,3 +68,12 @@ export type {
 
 export { NotFoundPage } from './display/not-found-page';
 export type { NotFoundPageProps } from './display/not-found-page';
+
+export { ChatBox, formatChatTime } from './chat/chat-box';
+export type {
+  ChatBoxProps,
+  ChatBoxStatus,
+  ChatMessage,
+  ChatMessageAuthor,
+  ChatQuickQuestion,
+} from './chat/chat-box';

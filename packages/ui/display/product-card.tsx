@@ -18,6 +18,7 @@ export interface ProductCardProps {
   startingPrice: string;
   billingPeriod: string;
   isSaved?: boolean;
+  showBookmark?: boolean;
   onBookmarkClick?: (isSaved: boolean) => void;
   onInquireClick?: () => void;
 }
@@ -31,6 +32,7 @@ export function ProductCard({
   startingPrice,
   billingPeriod,
   isSaved = false,
+  showBookmark = true,
   onBookmarkClick,
   onInquireClick,
 }: ProductCardProps) {
@@ -39,23 +41,25 @@ export function ProductCard({
       <Card variant="compact" className="flex h-full flex-col">
         <div className="relative aspect-[16/10] overflow-hidden rounded-t-2xl bg-surface-muted">
           {image}
-          <ToggleButton
-            variant="bookmark"
-            isToggled={isSaved}
-            onToggle={(nextIsSaved) => onBookmarkClick?.(nextIsSaved)}
-            aria-label={
-              isSaved
-                ? `Remove ${title} from saved products and services`
-                : `Save ${title}`
-            }
-            className="absolute top-4 right-4 shadow-sm backdrop-blur"
-          >
-            <Bookmark
-              size={16}
-              fill={isSaved ? 'currentColor' : 'none'}
-              aria-hidden="true"
-            />
-          </ToggleButton>
+          {showBookmark && (
+            <ToggleButton
+              variant="bookmark"
+              isToggled={isSaved}
+              onToggle={(nextIsSaved) => onBookmarkClick?.(nextIsSaved)}
+              aria-label={
+                isSaved
+                  ? `Remove ${title} from saved products and services`
+                  : `Save ${title}`
+              }
+              className="absolute top-4 right-4 shadow-sm backdrop-blur"
+            >
+              <Bookmark
+                size={16}
+                fill={isSaved ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
+            </ToggleButton>
+          )}
         </div>
 
         <div className="flex flex-1 flex-col p-6">
