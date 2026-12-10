@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { BotChatReplyTable } from '@/components/bot-manager/bot-chat-reply-table';
 import { BotManagerHeader } from '@/components/bot-manager/bot-manager-header';
@@ -8,6 +9,8 @@ import { BotSettingList } from '@/components/bot-manager/bot-setting-list';
 import { botChatReplyProducts, botManagerSettings } from '@/sample/bot-manager';
 
 export default function BotManagerPage() {
+  const router = useRouter();
+
   const [settings, setSettings] = useState(botManagerSettings);
 
   const handleSettingToggle = (settingId: string, enabled: boolean) => {
@@ -18,7 +21,9 @@ export default function BotManagerPage() {
     );
   };
 
-  const handleAddChatReply = () => {};
+  const handleAddChatReply = () => {
+    router.push('/bot-manager/new');
+  };
 
   const handleEditChatReply = () => {};
 

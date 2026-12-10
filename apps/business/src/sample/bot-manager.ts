@@ -57,3 +57,60 @@ export const botChatReplyProducts: BotChatReplyProduct[] = [
     imageSrc: '/sample-items/sp_camera.jpg',
   },
 ];
+
+export interface InstantChatReplyMessage {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+export const instantChatReplyProductOptions = [
+  {
+    value: 'cloudscale-enterprise-cluster',
+    label: 'CloudScale Enterprise Cluster',
+  },
+  { value: 'smart-wi-fi-router', label: 'Smart Wi-Fi Router' },
+  { value: 'smart-door-lock', label: 'Smart Door Lock' },
+] as const;
+
+export interface InstantChatReplyFollowUp {
+  id: string;
+  prompt: string;
+  answer: string;
+  nestedFollowUps: InstantChatReplyFollowUp[];
+}
+
+export interface InstantChatReplyFollowUpEditorData {
+  messageId: string;
+  messageNumber: number;
+  productName: string;
+  question: string;
+  answer: string;
+  followUps: InstantChatReplyFollowUp[];
+}
+
+export const instantChatReplyFollowUpEditors: InstantChatReplyFollowUpEditorData[] =
+  [
+    {
+      messageId: 'message-1',
+      messageNumber: 1,
+      productName: 'CloudScale Enterprise Cluster',
+      question: 'Where is my order?',
+      answer:
+        'Use your tracking number to check the order status on our portal.',
+      followUps: [
+        {
+          id: 'follow-up-1',
+          prompt: "I don't have a tracking number",
+          answer:
+            'Please provide your order number or email associated with the purchase.',
+          nestedFollowUps: [],
+        },
+      ],
+    },
+  ];
+
+export const getInstantChatReplyFollowUpEditor = (messageId: string) =>
+  instantChatReplyFollowUpEditors.find(
+    (editor) => editor.messageId === messageId,
+  );
