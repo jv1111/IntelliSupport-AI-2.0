@@ -1,23 +1,51 @@
-import { Bell } from 'lucide-react';
+import {
+  BusinessHeader,
+  type BusinessHeaderBreadcrumb,
+} from '@/components/shared/business-header';
 
-import { Button } from '@intellisupport/ui';
+export type KnowledgeHeaderVariant = 'list' | 'create' | 'edit';
 
-export function KnowledgeHeader() {
-  return (
-    <header className="ui-divider-border-b flex min-h-16 shrink-0 items-center justify-between gap-3 bg-surface px-4 py-2.5">
-      <nav aria-label="Breadcrumb" className="shrink-0 text-xs">
-        <ol className="flex list-none items-center gap-2 text-text-muted">
-          <li>Workspace</li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page" className="font-semibold text-text-primary">
-            Knowledge
-          </li>
-        </ol>
-      </nav>
+export interface KnowledgeHeaderProps {
+  variant?: KnowledgeHeaderVariant;
+  articleTitle?: string;
+}
 
-      <Button variant="ghost" size="icon" aria-label="Notifications">
-        <Bell size={16} aria-hidden="true" />
-      </Button>
-    </header>
-  );
+export function KnowledgeHeader({
+  variant = 'list',
+  articleTitle,
+}: KnowledgeHeaderProps) {
+  const isListPage = variant === 'list';
+  const isEditPage = variant === 'edit';
+
+  const breadcrumbs: BusinessHeaderBreadcrumb[] = isListPage
+    ? [
+        {
+          label: 'Knowledge',
+          current: true,
+          emphasized: true,
+        },
+      ]
+    : [
+        {
+          label: 'Knowledge',
+          href: '/knowledge',
+        },
+        {
+          label: isEditPage ? 'Edit Article' : 'Add Article',
+          current: !(isEditPage && articleTitle),
+          emphasized: true,
+        },
+        ...(isEditPage && articleTitle
+          ? [
+              {
+                label: articleTitle,
+                current: true,
+                emphasized: true,
+                truncate: true,
+              },
+            ]
+          : []),
+      ];
+
+  return <BusinessHeader breadcrumbs={breadcrumbs} />;
 }

@@ -11,8 +11,14 @@ import {
 } from 'react';
 import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
 
-import { Button, ComboboxInput, Divider, Input } from '@intellisupport/ui';
+import { Button, ComboboxInput, Input } from '@intellisupport/ui';
 
+import { Textarea } from '@/components/textarea';
+import {
+  FormActions,
+  OptionalFieldLabel,
+  RequiredFieldLabel,
+} from '@/components/shared/form-primitives';
 import { businessOrganizations } from '@/sample/organizations';
 
 export interface ProductFormValues {
@@ -33,16 +39,6 @@ export interface ProductFormProps {
   onCancel: () => void;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
 }
-
-const requiredLabel = (
-  <span className="text-xs font-medium text-feedback-danger-strong">
-    * Required
-  </span>
-);
-
-const optionalLabel = (
-  <span className="text-xs font-medium text-text-muted">Optional</span>
-);
 
 function formatFileSize(size: number) {
   if (size < 1024 * 1024) {
@@ -120,7 +116,7 @@ export function ProductForm({
           <Input
             name="productName"
             label="Product Name"
-            labelAction={requiredLabel}
+            labelAction={<RequiredFieldLabel />}
             placeholder="e.g., CloudScale Enterprise Cluster"
             helperText="The primary public name of the product."
             size="sm"
@@ -131,7 +127,7 @@ export function ProductForm({
           <Input
             name="sku"
             label="Model / SKU"
-            labelAction={optionalLabel}
+            labelAction={<OptionalFieldLabel />}
             placeholder="e.g., CS-ENT-K8S-01"
             size="sm"
             defaultValue={initialValues?.sku}
@@ -146,7 +142,7 @@ export function ProductForm({
             >
               Product Image
             </label>
-            {optionalLabel}
+            <OptionalFieldLabel />
           </div>
 
           {mode === 'edit' && imagePreview ? (
@@ -221,26 +217,17 @@ export function ProductForm({
           )}
         </div>
 
-        <div className="md:col-span-2">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <label
-              htmlFor="description"
-              className="text-compact font-semibold text-text-label"
-            >
-              Description
-            </label>
-            {requiredLabel}
-          </div>
-          <textarea
-            id="description"
-            name="description"
-            required
-            rows={5}
-            defaultValue={initialValues?.description}
-            placeholder="Provide a comprehensive description of the product, its features, or specifications..."
-            className="w-full resize-y rounded-xl border border-border bg-surface px-3 py-2.5 text-sm leading-5 text-text-primary transition-[border-color,box-shadow] outline-none placeholder:text-text-subtle focus:border-brand-500 focus:shadow-focus"
-          />
-        </div>
+        <Textarea
+          id="description"
+          name="description"
+          label="Description"
+          labelAction={<RequiredFieldLabel />}
+          containerClassName="md:col-span-2"
+          required
+          rows={6}
+          defaultValue={initialValues?.description}
+          placeholder="Provide a comprehensive description of the product, its features, or specifications..."
+        />
 
         <div className="md:col-span-2">
           <ComboboxInput
@@ -255,16 +242,10 @@ export function ProductForm({
         </div>
       </div>
 
-      <Divider className="my-5" />
-
-      <div className="flex justify-end gap-3">
-        <Button variant="outline" size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button size="sm" type="submit">
-          {mode === 'create' ? 'Create Product' : 'Save Changes'}
-        </Button>
-      </div>
+      <FormActions
+        onCancel={onCancel}
+        submitLabel={mode === 'create' ? 'Create Product' : 'Save Changes'}
+      />
     </form>
   );
 }

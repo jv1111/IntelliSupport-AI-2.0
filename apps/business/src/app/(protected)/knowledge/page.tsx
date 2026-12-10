@@ -1,11 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { Button, Card, FilterTabs, SearchInput } from '@intellisupport/ui';
 
 import {
   businessKnowledgeArticles,
+  type KnowledgeArticle,
   type KnowledgeArticleGroup,
 } from '@/sample/knowledge';
 
@@ -24,11 +26,21 @@ const KNOWLEDGE_FILTERS = [
 ] as const;
 
 export default function KnowledgePage() {
+  const router = useRouter();
+
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<KnowledgeFilter>('all');
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
     () => new Set(),
   );
+
+  const handleCreateArticle = () => {
+    router.push('/knowledge/new');
+  };
+
+  const handleEditArticle = (article: KnowledgeArticle) => {
+    router.push(`/knowledge/${article.id}/edit`);
+  };
 
   const filteredArticles = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
@@ -94,11 +106,9 @@ export default function KnowledgePage() {
 
       <main className="flex flex-1 flex-col bg-surface-subtle/40">
         <div className="px-6 pt-5 pb-4">
-          <h1 className="text-xl leading-7 font-semibold text-text-primary">
-            Knowledge
-          </h1>
+          <h1 className="text-lg font-semibold text-text-primary">Knowledge</h1>
 
-          <p className="mt-0.5 text-xs leading-5 text-text-secondary">
+          <p className="mt-0.5 text-sm text-text-secondary">
             Articles are grouped under Generic and each product. Selecting a
             group shows its articles.
           </p>
@@ -137,6 +147,7 @@ export default function KnowledgePage() {
                 type="button"
                 size="sm"
                 className="h-9 rounded-lg px-3 text-xs"
+                onClick={handleCreateArticle}
               >
                 Create Article
               </Button>
@@ -152,6 +163,7 @@ export default function KnowledgePage() {
                 group={group}
                 collapsed={collapsedGroups.has(group.id)}
                 onToggle={() => toggleGroup(group.id)}
+                onEditArticle={handleEditArticle}
               />
             ))
           ) : (

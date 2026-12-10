@@ -47,6 +47,7 @@ export type { SelectOption, SelectProps } from './forms/select';
 export { ComboboxInput } from './forms/combobox-input';
 export type {
   ComboboxInputProps,
+  ComboboxInputVariant,
   ComboboxOption,
 } from './forms/combobox-input';
 export { PasswordInput } from './forms/password-input';

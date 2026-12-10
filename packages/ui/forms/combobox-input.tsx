@@ -19,6 +19,8 @@ export interface ComboboxOption {
   label: string;
 }
 
+export type ComboboxInputVariant = 'default' | 'editable-search';
+
 export interface ComboboxInputProps extends Omit<
   InputProps,
   'value' | 'onChange' | 'onClick' | 'onKeyDown' | 'role' | 'trailingAdornment'
@@ -26,13 +28,20 @@ export interface ComboboxInputProps extends Omit<
   options: readonly ComboboxOption[];
   value: string;
   onValueChange: (value: string) => void;
+  variant?: ComboboxInputVariant;
+  invalidOptionMessage?: string;
 }
 
 export function ComboboxInput({
   options,
   value,
   onValueChange,
+  variant = 'default',
+  invalidOptionMessage = 'Select an option from the available suggestions.',
   id,
+  error,
+  onBlur,
+  onInvalid,
   containerClassName,
   ...inputProps
 }: ComboboxInputProps) {
@@ -41,13 +50,16 @@ export function ComboboxInput({
   const listboxId = `${inputId}-listbox`;
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [hasBlurred, setHasBlurred] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const filteredOptions = useMemo(() => {
     const query = value.trim().toLowerCase();
-    const isExactMatch = options.some(
-      (option) => option.label.toLowerCase() === query,
+    const isExactMatch = options.some((option) =>
+      [option.label, option.value].some(
+        (candidate) => candidate.trim().toLowerCase() === query,
+      ),
     );
 
     if (!query || isExactMatch) {
@@ -55,9 +67,24 @@ export function ComboboxInput({
     }
 
     return options.filter((option) =>
-      option.label.toLowerCase().includes(query),
+      [option.label, option.value].some((candidate) =>
+        candidate.toLowerCase().includes(query),
+      ),
     );
   }, [options, value]);
+
+  const normalizedValue = value.trim().toLowerCase();
+
+  const isExactMatch = options.some((option) =>
+    [option.label, option.value].some(
+      (candidate) => candidate.trim().toLowerCase() === normalizedValue,
+    ),
+  );
+
+  const validationMessage =
+    variant === 'editable-search' && (!normalizedValue || !isExactMatch)
+      ? invalidOptionMessage
+      : undefined;
 
   const isListVisible = isOpen && filteredOptions.length > 0;
 
@@ -79,6 +106,10 @@ export function ComboboxInput({
       document.removeEventListener('pointerdown', handlePointerDown);
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(validationMessage ?? '');
+  }, [validationMessage]);
 
   const selectOption = (option: ComboboxOption) => {
     onValueChange(option.label);
@@ -150,6 +181,23 @@ export function ComboboxInput({
         ref={inputRef}
         id={inputId}
         value={value}
+        error={
+          error ??
+          (variant === 'editable-search' && hasBlurred
+            ? validationMessage
+            : undefined)
+        }
+        onBlur={(event) => {
+          if (variant === 'editable-search') {
+            setHasBlurred(true);
+          }
+
+          onBlur?.(event);
+        }}
+        onInvalid={(event) => {
+          setHasBlurred(true);
+          onInvalid?.(event);
+        }}
         autoComplete="off"
         role="combobox"
         aria-expanded={isListVisible}

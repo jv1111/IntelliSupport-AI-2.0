@@ -1,11 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import type { SelectOption } from '@intellisupport/ui';
 import { Button, SearchInput, Select } from '@intellisupport/ui';
+
+import {
+  BusinessHeader,
+  type BusinessHeaderBreadcrumb,
+} from '@/components/shared/business-header';
 
 export type ProductHeaderVariant = 'products' | 'create' | 'edit';
 
@@ -40,52 +44,41 @@ export function ProductHeader({ variant, productName }: ProductHeaderProps) {
   const isProductsPage = variant === 'products';
   const isEditPage = variant === 'edit';
 
-  return (
-    <header className="ui-divider-border-b flex min-h-16 shrink-0 flex-nowrap items-center justify-between gap-3 bg-surface px-6 py-2.5">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <nav aria-label="Breadcrumb" className="mr-2 shrink-0 text-sm">
-          <ol className="flex list-none items-center gap-1.5 text-text-muted">
-            <li>Workspace</li>
-            <li aria-hidden="true">/</li>
-            {isProductsPage ? (
-              <li aria-current="page" className="font-medium text-text-primary">
-                Products
-              </li>
-            ) : (
-              <>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => router.push('/products')}
-                    className="transition-colors hover:text-text-primary"
-                  >
-                    Products
-                  </button>
-                </li>
-                <li aria-hidden="true">/</li>
-                <li
-                  aria-current={isEditPage && productName ? undefined : 'page'}
-                  className="font-medium text-text-primary"
-                >
-                  {isEditPage ? 'Edit Product' : 'Add Product'}
-                </li>
-                {isEditPage && productName && (
-                  <>
-                    <li aria-hidden="true">/</li>
-                    <li
-                      aria-current="page"
-                      className="truncate font-medium text-text-primary"
-                    >
-                      {productName}
-                    </li>
-                  </>
-                )}
-              </>
-            )}
-          </ol>
-        </nav>
+  const breadcrumbs: BusinessHeaderBreadcrumb[] = isProductsPage
+    ? [
+        {
+          label: 'Products',
+          current: true,
+          emphasized: true,
+        },
+      ]
+    : [
+        {
+          label: 'Products',
+          href: '/products',
+        },
+        {
+          label: isEditPage ? 'Edit Product' : 'Add Product',
+          current: !isEditPage || !productName,
+          emphasized: true,
+        },
+        ...(isEditPage && productName
+          ? [
+              {
+                label: productName,
+                current: true,
+                emphasized: true,
+                truncate: true,
+              },
+            ]
+          : []),
+      ];
 
-        {isProductsPage && (
+  return (
+    <BusinessHeader
+      breadcrumbs={breadcrumbs}
+      leftContent={
+        isProductsPage ? (
           <SearchInput
             size="sm"
             aria-label="Search products"
@@ -94,11 +87,10 @@ export function ProductHeader({ variant, productName }: ProductHeaderProps) {
             onChange={(event) => setSearch(event.target.value)}
             containerClassName="min-w-64 max-w-md flex-1"
           />
-        )}
-      </div>
-
-      <div className="ml-auto flex shrink-0 items-center gap-3">
-        {isProductsPage && (
+        ) : undefined
+      }
+      actions={
+        isProductsPage ? (
           <>
             <Select
               ariaLabel="Filter by category"
@@ -128,12 +120,8 @@ export function ProductHeader({ variant, productName }: ProductHeaderProps) {
               Create Product
             </Button>
           </>
-        )}
-
-        <Button variant="ghost" size="icon" aria-label="Notifications">
-          <Bell size={18} aria-hidden="true" />
-        </Button>
-      </div>
-    </header>
+        ) : undefined
+      }
+    />
   );
 }
