@@ -22,7 +22,7 @@ export default function CreateInstantChatReplyPage() {
   };
 
   return (
-    <div className="flex min-h-full flex-col bg-surface-subtle">
+    <div className="flex h-full flex-col bg-surface-subtle">
       <BotManagerHeader variant="create" />
 
       <div className="ui-divider-border-b bg-surface px-6 py-3">

@@ -67,7 +67,7 @@ export default function PlaygroundChatPage() {
 
   if (!product) {
     return (
-      <div className="flex min-h-full flex-col bg-surface-subtle">
+      <div className="flex h-full flex-col bg-surface-subtle">
         <BusinessHeader
           breadcrumbs={[
             { label: 'Playground', href: '/playground' },
@@ -75,7 +75,7 @@ export default function PlaygroundChatPage() {
           ]}
         />
 
-        <main className="flex flex-1 items-center justify-center px-6 py-10">
+        <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-10">
           <Card
             variant="panel"
             className="w-full max-w-lg px-6 py-10 text-center"
@@ -103,7 +103,7 @@ export default function PlaygroundChatPage() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-surface-subtle">
+    <div className="flex h-full flex-col bg-surface-subtle">
       <BusinessHeader
         breadcrumbs={[
           { label: 'Playground', href: '/playground' },
@@ -128,7 +128,7 @@ export default function PlaygroundChatPage() {
         </Button>
       </div>
 
-      <main className="flex flex-1 flex-col px-6 py-6">
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6">
         <Card
           variant="compact"
           className="mx-auto flex w-full max-w-4xl flex-1 flex-col overflow-hidden"

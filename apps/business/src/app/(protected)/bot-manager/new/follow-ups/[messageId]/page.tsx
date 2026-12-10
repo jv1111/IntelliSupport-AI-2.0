@@ -29,10 +29,10 @@ export default function EditInstantChatReplyFollowUpsPage() {
 
   if (!editor) {
     return (
-      <div className="flex min-h-full flex-col bg-surface-subtle">
+      <div className="flex h-full flex-col bg-surface-subtle">
         <BotManagerHeader variant="follow-ups" />
 
-        <main className="flex flex-1 items-center justify-center px-6 py-10">
+        <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-10">
           <Card
             variant="panel"
             className="w-full max-w-lg px-6 py-10 text-center"
@@ -60,7 +60,7 @@ export default function EditInstantChatReplyFollowUpsPage() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-surface-subtle">
+    <div className="flex h-full flex-col bg-surface-subtle">
       <BotManagerHeader
         variant="follow-ups"
         productName={editor.productName}

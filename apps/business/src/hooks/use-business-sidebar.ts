@@ -8,7 +8,7 @@ export type BusinessSidebarNavKey =
   | 'knowledge'
   | 'bot-manager'
   | 'playground'
-  | 'sample';
+  | 'samples';
 
 const ROUTE_TO_KEY: Record<string, BusinessSidebarNavKey> = {
   '/': 'dashboard',
@@ -18,7 +18,7 @@ const ROUTE_TO_KEY: Record<string, BusinessSidebarNavKey> = {
   '/knowledge': 'knowledge',
   '/bot-manager': 'bot-manager',
   '/playground': 'playground',
-  '/sample': 'sample',
+  '/samples': 'samples',
 };
 
 export function useBusinessSidebar(): BusinessSidebarNavKey {

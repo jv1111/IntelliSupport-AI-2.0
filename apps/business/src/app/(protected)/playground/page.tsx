@@ -32,7 +32,7 @@ export default function PlaygroundPage() {
   }, [category, search]);
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex h-full flex-col">
       <BusinessHeader
         breadcrumbs={[
           {
@@ -66,7 +66,7 @@ export default function PlaygroundPage() {
         }
       />
 
-      <main className="flex flex-1 flex-col bg-surface-subtle/40">
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-subtle/40">
         <div className="px-6 pt-6 pb-4">
           <section className="rounded-2xl border border-white/15 bg-linear-to-r from-brand-900 via-brand-600 to-[#7226a8] px-5 py-6 text-white shadow-xl shadow-brand-950/15 sm:px-7">
             <Badge variant="neutral">

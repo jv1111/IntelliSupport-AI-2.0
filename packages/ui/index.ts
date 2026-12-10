@@ -33,6 +33,8 @@ export { Divider } from './display/divider';
 export type { DividerOrientation, DividerProps } from './display/divider';
 export { ProductCard } from './display/product-card';
 export type { ProductCardProps } from './display/product-card';
+export { ProductRowCard } from './display/product-row-card';
+export type { ProductRowCardProps } from './display/product-row-card';
 export { Feature } from './features/feature';
 export type { FeatureProps } from './features/feature';
 export { FeatureList } from './features/feature-list';
@@ -77,3 +79,15 @@ export type {
   ChatMessageAuthor,
   ChatQuickQuestion,
 } from './chat/chat-box';
+export { ConversationList } from './chat/conversation-list';
+export type {
+  ConversationListEntry,
+  ConversationListProps,
+} from './chat/conversation-list';
+export { ConversationListItem } from './chat/conversation-list-item';
+export type {
+  ConversationKind,
+  ConversationListItemProps,
+} from './chat/conversation-list-item';
+export { ConversationListToolbar } from './chat/conversation-list-toolbar';
+export type { ConversationListToolbarProps } from './chat/conversation-list-toolbar';

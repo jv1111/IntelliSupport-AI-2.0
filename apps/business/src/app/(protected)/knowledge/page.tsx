@@ -101,10 +101,10 @@ export default function KnowledgePage() {
   }
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex h-full flex-col">
       <KnowledgeHeader />
 
-      <main className="flex flex-1 flex-col bg-surface-subtle/40">
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-subtle/40">
         <div className="px-6 pt-5 pb-4">
           <h1 className="text-lg font-semibold text-text-primary">Knowledge</h1>
 

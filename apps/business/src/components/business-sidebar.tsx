@@ -57,7 +57,7 @@ const WORKSPACE_NAV_ITEMS: BusinessSidebarNavItem[] = [
   { key: 'knowledge', label: 'Knowledge', href: '/knowledge' },
   { key: 'bot-manager', label: 'Bot Manager', href: '/bot-manager' },
   { key: 'playground', label: 'Playground', href: '/playground' },
-  { key: 'sample', label: 'Sample', href: '/sample' },
+  { key: 'samples', label: 'Samples', href: '/samples' },
 ];
 
 const PROFILE_MENU_ITEMS: ActionMenuItem[] = [
@@ -96,7 +96,7 @@ const NAV_ICONS: Record<BusinessSidebarNavKey, ReactNode> = {
   knowledge: <Bot size={18} aria-hidden="true" />,
   'bot-manager': <Sparkles size={18} aria-hidden="true" />,
   playground: <FlaskConical size={18} aria-hidden="true" />,
-  sample: <FlaskConical size={18} aria-hidden="true" />,
+  samples: <FlaskConical size={18} aria-hidden="true" />,
 };
 
 export function BusinessSidebar({ username }: BusinessSidebarProps) {

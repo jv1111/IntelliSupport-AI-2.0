@@ -29,10 +29,10 @@ export default function EditKnowledgeArticlePage() {
 
   if (!article) {
     return (
-      <div className="flex min-h-full flex-col bg-surface-subtle">
+      <div className="flex h-full flex-col bg-surface-subtle">
         <KnowledgeHeader variant="edit" />
 
-        <main className="flex flex-1 items-center justify-center px-6 py-10">
+        <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-10">
           <Card
             variant="panel"
             className="w-full max-w-lg px-6 py-10 text-center"
@@ -68,7 +68,7 @@ export default function EditKnowledgeArticlePage() {
   };
 
   return (
-    <div className="flex min-h-full flex-col bg-surface-subtle">
+    <div className="flex h-full flex-col bg-surface-subtle">
       <KnowledgeHeader variant="edit" articleTitle={article.title} />
 
       <div className="ui-divider-border-b bg-surface px-6 py-3">
