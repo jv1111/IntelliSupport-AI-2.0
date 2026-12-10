@@ -8,6 +8,7 @@ export type ButtonVariant =
   | 'primary'
   | 'danger'
   | 'danger-soft'
+  | 'danger-text'
   | 'muted'
   | 'outline'
   | 'ghost'
@@ -38,6 +39,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 
   'danger-soft':
     'border-0 bg-feedback-danger/10 text-feedback-danger-strong shadow-none hover:bg-feedback-danger/15 active:bg-feedback-danger/20',
+
+  'danger-text':
+    'border border-transparent bg-transparent text-feedback-danger-strong hover:bg-transparent hover:underline hover:underline-offset-4 active:bg-transparent',
 
   muted:
     'border-0 bg-surface-muted text-text-label shadow-none hover:bg-border-subtle hover:text-text-primary active:bg-border',

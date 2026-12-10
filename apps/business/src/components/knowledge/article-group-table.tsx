@@ -2,7 +2,7 @@
 
 import { ChevronDown, FileText, Pencil } from 'lucide-react';
 
-import { Button, Card, SmallBadge } from '@intellisupport/ui';
+import { Button, Card, SmallBadge, ToggleButton } from '@intellisupport/ui';
 
 import type { KnowledgeArticle } from '@/sample/knowledge';
 
@@ -32,11 +32,10 @@ export function ArticleGroupTable({
       role="region"
       aria-label={`${group.label} articles`}
     >
-      <button
-        type="button"
-        aria-expanded={!collapsed}
-        onClick={onToggle}
-        className="flex h-11 w-full items-center gap-2 px-3.5 text-left text-sm font-semibold text-text-primary transition-colors hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none focus-visible:ring-inset"
+      <ToggleButton
+        variant="accordion"
+        isToggled={!collapsed}
+        onToggle={onToggle}
       >
         <span>{group.label}</span>
 
@@ -47,7 +46,7 @@ export function ArticleGroupTable({
             collapsed ? '-rotate-90' : ''
           }`}
         />
-      </button>
+      </ToggleButton>
 
       {!collapsed && (
         <div className="overflow-x-auto border-t border-border-subtle">
