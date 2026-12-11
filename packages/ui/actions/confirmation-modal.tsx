@@ -5,18 +5,22 @@ import { X } from 'lucide-react';
 import { Button } from './button';
 
 export type ConfirmationModalVariant = 'default' | 'danger';
-export type ConfirmationModalLayout = 'compact' | 'detailed' | 'wide';
+export type ConfirmationModalLayout =
+  'narrow' | 'compact' | 'detailed' | 'wide';
 
 export interface ConfirmationModalProps {
   open: boolean;
   title: string;
   description?: string;
+  icon?: ReactNode;
   children?: ReactNode;
   footerStart?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: ConfirmationModalVariant;
   layout?: ConfirmationModalLayout;
+  centered?: boolean;
+  footerLayout?: 'end' | 'split';
   isLoading?: boolean;
   confirmDisabled?: boolean;
   onConfirm: () => void;
@@ -24,6 +28,8 @@ export interface ConfirmationModalProps {
 }
 
 const dialogClassNames: Record<ConfirmationModalLayout, string> = {
+  narrow:
+    'w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-auth-card',
   compact:
     'w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-auth-card',
   detailed:
@@ -35,12 +41,15 @@ export function ConfirmationModal({
   open,
   title,
   description,
+  icon,
   children,
   footerStart,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   variant = 'default',
   layout = 'compact',
+  centered = false,
+  footerLayout = 'end',
   isLoading = false,
   confirmDisabled = false,
   onConfirm,
@@ -60,11 +69,16 @@ export function ConfirmationModal({
 
   if (!open) return null;
 
-  const isDetailed = layout !== 'compact';
+  const isDetailed = layout === 'detailed' || layout === 'wide';
   const isWide = layout === 'wide';
 
   const heading = (
     <>
+      {icon && (
+        <span className="mb-4 flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-brand-600 shadow-sm">
+          {icon}
+        </span>
+      )}
       <h2
         id={titleId}
         className={[
@@ -85,12 +99,14 @@ export function ConfirmationModal({
     </>
   );
 
+  const actionSize = footerLayout === 'split' ? 'md' : 'sm';
+
   const actions = (
     <>
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size={actionSize}
         disabled={isLoading}
         onClick={onClose}
       >
@@ -99,7 +115,7 @@ export function ConfirmationModal({
       <Button
         type="button"
         variant={variant === 'danger' ? 'danger' : 'primary'}
-        size="sm"
+        size={actionSize}
         disabled={isLoading || confirmDisabled}
         onClick={onConfirm}
       >
@@ -162,9 +178,22 @@ export function ConfirmationModal({
           </>
         ) : (
           <>
-            {heading}
+            <div
+              className={
+                centered ? 'flex flex-col items-center text-center' : undefined
+              }
+            >
+              {heading}
+            </div>
             {children && <div className="mt-4">{children}</div>}
-            <div className="mt-6 flex items-center justify-end gap-2.5">
+            <div
+              className={[
+                'mt-6 gap-2.5',
+                footerLayout === 'split'
+                  ? 'grid grid-cols-2'
+                  : 'flex items-center justify-end',
+              ].join(' ')}
+            >
               {actions}
             </div>
           </>

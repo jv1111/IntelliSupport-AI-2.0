@@ -16,7 +16,9 @@ interface ConversationPickerProps {
   onSelectConversation: (conversationId: string) => void;
 }
 
-function toListEntry(conversation: BusinessConversation): ConversationListEntry {
+function toListEntry(
+  conversation: BusinessConversation,
+): ConversationListEntry {
   return {
     id: conversation.id,
     kind: conversation.kind,

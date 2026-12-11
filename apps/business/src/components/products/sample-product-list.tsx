@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { Check, Plus, Trash2 } from 'lucide-react';
+import { Check } from 'lucide-react';
 
 import { Button, ProductRowCard, SmallBadge } from '@intellisupport/ui';
 import { sampleProducts } from '@/sample/sample-products';

@@ -19,6 +19,8 @@ export type {
 } from './actions/confirmation-modal';
 export { DeleteConfirmationModal } from './actions/delete-confirmation-modal';
 export type { DeleteConfirmationModalProps } from './actions/delete-confirmation-modal';
+export { VerificationCodeModal } from './actions/verification-code-modal';
+export type { VerificationCodeModalProps } from './actions/verification-code-modal';
 
 export { Badge } from './display/badge';
 export type { BadgeProps, BadgeVariant } from './display/badge';
@@ -61,6 +63,8 @@ export { PasswordInput } from './forms/password-input';
 export type { PasswordInputProps } from './forms/password-input';
 export { FormikInput } from './forms/formik-input';
 export type { FormikInputProps } from './forms/formik-input';
+export { CodeInput } from './forms/code-input';
+export type { CodeInputProps } from './forms/code-input';
 
 export { NavigationItem } from './navigation/navigation-item';
 export type {
