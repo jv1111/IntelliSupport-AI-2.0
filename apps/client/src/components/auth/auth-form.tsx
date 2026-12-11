@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type SubmitEventHandler } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 
@@ -134,6 +135,14 @@ export function AuthForm() {
               onUsernameChange={setUsername}
               onPasswordChange={setPassword}
               onSignInSubmit={handleSignInSubmit}
+              forgotPasswordLink={
+                <Link
+                  href="/auth/forgot-password"
+                  className="text-xs font-medium text-brand-600 no-underline transition-colors duration-150 ease-in hover:text-brand-700 hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              }
             />
           ) : (
             <SignUpForm />

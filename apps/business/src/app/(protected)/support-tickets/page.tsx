@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
 
 import { Button, Pagination, formatChatTime } from '@intellisupport/ui';
 

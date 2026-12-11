@@ -1,6 +1,6 @@
 'use client';
 
-import type { SubmitEventHandler } from 'react';
+import type { ReactNode, SubmitEventHandler } from 'react';
 import { Eye, EyeOff, Lock, User } from 'lucide-react';
 
 import { Button, Input, PasswordInput } from '@intellisupport/ui';
@@ -11,6 +11,7 @@ interface SignInFormProps {
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSignInSubmit: SubmitEventHandler<HTMLFormElement>;
+  forgotPasswordLink?: ReactNode;
 }
 
 export function SignInForm({
@@ -19,6 +20,7 @@ export function SignInForm({
   onUsernameChange,
   onPasswordChange,
   onSignInSubmit,
+  forgotPasswordLink,
 }: SignInFormProps) {
   return (
     <form onSubmit={onSignInSubmit} className="flex flex-col gap-5">
@@ -39,6 +41,7 @@ export function SignInForm({
         id="auth-password"
         name="password"
         label="Password"
+        labelAction={forgotPasswordLink}
         value={password}
         onChange={(event) => onPasswordChange(event.target.value)}
         placeholder="Enter your password"
