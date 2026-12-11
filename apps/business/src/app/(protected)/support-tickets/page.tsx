@@ -261,11 +261,7 @@ export default function SupportTicketsPage() {
             </p>
           </section>
 
-          <Button
-            size="sm"
-            leftIcon={<Plus size={16} />}
-            onClick={handleCreateTicket}
-          >
+          <Button size="sm" onClick={handleCreateTicket}>
             Create Support Ticket
           </Button>
         </div>

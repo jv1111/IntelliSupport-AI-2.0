@@ -21,8 +21,14 @@ const ROUTE_TO_KEY: Record<string, BusinessSidebarNavKey> = {
   '/samples': 'samples',
 };
 
-export function useBusinessSidebar(): BusinessSidebarNavKey {
+export function useBusinessSidebar(): BusinessSidebarNavKey | null {
   const pathname = usePathname();
 
-  return ROUTE_TO_KEY[pathname] ?? 'dashboard';
+  return (
+    Object.entries(ROUTE_TO_KEY).find(
+      ([route]) =>
+        pathname === route ||
+        (route !== '/' && pathname.startsWith(`${route}/`)),
+    )?.[1] ?? null
+  );
 }
