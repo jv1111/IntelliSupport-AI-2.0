@@ -13,6 +13,7 @@ export type {
 } from './actions/action-menu';
 export { ConfirmationModal } from './actions/confirmation-modal';
 export type {
+  ConfirmationModalLayout,
   ConfirmationModalProps,
   ConfirmationModalVariant,
 } from './actions/confirmation-modal';
@@ -23,6 +24,8 @@ export { Badge } from './display/badge';
 export type { BadgeProps, BadgeVariant } from './display/badge';
 export { SmallBadge } from './display/small-badge';
 export type { SmallBadgeProps, SmallBadgeVariant } from './display/small-badge';
+export { StatCard } from './display/stat-card';
+export type { StatCardProps } from './display/stat-card';
 export { Brand } from './display/brand';
 export type { BrandProps } from './display/brand';
 export { Card } from './display/card';
@@ -42,6 +45,8 @@ export type { FeatureListProps } from './features/feature-list';
 
 export { Input } from './forms/input';
 export type { InputProps, InputSize } from './forms/input';
+export { Checkbox } from './forms/checkbox';
+export type { CheckboxProps } from './forms/checkbox';
 export { SearchInput } from './forms/search-input';
 export type { SearchInputProps } from './forms/search-input';
 export { Select } from './forms/select';
@@ -67,6 +72,8 @@ export type {
   FilterTabOption,
   FilterTabsProps,
 } from './navigation/filter-tabs';
+export { Pagination } from './navigation/pagination';
+export type { PaginationProps } from './navigation/pagination';
 
 export { NotFoundPage } from './display/not-found-page';
 export type { NotFoundPageProps } from './display/not-found-page';

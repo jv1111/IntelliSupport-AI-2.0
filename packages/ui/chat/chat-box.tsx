@@ -34,12 +34,14 @@ export interface ChatBoxProps {
   online?: boolean;
   status?: ChatBoxStatus;
   notice?: ReactNode;
+  headerAction?: ReactNode;
   messages: ChatMessage[];
   placeholder?: string;
   className?: string;
   quickQuestions?: ChatQuickQuestion[];
   onQuickQuestionSelect?: (id: string) => void;
-  onSendMessage: (text: string) => void;
+  footer?: ReactNode;
+  onSendMessage?: (text: string) => void;
 }
 
 export function formatChatTime(date: Date = new Date()) {
@@ -58,11 +60,13 @@ export function ChatBox({
   online = false,
   status,
   notice,
+  headerAction,
   messages,
   placeholder = 'Type your message...',
   className,
   quickQuestions,
   onQuickQuestionSelect,
+  footer,
   onSendMessage,
 }: ChatBoxProps) {
   const [draft, setDraft] = useState('');
@@ -73,7 +77,7 @@ export function ChatBox({
     const text = draft.trim();
     if (!text) return;
 
-    onSendMessage(text);
+    onSendMessage?.(text);
     setDraft('');
   }
 
@@ -121,6 +125,7 @@ export function ChatBox({
               {status.label}
             </SmallBadge>
           )}
+          {headerAction}
         </div>
       </header>
 
@@ -185,29 +190,31 @@ export function ChatBox({
         )}
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="ui-divider-border-t flex items-center gap-2 p-3 sm:gap-2.5 sm:p-4"
-      >
-        <Input
-          aria-label="Type your message"
-          placeholder={placeholder}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          size="md"
-          containerClassName="min-w-0 flex-1"
-          className="text-sm"
-        />
-        <Button
-          type="submit"
-          size="md"
-          rightIcon={<Send size={15} aria-hidden="true" />}
-          disabled={!draft.trim()}
-          className="h-11 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"
+      {footer ?? (
+        <form
+          onSubmit={handleSubmit}
+          className="ui-divider-border-t flex items-center gap-2 p-3 sm:gap-2.5 sm:p-4"
         >
-          Send
-        </Button>
-      </form>
+          <Input
+            aria-label="Type your message"
+            placeholder={placeholder}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            size="md"
+            containerClassName="min-w-0 flex-1"
+            className="text-sm"
+          />
+          <Button
+            type="submit"
+            size="md"
+            rightIcon={<Send size={15} aria-hidden="true" />}
+            disabled={!draft.trim()}
+            className="h-11 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"
+          >
+            Send
+          </Button>
+        </form>
+      )}
     </section>
   );
 }

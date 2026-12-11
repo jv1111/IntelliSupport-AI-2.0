@@ -3,10 +3,10 @@ import { FilterTabs, type FilterTabOption } from '../navigation/filter-tabs';
 
 export interface ConversationListToolbarProps<Filter extends string = string> {
   search: string;
-  filter: Filter;
-  filterOptions: readonly FilterTabOption<Filter>[];
+  filter?: Filter;
+  filterOptions?: readonly FilterTabOption<Filter>[];
   onSearchChange: (value: string) => void;
-  onFilterChange: (value: Filter) => void;
+  onFilterChange?: (value: Filter) => void;
 }
 
 export function ConversationListToolbar<Filter extends string>({
@@ -28,12 +28,14 @@ export function ConversationListToolbar<Filter extends string>({
         className="text-xs"
       />
 
-      <FilterTabs<Filter>
-        ariaLabel="Conversation type"
-        options={filterOptions}
-        value={filter}
-        onValueChange={onFilterChange}
-      />
+      {filter !== undefined && filterOptions && onFilterChange && (
+        <FilterTabs<Filter>
+          ariaLabel="Conversation type"
+          options={filterOptions}
+          value={filter}
+          onValueChange={onFilterChange}
+        />
+      )}
     </div>
   );
 }

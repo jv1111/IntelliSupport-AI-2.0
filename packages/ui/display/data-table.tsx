@@ -16,9 +16,11 @@ export interface DataTableProps<T> {
   columns: readonly DataTableColumn<T>[];
   rows: readonly T[];
   getRowKey: (row: T) => Key;
+  getRowClassName?: (row: T) => string | undefined;
   className?: string;
   tableClassName?: string;
   emptyState?: ReactNode;
+  footer?: ReactNode;
 }
 
 export function DataTable<T>({
@@ -26,9 +28,11 @@ export function DataTable<T>({
   columns,
   rows,
   getRowKey,
+  getRowClassName,
   className,
   tableClassName,
   emptyState,
+  footer,
 }: DataTableProps<T>) {
   return (
     <Card
@@ -66,7 +70,12 @@ export function DataTable<T>({
               ? rows.map((row) => (
                   <tr
                     key={getRowKey(row)}
-                    className="border-b border-border-subtle last:border-b-0"
+                    className={[
+                      'border-b border-border-subtle last:border-b-0',
+                      getRowClassName?.(row),
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   >
                     {columns.map((column) => (
                       <td
@@ -93,6 +102,8 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
+
+      {footer && <div className="border-t border-border-subtle">{footer}</div>}
     </Card>
   );
 }
