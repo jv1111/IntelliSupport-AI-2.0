@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation';
 
 import { ProductFormPage } from '@/components/products/product-form-page';
-import { getBusinessProduct } from '@/sample/products';
+import { getBusinessProduct } from '@/services/products/get-business-products';
+import { updateBusinessProduct } from '@/services/products/product-actions';
 
 export default async function EditProductPage({
   params,
@@ -9,24 +10,24 @@ export default async function EditProductPage({
   params: Promise<{ productId: string }>;
 }) {
   const { productId } = await params;
-  const product = getBusinessProduct(productId);
+  const product = await getBusinessProduct(productId);
 
   if (!product) {
     notFound();
   }
 
+  const updateProduct = updateBusinessProduct.bind(null, product.id);
+
   return (
     <ProductFormPage
       mode="edit"
       initialValues={{
-        productName: product.title,
-        sku: product.modelSku,
+        productName: product.name,
+        sku: product.sku ?? '',
         description: product.description,
-        organization: product.organization,
-        imageSrc: product.imageSrc,
-        imageName: product.imageName,
-        imageSize: product.imageSize,
+        organization: product.organization ?? '',
       }}
+      onSubmitProduct={updateProduct}
     />
   );
 }

@@ -15,9 +15,14 @@ export function OptionalFieldLabel() {
 interface FormActionsProps {
   onCancel: () => void;
   submitLabel: string;
+  isSubmitting?: boolean;
 }
 
-export function FormActions({ onCancel, submitLabel }: FormActionsProps) {
+export function FormActions({
+  onCancel,
+  submitLabel,
+  isSubmitting = false,
+}: FormActionsProps) {
   return (
     <>
       <Divider className="my-5" />
@@ -27,8 +32,8 @@ export function FormActions({ onCancel, submitLabel }: FormActionsProps) {
           Cancel
         </Button>
 
-        <Button size="sm" type="submit">
-          {submitLabel}
+        <Button size="sm" type="submit" disabled={isSubmitting}>
+          {isSubmitting ? 'Saving...' : submitLabel}
         </Button>
       </div>
     </>

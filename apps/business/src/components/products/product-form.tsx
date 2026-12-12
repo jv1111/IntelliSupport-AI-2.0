@@ -38,6 +38,7 @@ export interface ProductFormProps {
   initialValues?: ProductFormValues;
   onCancel: () => void;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
+  isSubmitting?: boolean;
 }
 
 function formatFileSize(size: number) {
@@ -53,6 +54,7 @@ export function ProductForm({
   initialValues,
   onCancel,
   onSubmit,
+  isSubmitting = false,
 }: ProductFormProps) {
   const imageInputId = `product-image-${useId().replaceAll(':', '')}`;
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -245,6 +247,7 @@ export function ProductForm({
       <FormActions
         onCancel={onCancel}
         submitLabel={mode === 'create' ? 'Create Product' : 'Save Changes'}
+        isSubmitting={isSubmitting}
       />
     </form>
   );

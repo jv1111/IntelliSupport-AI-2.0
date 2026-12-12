@@ -22,8 +22,24 @@ model Store {
   name           String       @unique
   userBusinessId String       @unique @map("user_business_id")
   userBusiness   UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  products       Product[]
 
   @@map("store")
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  storeId      String   @map("store_id")
+  name         String
+  sku          String?
+  description  String
+  organization String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, createdAt])
+  @@map("product")
 }
 
 model Session {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import type { SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { ArrowLeft } from 'lucide-react';
 
 import { Button, Card } from '@intellisupport/ui';
@@ -11,20 +11,55 @@ import {
   type ProductFormValues,
 } from '@/components/products/product-form';
 import { ProductHeader } from '@/components/products/product-header';
+import type { BusinessProductInput } from '@/services/products/types';
+
+type ProductFormSubmitResult =
+  { success: true } | { success: false; message: string };
 
 export interface ProductFormPageProps {
   mode: 'create' | 'edit';
   initialValues?: ProductFormValues;
+  onSubmitProduct: (
+    input: BusinessProductInput,
+  ) => Promise<ProductFormSubmitResult>;
 }
 
-export function ProductFormPage({ mode, initialValues }: ProductFormPageProps) {
+export function ProductFormPage({
+  mode,
+  initialValues,
+  onSubmitProduct,
+}: ProductFormPageProps) {
   const router = useRouter();
   const isEdit = mode === 'edit';
   const productName = initialValues?.productName;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const handleCancel = () => router.push('/products');
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setSubmitError('');
+    setIsSubmitting(true);
+
+    const formData = new FormData(event.currentTarget);
+    const input = {
+      name: String(formData.get('productName') ?? ''),
+      sku: String(formData.get('sku') ?? ''),
+      description: String(formData.get('description') ?? ''),
+      organization: String(formData.get('organization') ?? ''),
+    };
+
+    const result = await onSubmitProduct(input);
+
+    setIsSubmitting(false);
+
+    if (!result.success) {
+      setSubmitError(result.message);
+      return;
+    }
+
+    router.replace('/products');
   };
 
   return (
@@ -70,7 +105,16 @@ export function ProductFormPage({ mode, initialValues }: ProductFormPageProps) {
               initialValues={initialValues}
               onCancel={handleCancel}
               onSubmit={handleSubmit}
+              isSubmitting={isSubmitting}
             />
+            {submitError && (
+              <p
+                role="alert"
+                className="mt-4 text-sm text-feedback-danger-strong"
+              >
+                {submitError}
+              </p>
+            )}
           </Card>
         </section>
       </div>

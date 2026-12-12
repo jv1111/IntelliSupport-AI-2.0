@@ -6,12 +6,9 @@ import { RegisterInput } from './dto/register.input.js';
 import { LoginInput } from './dto/login.input.js';
 import { LoginResult } from './models/login-result.model.js';
 import { SessionsService } from '../sessions/sessions.service.js';
+import { getSessionToken, SESSION_COOKIE_NAME } from './session-cookie.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
-
-const SESSION_COOKIE_NAME = isProduction
-  ? '__Host-intellisupport-session'
-  : 'intellisupport-session';
 
 const SESSION_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -23,23 +20,6 @@ const SESSION_COOKIE_OPTIONS = {
 interface AuthGraphQLContext {
   req: Request;
   res: Response;
-}
-
-function getSessionToken(request: Request): string | null {
-  const cookies = request.headers.cookie;
-
-  if (!cookies) {
-    return null;
-  }
-
-  const prefix = `${SESSION_COOKIE_NAME}=`;
-
-  const cookie = cookies
-    .split(';')
-    .map((value) => value.trim())
-    .find((value) => value.startsWith(prefix));
-
-  return cookie ? cookie.slice(prefix.length) || null : null;
 }
 
 @Resolver(() => AuthUser)
