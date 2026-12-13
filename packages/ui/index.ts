@@ -36,6 +36,8 @@ export { DataTable } from './display/data-table';
 export type { DataTableColumn, DataTableProps } from './display/data-table';
 export { Divider } from './display/divider';
 export type { DividerOrientation, DividerProps } from './display/divider';
+export { ImagePlaceholder } from './display/image-placeholder';
+export type { ImagePlaceholderProps } from './display/image-placeholder';
 export { ProductCard } from './display/product-card';
 export type { ProductCardProps } from './display/product-card';
 export { ProductRowCard } from './display/product-row-card';

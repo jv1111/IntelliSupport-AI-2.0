@@ -20,7 +20,7 @@ export async function createBusinessProduct(input: BusinessProductInput) {
     ProductData,
     { input: BusinessProductInput }
   >(
-    'mutation CreateBusinessProduct($input: CreateProductInput!) { createProduct(input: $input) { id name sku description organization createdAt updatedAt } }',
+    'mutation CreateBusinessProduct($input: CreateProductInput!) { createProduct(input: $input) { id name sku description organization imageUrl createdAt updatedAt } }',
     { input },
   );
 
@@ -49,7 +49,7 @@ export async function updateBusinessProduct(
     ProductData,
     { id: string; input: BusinessProductUpdateInput }
   >(
-    'mutation UpdateBusinessProduct($id: String!, $input: UpdateProductInput!) { updateProduct(id: $id, input: $input) { id name sku description organization createdAt updatedAt } }',
+    'mutation UpdateBusinessProduct($id: String!, $input: UpdateProductInput!) { updateProduct(id: $id, input: $input) { id name sku description organization imageUrl createdAt updatedAt } }',
     { id, input },
   );
 

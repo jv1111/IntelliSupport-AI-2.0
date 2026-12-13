@@ -26,9 +26,11 @@
   "dependencies": {
     "@apollo/server": "^5.5.4",
     "@as-integrations/express5": "^1.1.2",
+    "@google-cloud/storage": "^9.0.0",
     "@intellisupport/validations": "workspace:*",
     "@nestjs/apollo": "^14.2.2",
     "@nestjs/common": "^12.0.1",
+    "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/graphql": "^14.2.2",
     "@nestjs/platform-express": "^12.0.1",

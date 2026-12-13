@@ -118,6 +118,24 @@ export class ProductsService {
     return this.findOne(userBusinessId, id);
   }
 
+  async updateImagePath(
+    userBusinessId: string,
+    id: string,
+    imagePath: string | null,
+  ): Promise<ProductModel> {
+    const storeId = await this.getStoreId(userBusinessId);
+    const result = await this.prisma.product.updateMany({
+      where: { id, storeId },
+      data: { imagePath },
+    });
+
+    if (!result.count) {
+      throw new NotFoundException('Product not found');
+    }
+
+    return this.findOne(userBusinessId, id);
+  }
+
   async remove(userBusinessId: string, id: string): Promise<boolean> {
     const storeId = await this.getStoreId(userBusinessId);
     const result = await this.prisma.product.deleteMany({

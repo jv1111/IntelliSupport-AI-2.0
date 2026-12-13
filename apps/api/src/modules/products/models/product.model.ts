@@ -1,4 +1,4 @@
-import { Field, ID, ObjectType } from '@nestjs/graphql';
+import { Field, HideField, ID, ObjectType } from '@nestjs/graphql';
 
 @ObjectType()
 export class ProductModel {
@@ -16,6 +16,12 @@ export class ProductModel {
 
   @Field(() => String, { nullable: true })
   organization!: string | null;
+
+  @Field(() => String, { nullable: true })
+  imageUrl?: string | null;
+
+  @HideField()
+  imagePath!: string | null;
 
   @Field(() => Date)
   createdAt!: Date;

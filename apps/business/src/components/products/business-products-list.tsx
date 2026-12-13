@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { ImagePlaceholder } from '@intellisupport/ui';
+
 import { BusinessProductCard } from '@/components/products/business-product-card';
 import type { BusinessProduct } from '@/services/products/types';
 
@@ -58,13 +60,18 @@ export function BusinessProductsList({
             inquiryCount={0}
             onDeleteClick={() => handleDelete(product.id)}
             image={
-              <Image
-                src="/sample-items/sp_camera.jpg"
-                alt=""
-                fill
-                sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
-                className="object-cover"
-              />
+              product.imageUrl ? (
+                <Image
+                  src={product.imageUrl}
+                  alt={product.name}
+                  fill
+                  unoptimized
+                  sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
+                  className="object-cover"
+                />
+              ) : (
+                <ImagePlaceholder />
+              )
             }
           />
         ))}

@@ -66,6 +66,7 @@ export function ProductForm({
   );
   const [imageName, setImageName] = useState(initialValues?.imageName ?? '');
   const [imageSize, setImageSize] = useState(initialValues?.imageSize ?? '');
+  const [imageRemoved, setImageRemoved] = useState(false);
 
   useEffect(
     () => () => {
@@ -84,17 +85,33 @@ export function ProductForm({
     setImagePreview(URL.createObjectURL(file));
     setImageName(file.name);
     setImageSize(formatFileSize(file.size));
+    setImageRemoved(false);
   };
 
   const handleImageDrop = (event: DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
-    handleImageFile(event.dataTransfer.files.item(0) ?? undefined);
+
+    const file = event.dataTransfer.files.item(0);
+
+    if (!file) {
+      return;
+    }
+
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+
+    if (imageInputRef.current) {
+      imageInputRef.current.files = transfer.files;
+    }
+
+    handleImageFile(file);
   };
 
   const handleImageRemove = () => {
     setImagePreview('');
     setImageName('');
     setImageSize('');
+    setImageRemoved(true);
 
     if (imageInputRef.current) {
       imageInputRef.current.value = '';
@@ -111,6 +128,12 @@ export function ProductForm({
         accept="image/jpeg,image/png,image/webp"
         className="sr-only"
         onChange={(event) => handleImageFile(event.currentTarget.files?.[0])}
+      />
+
+      <input
+        type="hidden"
+        name="removeProductImage"
+        value={imageRemoved ? 'true' : 'false'}
       />
 
       <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">
@@ -147,7 +170,7 @@ export function ProductForm({
             <OptionalFieldLabel />
           </div>
 
-          {mode === 'edit' && imagePreview ? (
+          {imagePreview ? (
             <div className="flex min-h-36 items-center gap-3 rounded-xl border border-border bg-surface-subtle p-3">
               <div className="relative aspect-square w-28 shrink-0 overflow-hidden rounded-lg bg-surface-muted">
                 <Image
@@ -164,9 +187,11 @@ export function ProductForm({
                 <p className="max-w-full truncate text-sm font-semibold text-text-primary">
                   {imageName || 'Product image'}
                 </p>
+
                 {imageSize && (
                   <p className="text-xs text-text-secondary">{imageSize}</p>
                 )}
+
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
@@ -177,6 +202,7 @@ export function ProductForm({
                   >
                     Replace Image
                   </Button>
+
                   <Button
                     type="button"
                     variant="ghost"
@@ -202,18 +228,14 @@ export function ProductForm({
                 aria-hidden="true"
                 className="mb-2 text-text-subtle"
               />
-              {imageName ? (
-                <span className="max-w-full truncate text-sm font-medium text-text-primary">
-                  {imageName}
-                </span>
-              ) : (
-                <span className="text-sm text-text-secondary">
-                  Drag and drop your product image here, or{' '}
-                  <span className="font-medium text-brand-600">browse</span>
-                </span>
-              )}
+
+              <span className="text-sm text-text-secondary">
+                Drag and drop your product image here, or{' '}
+                <span className="font-medium text-brand-600">browse</span>
+              </span>
+
               <span className="mt-1 text-xs text-text-muted">
-                Supports JPG, PNG, WEBP
+                Supports JPG, PNG, WEBP up to 5 MB
               </span>
             </label>
           )}

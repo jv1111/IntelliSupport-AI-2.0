@@ -26,6 +26,7 @@ export default async function EditProductPage({
         sku: product.sku ?? '',
         description: product.description,
         organization: product.organization ?? '',
+        imageSrc: product.imageUrl ?? '',
       }}
       onSubmitProduct={updateProduct}
     />

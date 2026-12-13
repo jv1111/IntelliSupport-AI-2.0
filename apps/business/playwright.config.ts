@@ -6,6 +6,7 @@ const graphqlHealthURL = `${graphqlURL}?query=%7B__typename%7D`;
 
 export default defineConfig({
   testDir: './e2e',
+  workers: 1,
   use: {
     baseURL,
     browserName: 'chromium',

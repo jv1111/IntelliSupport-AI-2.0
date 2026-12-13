@@ -11,10 +11,15 @@ import {
   type ProductFormValues,
 } from '@/components/products/product-form';
 import { ProductHeader } from '@/components/products/product-header';
-import type { BusinessProductInput } from '@/services/products/types';
+import { deleteBusinessProduct } from '@/services/products/product-actions';
+import type {
+  BusinessProduct,
+  BusinessProductInput,
+} from '@/services/products/types';
 
 type ProductFormSubmitResult =
-  { success: true } | { success: false; message: string };
+  | { success: true; product: BusinessProduct }
+  | { success: false; message: string };
 
 export interface ProductFormPageProps {
   mode: 'create' | 'edit';
@@ -22,6 +27,23 @@ export interface ProductFormPageProps {
   onSubmitProduct: (
     input: BusinessProductInput,
   ) => Promise<ProductFormSubmitResult>;
+}
+
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+async function getImageRequestError(response: Response) {
+  const payload = (await response.json().catch(() => null)) as {
+    message?: string | string[];
+  } | null;
+
+  if (Array.isArray(payload?.message)) {
+    return payload.message.join(' ');
+  }
+
+  return (
+    payload?.message ?? 'Unable to save the product image. Please try again.'
+  );
 }
 
 export function ProductFormPage({
@@ -40,26 +62,94 @@ export function ProductFormPage({
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitError('');
-    setIsSubmitting(true);
 
     const formData = new FormData(event.currentTarget);
-    const input = {
-      name: String(formData.get('productName') ?? ''),
-      sku: String(formData.get('sku') ?? ''),
-      description: String(formData.get('description') ?? ''),
-      organization: String(formData.get('organization') ?? ''),
-    };
+    const imageFile = formData.get('productImage');
+    const removeImage = formData.get('removeProductImage') === 'true';
 
-    const result = await onSubmitProduct(input);
+    if (imageFile instanceof File && imageFile.size > 0) {
+      if (imageFile.size > MAX_IMAGE_SIZE) {
+        setSubmitError('Product images must not exceed 5 MB.');
+        return;
+      }
 
-    setIsSubmitting(false);
-
-    if (!result.success) {
-      setSubmitError(result.message);
-      return;
+      if (!ALLOWED_IMAGE_TYPES.includes(imageFile.type)) {
+        setSubmitError('Only JPG, PNG, and WEBP images are supported.');
+        return;
+      }
     }
 
-    router.replace('/products');
+    setIsSubmitting(true);
+
+    try {
+      const input = {
+        name: String(formData.get('productName') ?? ''),
+        sku: String(formData.get('sku') ?? ''),
+        description: String(formData.get('description') ?? ''),
+        organization: String(formData.get('organization') ?? ''),
+      };
+
+      const result = await onSubmitProduct(input);
+
+      if (!result.success) {
+        setSubmitError(result.message);
+        return;
+      }
+
+      const hasNewImage = imageFile instanceof File && imageFile.size > 0;
+
+      if (hasNewImage) {
+        try {
+          const uploadData = new FormData();
+          uploadData.append('file', imageFile);
+
+          const response = await fetch(
+            `/api/products/${encodeURIComponent(result.product.id)}/image`,
+            {
+              method: 'POST',
+              body: uploadData,
+            },
+          );
+
+          if (!response.ok) {
+            throw new Error(await getImageRequestError(response));
+          }
+        } catch (error) {
+          if (!isEdit) {
+            const rollback = await deleteBusinessProduct(result.product.id);
+
+            if (!rollback.success) {
+              setSubmitError(
+                'The product was created, but its image upload failed. Please edit the product to retry the upload.',
+              );
+              router.replace('/products');
+              return;
+            }
+          }
+
+          throw error;
+        }
+      } else if (isEdit && removeImage) {
+        const response = await fetch(
+          `/api/products/${encodeURIComponent(result.product.id)}/image`,
+          { method: 'DELETE' },
+        );
+
+        if (!response.ok) {
+          throw new Error(await getImageRequestError(response));
+        }
+      }
+
+      router.replace('/products');
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to save the product. Please try again.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -92,6 +182,7 @@ export function ProductFormPage({
             >
               {isEdit ? `Edit Product: ${productName}` : 'Add New Product'}
             </h1>
+
             <p className="mt-1 text-sm text-text-secondary">
               {isEdit
                 ? `Update the details below for ${productName}.`
@@ -107,6 +198,7 @@ export function ProductFormPage({
               onSubmit={handleSubmit}
               isSubmitting={isSubmitting}
             />
+
             {submitError && (
               <p
                 role="alert"

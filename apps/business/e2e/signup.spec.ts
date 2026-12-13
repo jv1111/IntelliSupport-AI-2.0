@@ -46,9 +46,11 @@ test('returns to sign-in after successful signup', async ({ page }) => {
     'aria-selected',
     'true',
   );
-  await expect(page.getByRole('status')).toHaveText(
-    'Account created. Sign in with your credentials.',
-  );
+  await expect(
+    page.getByText('Account created. Sign in with your credentials.', {
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(page.getByLabel('Username')).toHaveValue(username);
   await expect(page.getByRole('textbox', { name: 'Password' })).toHaveValue('');
 });

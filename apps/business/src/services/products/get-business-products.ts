@@ -14,7 +14,7 @@ export async function getBusinessProducts(): Promise<BusinessProduct[]> {
     ProductsData,
     Record<string, never>
   >(
-    'query BusinessProducts { products { id name sku description organization createdAt updatedAt } }',
+    'query BusinessProducts { products { id name sku description organization imageUrl createdAt updatedAt } }',
     {},
   );
 
@@ -29,7 +29,7 @@ export async function getBusinessProduct(
   id: string,
 ): Promise<BusinessProduct | null> {
   const result = await requestProductGraphQL<ProductData, { id: string }>(
-    'query BusinessProduct($id: String!) { product(id: $id) { id name sku description organization createdAt updatedAt } }',
+    'query BusinessProduct($id: String!) { product(id: $id) { id name sku description organization imageUrl createdAt updatedAt } }',
     { id },
   );
 

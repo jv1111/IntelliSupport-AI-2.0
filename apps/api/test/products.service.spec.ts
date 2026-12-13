@@ -193,6 +193,61 @@ describe('ProductsService', () => {
     });
   });
 
+  describe('updateImagePath', () => {
+    it('should update the image path within the authenticated seller store', async () => {
+      const imagePath = 'Intelli/Product/product-id/image.png';
+      const product = {
+        id: 'product-id',
+        storeId: 'seller-store',
+        name: 'CloudScale',
+        description: 'Managed hosting',
+        imagePath,
+      };
+
+      updateMany.mockResolvedValue({ count: 1 });
+      findFirst.mockResolvedValue(product);
+
+      await expect(
+        service.updateImagePath('seller-id', 'product-id', imagePath),
+      ).resolves.toEqual(product);
+
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { id: 'product-id', storeId: 'seller-store' },
+        data: { imagePath },
+      });
+    });
+
+    it('should clear the image path within the authenticated seller store', async () => {
+      updateMany.mockResolvedValue({ count: 1 });
+      findFirst.mockResolvedValue({
+        id: 'product-id',
+        storeId: 'seller-store',
+        imagePath: null,
+      });
+
+      await service.updateImagePath('seller-id', 'product-id', null);
+
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { id: 'product-id', storeId: 'seller-store' },
+        data: { imagePath: null },
+      });
+    });
+
+    it('should not update an image belonging to another store', async () => {
+      updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.updateImagePath(
+          'seller-id',
+          'another-seller-product',
+          'Intelli/Product/another-seller-product/image.png',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(findFirst).not.toHaveBeenCalled();
+    });
+  });
+
   describe('remove', () => {
     it('should delete a product within the authenticated seller store', async () => {
       deleteMany.mockResolvedValue({ count: 1 });

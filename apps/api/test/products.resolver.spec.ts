@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionsService } from '../src/modules/sessions/sessions.service.js';
 import { ProductsResolver } from '../src/modules/products/products.resolver.js';
 import type { ProductsService } from '../src/modules/products/products.service.js';
+import type { ProductImageStorageService } from '../src/modules/products/product-image-storage.service.js';
 import { SESSION_COOKIE_NAME } from '../src/modules/auth/session-cookie.js';
 
 interface TestContext {
@@ -25,10 +26,16 @@ describe('ProductsResolver', () => {
   const create = vi.fn<ProductsService['create']>();
   const update = vi.fn<ProductsService['update']>();
   const remove = vi.fn<ProductsService['remove']>();
+  const getSignedUrl = vi.fn<ProductImageStorageService['getSignedUrl']>();
+  const deleteImage = vi.fn<ProductImageStorageService['delete']>();
 
   const resolver = new ProductsResolver(
     { findAll, findOne, create, update, remove } as unknown as ProductsService,
     { validate } as unknown as SessionsService,
+    {
+      getSignedUrl,
+      delete: deleteImage,
+    } as unknown as ProductImageStorageService,
   );
 
   const user = {
@@ -42,6 +49,7 @@ describe('ProductsResolver', () => {
     sku: 'CS-01',
     description: 'Managed hosting',
     organization: 'Stratos Systems',
+    imagePath: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -99,6 +107,9 @@ describe('ProductsResolver', () => {
     create.mockReset();
     update.mockReset();
     remove.mockReset();
+    getSignedUrl.mockReset();
+    deleteImage.mockReset();
+    deleteImage.mockResolvedValue(undefined);
   });
 
   describe('authentication', () => {
@@ -206,9 +217,31 @@ describe('ProductsResolver', () => {
     });
   });
 
+  describe('imageUrl', () => {
+    it('should return a signed URL for a product image', async () => {
+      const productWithImage = {
+        ...product,
+        imagePath: 'Intelli/Product/product-id/image.png',
+      };
+      getSignedUrl.mockResolvedValue('https://storage.example/image.png');
+
+      await expect(resolver.imageUrl(productWithImage)).resolves.toBe(
+        'https://storage.example/image.png',
+      );
+
+      expect(getSignedUrl).toHaveBeenCalledWith(productWithImage.imagePath);
+    });
+
+    it('should return null when a product has no image', async () => {
+      await expect(resolver.imageUrl(product)).resolves.toBeNull();
+      expect(getSignedUrl).not.toHaveBeenCalled();
+    });
+  });
+
   describe('deleteProduct', () => {
     it('should delete a product for the authenticated seller', async () => {
       validate.mockResolvedValue(user);
+      findOne.mockResolvedValue(product);
       remove.mockResolvedValue(true);
 
       const result = await resolver.deleteProduct(
@@ -218,7 +251,26 @@ describe('ProductsResolver', () => {
 
       expect(result).toBe(true);
       expect(validate).toHaveBeenCalledWith('session-token');
+      expect(findOne).toHaveBeenCalledWith(user.id, 'product-id');
       expect(remove).toHaveBeenCalledWith(user.id, 'product-id');
+      expect(deleteImage).not.toHaveBeenCalled();
+    });
+
+    it('should remove the stored image when deleting a product', async () => {
+      validate.mockResolvedValue(user);
+      findOne.mockResolvedValue({
+        ...product,
+        imagePath: 'Intelli/Product/product-id/image.png',
+      });
+      remove.mockResolvedValue(true);
+
+      await expect(
+        resolver.deleteProduct('product-id', authenticatedContext()),
+      ).resolves.toBe(true);
+
+      expect(deleteImage).toHaveBeenCalledWith(
+        'Intelli/Product/product-id/image.png',
+      );
     });
   });
 });
