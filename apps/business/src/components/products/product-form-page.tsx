@@ -56,6 +56,7 @@ export function ProductFormPage({
   const productName = initialValues?.productName;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [formKey, setFormKey] = useState(0);
 
   const handleCancel = () => router.push('/products');
 
@@ -140,6 +141,10 @@ export function ProductFormPage({
         }
       }
 
+      if (mode === 'create') {
+        setFormKey((current) => current + 1);
+      }
+
       router.replace('/products');
     } catch (error) {
       setSubmitError(
@@ -192,6 +197,7 @@ export function ProductFormPage({
 
           <Card variant="panel" className="p-5 md:p-6">
             <ProductForm
+              key={formKey}
               mode={mode}
               initialValues={initialValues}
               onCancel={handleCancel}

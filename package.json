@@ -23,7 +23,8 @@
     "test:e2eb": "pnpm --filter business test:e2e",
     "test:e2eb:register": "pnpm --filter business exec playwright test e2e/signup.spec.ts",
     "test:e2eb:products": "pnpm --filter business exec playwright test e2e/products.spec.ts",
-    "test:api:product-image": "pnpm --filter api exec vitest run --reporter=verbose test/products.controller.spec.ts test/product-image-storage.service.spec.ts test/products.resolver.spec.ts test/products.service.spec.ts"
+    "test:api:product-image": "pnpm --filter api exec vitest run --reporter=verbose test/products.controller.spec.ts test/product-image-storage.service.spec.ts test/products.resolver.spec.ts test/products.service.spec.ts",
+    "test:api:knowledge": "pnpm --filter api exec vitest run --reporter=verbose test/knowledge.service.spec.ts test/knowledge.resolver.spec.ts"
   },
   "devDependencies": {
     "eslint": "^10.16.0",

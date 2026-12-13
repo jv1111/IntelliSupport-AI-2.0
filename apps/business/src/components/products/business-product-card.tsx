@@ -25,7 +25,7 @@ export interface BusinessProductCardProps {
   needsUpdateReason?: string;
   onViewClick?: () => void;
   onEditClick?: () => void;
-  onDeleteClick?: () => void;
+  onDeleteClick?: () => Promise<boolean>;
 }
 
 export function BusinessProductCard({
@@ -45,11 +45,23 @@ export function BusinessProductCard({
 }: BusinessProductCardProps) {
   const router = useRouter();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const handleEditClick =
     onEditClick ?? (() => router.push(`/products/${productId}/edit`));
-  const handleDeleteConfirm = () => {
-    onDeleteClick?.();
-    setDeleteModalOpen(false);
+  const handleDeleteConfirm = async () => {
+    if (!onDeleteClick || isDeleting) return;
+
+    setIsDeleting(true);
+
+    try {
+      const deleted = await onDeleteClick();
+
+      if (deleted) {
+        setDeleteModalOpen(false);
+      }
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -149,6 +161,7 @@ export function BusinessProductCard({
         itemType="product"
         warningMessage="This will permanently delete this product and its associated information."
         confirmLabel="Delete product"
+        isLoading={isDeleting}
         onConfirm={handleDeleteConfirm}
         onClose={() => setDeleteModalOpen(false)}
       />

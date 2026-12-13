@@ -5,6 +5,7 @@ import { GraphQLModule } from '@nestjs/graphql';
 import type { Request, Response } from 'express';
 import { AppResolver } from './app.resolver.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
 
 @Module({
@@ -19,6 +20,7 @@ import { ProductsModule } from './modules/products/products.module.js';
       }),
     }),
     AuthModule,
+    KnowledgeModule,
     ProductsModule,
   ],
   providers: [AppResolver],

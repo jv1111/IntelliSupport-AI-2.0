@@ -24,16 +24,23 @@ export function BusinessProductsList({
   const router = useRouter();
   const [deleteError, setDeleteError] = useState('');
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: string): Promise<boolean> => {
     setDeleteError('');
-    const result = await onDeleteProduct(id);
 
-    if (!result.success) {
-      setDeleteError(result.message);
-      return;
+    try {
+      const result = await onDeleteProduct(id);
+
+      if (!result.success) {
+        setDeleteError(result.message);
+        return false;
+      }
+
+      router.refresh();
+      return true;
+    } catch {
+      setDeleteError('Unable to delete the product. Please try again.');
+      return false;
     }
-
-    router.refresh();
   };
 
   return (

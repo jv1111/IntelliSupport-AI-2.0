@@ -10,15 +10,12 @@ import {
   OptionalFieldLabel,
   RequiredFieldLabel,
 } from '@/components/shared/form-primitives';
-import {
-  businessKnowledgeProducts,
-  type KnowledgeArticleGroup,
-} from '@/sample/knowledge';
+import type { KnowledgeArticleGroup } from '@/services/knowledge/types';
 
 export interface KnowledgeFormValues {
   title: string;
   group: KnowledgeArticleGroup;
-  productName: string;
+  productId: string | null;
   topic: string;
   content: string;
 }
@@ -28,8 +25,10 @@ export type KnowledgeFormMode = 'create' | 'edit';
 export interface KnowledgeFormProps {
   mode: KnowledgeFormMode;
   initialValues?: KnowledgeFormValues;
+  products: { id: string; name: string }[];
   onCancel: () => void;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
+  isSubmitting?: boolean;
 }
 
 const ARTICLE_GROUP_OPTIONS = [
@@ -40,29 +39,49 @@ const ARTICLE_GROUP_OPTIONS = [
 export function KnowledgeForm({
   mode,
   initialValues,
+  products,
   onCancel,
   onSubmit,
+  isSubmitting = false,
 }: KnowledgeFormProps) {
   const [group, setGroup] = useState<KnowledgeArticleGroup>(
     initialValues?.group ?? 'generic',
   );
 
-  const [productName, setProductName] = useState(
-    initialValues?.productName ?? businessKnowledgeProducts[0].value,
+  const productOptions = products.map((product) => ({
+    value: product.id,
+    label: product.name,
+  }));
+  const [productId, setProductId] = useState(initialValues?.productId ?? '');
+  const [productSearchValue, setProductSearchValue] = useState(
+    productOptions.find(({ value }) => value === initialValues?.productId)
+      ?.label ?? '',
   );
 
   const handleGroupChange = (value: KnowledgeArticleGroup) => {
     setGroup(value);
 
     if (value === 'generic') {
-      setProductName('');
+      setProductId('');
+      setProductSearchValue('');
     } else {
-      setProductName(businessKnowledgeProducts[0].value);
+      const firstProduct = productOptions[0];
+      setProductId(firstProduct?.value ?? '');
+      setProductSearchValue(firstProduct?.label ?? '');
     }
   };
 
-  const handleProductChange = (value: string) => {
-    setProductName(value);
+  const handleProductSearchChange = (value: string) => {
+    setProductSearchValue(value);
+
+    const normalizedValue = value.trim().toLowerCase();
+    const matchingProduct = productOptions.find((product) =>
+      [product.label, product.value].some(
+        (candidate) => candidate.trim().toLowerCase() === normalizedValue,
+      ),
+    );
+
+    setProductId(matchingProduct?.value ?? '');
   };
 
   return (
@@ -115,27 +134,26 @@ export function KnowledgeForm({
         />
 
         {group === 'specific' ? (
-          <ComboboxInput
-            name="productName"
-            label="Product"
-            labelAction={<RequiredFieldLabel />}
-            placeholder="Search for a product"
-            helperText="Select an existing product from the suggestions."
-            variant="editable-search"
-            invalidOptionMessage="Product not found. Select an existing product."
-            required
-            options={businessKnowledgeProducts}
-            value={productName}
-            onValueChange={handleProductChange}
-            size="sm"
-            containerClassName="md:col-span-2"
-          />
+          <>
+            <input type="hidden" name="productId" value={productId} />
+            <ComboboxInput
+              label="Product"
+              labelAction={<RequiredFieldLabel />}
+              placeholder="Search for a product"
+              helperText="Select an existing product from the suggestions."
+              variant="editable-search"
+              invalidOptionMessage="Product not found. Select an existing product."
+              required
+              options={productOptions}
+              value={productSearchValue}
+              onValueChange={handleProductSearchChange}
+              onOptionSelect={(option) => setProductId(option.value)}
+              size="sm"
+              containerClassName="md:col-span-2"
+            />
+          </>
         ) : (
-          <input
-            type="hidden"
-            name="productName"
-            value="Generic / Store Policy"
-          />
+          <input type="hidden" name="productId" value="" />
         )}
 
         <Textarea
@@ -155,6 +173,7 @@ export function KnowledgeForm({
       <FormActions
         onCancel={onCancel}
         submitLabel={mode === 'create' ? 'Create Article' : 'Save Changes'}
+        isSubmitting={isSubmitting}
       />
     </form>
   );

@@ -28,6 +28,7 @@ export interface ComboboxInputProps extends Omit<
   options: readonly ComboboxOption[];
   value: string;
   onValueChange: (value: string) => void;
+  onOptionSelect?: (option: ComboboxOption) => void;
   variant?: ComboboxInputVariant;
   invalidOptionMessage?: string;
 }
@@ -36,6 +37,7 @@ export function ComboboxInput({
   options,
   value,
   onValueChange,
+  onOptionSelect,
   variant = 'default',
   invalidOptionMessage = 'Select an option from the available suggestions.',
   id,
@@ -113,6 +115,7 @@ export function ComboboxInput({
 
   const selectOption = (option: ComboboxOption) => {
     onValueChange(option.label);
+    onOptionSelect?.(option);
     setIsOpen(false);
     setActiveIndex(-1);
     inputRef.current?.focus();

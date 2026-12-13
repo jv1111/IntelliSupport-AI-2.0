@@ -1,22 +1,23 @@
 'use client';
 
-import { ChevronDown, FileText, Pencil } from 'lucide-react';
+import { ChevronDown, FileText, Pencil, Trash2 } from 'lucide-react';
 
 import { Button, Card, SmallBadge, ToggleButton } from '@intellisupport/ui';
 
-import type { KnowledgeArticle } from '@/sample/knowledge';
+import type { BusinessKnowledgeArticle } from '@/services/knowledge/types';
 
 export interface ArticleGroup {
   id: string;
   label: string;
-  articles: KnowledgeArticle[];
+  articles: BusinessKnowledgeArticle[];
 }
 
 interface ArticleGroupTableProps {
   group: ArticleGroup;
   collapsed: boolean;
   onToggle: () => void;
-  onEditArticle?: (article: KnowledgeArticle) => void;
+  onEditArticle?: (article: BusinessKnowledgeArticle) => void;
+  onDeleteArticle: (article: BusinessKnowledgeArticle) => void;
 }
 
 export function ArticleGroupTable({
@@ -24,6 +25,7 @@ export function ArticleGroupTable({
   collapsed,
   onToggle,
   onEditArticle,
+  onDeleteArticle,
 }: ArticleGroupTableProps) {
   return (
     <Card
@@ -74,7 +76,12 @@ export function ArticleGroupTable({
                   Topic
                 </th>
 
-                <th scope="col" className="w-[11%] px-3" />
+                <th
+                  scope="col"
+                  className="w-[18%] px-3 text-right text-3xs font-semibold tracking-wide text-text-muted uppercase"
+                >
+                  Actions
+                </th>
               </tr>
             </thead>
 
@@ -103,7 +110,7 @@ export function ArticleGroupTable({
                       variant="muted"
                       className="max-w-full truncate border border-border bg-surface px-2 py-0.5 text-3xs text-text-label"
                     >
-                      {article.productName}
+                      {article.productName ?? 'Generic / Store Policy'}
                     </SmallBadge>
                   </td>
 
@@ -112,22 +119,35 @@ export function ArticleGroupTable({
                       variant="muted"
                       className="max-w-full truncate border border-border bg-surface px-2 py-0.5 text-3xs text-text-label"
                     >
-                      {article.topic}
+                      {article.topic || '—'}
                     </SmallBadge>
                   </td>
 
-                  <td className="px-2 text-right">
-                    <Button
-                      type="button"
-                      variant="text"
-                      size="sm"
-                      className="h-8 gap-1.5 rounded-lg px-2 text-2xs"
-                      aria-label={`Edit ${article.title}`}
-                      onClick={() => onEditArticle?.(article)}
-                    >
-                      <Pencil size={13} aria-hidden="true" />
-                      Edit Article
-                    </Button>
+                  <td className="px-2">
+                    <div className="flex justify-end gap-1.5">
+                      <Button
+                        type="button"
+                        variant="text"
+                        size="sm"
+                        className="h-8 gap-1.5 rounded-lg px-2 text-2xs"
+                        aria-label={`Edit ${article.title}`}
+                        onClick={() => onEditArticle?.(article)}
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                        Edit Article
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="danger-text"
+                        size="sm"
+                        className="h-8 gap-1.5 rounded-lg px-2 text-2xs"
+                        aria-label={`Delete ${article.title}`}
+                        onClick={() => onDeleteArticle(article)}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                        Delete Article
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
