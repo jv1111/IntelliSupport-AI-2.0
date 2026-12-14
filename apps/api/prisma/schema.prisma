@@ -37,6 +37,8 @@ model Product {
   sku                    String?
   description            String
   organization           String?
+  isSample               Boolean                 @default(false) @map("is_sample")
+  sampleKey              String?                 @map("sample_key")
   imagePath              String?                 @map("image_path")
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @updatedAt @map("updated_at")
@@ -44,6 +46,7 @@ model Product {
   knowledgeArticles      KnowledgeArticle[]
   botReplyConfigurations BotReplyConfiguration[]
 
+  @@unique([storeId, sampleKey])
   @@index([storeId, createdAt])
   @@map("product")
 }
@@ -65,6 +68,7 @@ model BotReplyConfiguration {
   id        String            @id @default(cuid())
   storeId   String            @map("store_id")
   productId String            @map("product_id")
+  isSample  Boolean           @default(false) @map("is_sample")
   createdAt DateTime          @default(now()) @map("created_at")
   updatedAt DateTime          @updatedAt @map("updated_at")
   store     Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
@@ -115,11 +119,14 @@ model KnowledgeArticle {
   title     String
   topic     String
   content   String   @db.Text
+  isSample  Boolean  @default(false) @map("is_sample")
+  sampleKey String?  @map("sample_key")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
   store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
+  @@unique([storeId, sampleKey])
   @@index([storeId, createdAt])
   @@index([productId])
   @@map("knowledge_article")

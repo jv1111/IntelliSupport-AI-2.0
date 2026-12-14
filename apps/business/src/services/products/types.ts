@@ -4,6 +4,7 @@ export interface BusinessProduct {
   sku: string | null;
   description: string;
   organization: string | null;
+  isSample: boolean;
   imageUrl: string | null;
   createdAt: string;
   updatedAt: string;

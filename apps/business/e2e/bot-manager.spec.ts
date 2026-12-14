@@ -39,9 +39,7 @@ async function createProduct(page: Page, suffix: number) {
   await page.getByRole('button', { name: 'Create Product' }).click();
 
   await expect(page).toHaveURL(/\/products$/, { timeout: 20_000 });
-  await expect(
-    page.getByRole('heading', { name: productName }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: productName })).toBeVisible();
 
   return productName;
 }
@@ -69,10 +67,7 @@ test('seller can manage bot settings and instant chat reply CRUD', async ({
     name: 'Enable Instant Chat Reply',
   });
 
-  await expect(enableInstantChatReply).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(enableInstantChatReply).toHaveAttribute('aria-pressed', 'false');
   await enableInstantChatReply.click();
 
   await expect(
@@ -89,9 +84,7 @@ test('seller can manage bot settings and instant chat reply CRUD', async ({
   const updatedAnswer =
     'Visit the order tracking page and enter your tracking number.';
 
-  await page
-    .getByLabel('Message / Customer Question 1')
-    .fill(question);
+  await page.getByLabel('Message / Customer Question 1').fill(question);
   await page.getByLabel('Automatic Answer 1').fill(answer);
 
   await page.getByRole('button', { name: 'Save & Create Reply' }).click();
@@ -113,14 +106,12 @@ test('seller can manage bot settings and instant chat reply CRUD', async ({
 
   await expect(page).toHaveURL(/\/bot-manager\/editor\?configurationId=/);
 
-  await expect(
-    page.getByLabel('Message / Customer Question 1'),
-  ).toHaveValue(question);
+  await expect(page.getByLabel('Message / Customer Question 1')).toHaveValue(
+    question,
+  );
   await expect(page.getByLabel('Automatic Answer 1')).toHaveValue(answer);
 
-  await page
-    .getByLabel('Message / Customer Question 1')
-    .fill(updatedQuestion);
+  await page.getByLabel('Message / Customer Question 1').fill(updatedQuestion);
   await page.getByLabel('Automatic Answer 1').fill(updatedAnswer);
 
   await page.getByRole('button', { name: 'Save & Create Reply' }).click();
@@ -132,9 +123,9 @@ test('seller can manage bot settings and instant chat reply CRUD', async ({
     .getByRole('button', { name: `Edit ${productName}` })
     .click();
 
-  await expect(
-    page.getByLabel('Message / Customer Question 1'),
-  ).toHaveValue(updatedQuestion);
+  await expect(page.getByLabel('Message / Customer Question 1')).toHaveValue(
+    updatedQuestion,
+  );
   await expect(page.getByLabel('Automatic Answer 1')).toHaveValue(
     updatedAnswer,
   );

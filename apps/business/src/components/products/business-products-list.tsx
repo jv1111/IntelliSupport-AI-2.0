@@ -58,6 +58,7 @@ export function BusinessProductsList({
           <BusinessProductCard
             key={product.id}
             productId={product.id}
+            isSample={product.isSample}
             category="Product"
             provider={product.organization || 'Your store'}
             title={product.name}

@@ -10,6 +10,9 @@ export class BotReplyConfigurationModel {
   @Field(() => ProductModel)
   product!: ProductModel;
 
+  @Field(() => Boolean)
+  isSample!: boolean;
+
   @Field(() => Int)
   messageCount!: number;
 

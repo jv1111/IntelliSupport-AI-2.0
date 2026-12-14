@@ -17,6 +17,9 @@ export class ProductModel {
   @Field(() => String, { nullable: true })
   organization!: string | null;
 
+  @Field(() => Boolean)
+  isSample!: boolean;
+
   @Field(() => String, { nullable: true })
   imageUrl?: string | null;
 

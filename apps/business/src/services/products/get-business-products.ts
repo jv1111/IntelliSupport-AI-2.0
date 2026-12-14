@@ -14,10 +14,7 @@ export async function getBusinessProducts(): Promise<BusinessProduct[]> {
   const result = await requestBusinessGraphQL<
     ProductsData,
     Record<string, never>
-  >(
-    `query BusinessProducts { products { ${businessProductFields} } }`,
-    {},
-  );
+  >(`query BusinessProducts { products { ${businessProductFields} } }`, {});
 
   if (!result.success) {
     throw new Error(result.message);

@@ -34,7 +34,7 @@ test('business can sign up successfully', async ({ page }) => {
 });
 
 test('business can sign in successfully', async ({ page }) => {
-  const { username, password } = await createBusinessAccount(page);
+  const { password } = await createBusinessAccount(page);
 
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign In' }).click();

@@ -14,6 +14,7 @@ import {
 
 export interface BusinessProductCardProps {
   productId: string;
+  isSample: boolean;
   image: ReactNode;
   category: string;
   provider: string;
@@ -30,6 +31,7 @@ export interface BusinessProductCardProps {
 
 export function BusinessProductCard({
   productId,
+  isSample,
   image,
   category,
   provider,
@@ -131,24 +133,28 @@ export function BusinessProductCard({
                 >
                   View
                 </Button>
-                <Button
-                  type="button"
-                  variant="soft"
-                  size="sm"
-                  rightIcon={<Pencil size={14} />}
-                  onClick={handleEditClick}
-                >
-                  Edit
-                </Button>
-                <Button
-                  type="button"
-                  variant="danger-soft"
-                  size="icon"
-                  aria-label={`Delete ${title}`}
-                  onClick={() => setDeleteModalOpen(true)}
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                </Button>
+                {!isSample && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="soft"
+                      size="sm"
+                      rightIcon={<Pencil size={14} />}
+                      onClick={handleEditClick}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger-soft"
+                      size="icon"
+                      aria-label={`Delete ${title}`}
+                      onClick={() => setDeleteModalOpen(true)}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </div>

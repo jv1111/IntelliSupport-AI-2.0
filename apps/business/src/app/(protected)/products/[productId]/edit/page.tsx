@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { ProductFormPage } from '@/components/products/product-form-page';
 import { getBusinessProduct } from '@/services/products/get-business-products';
@@ -14,6 +14,10 @@ export default async function EditProductPage({
 
   if (!product) {
     notFound();
+  }
+
+  if (product.isSample) {
+    redirect('/products');
   }
 
   const updateProduct = updateBusinessProduct.bind(null, product.id);

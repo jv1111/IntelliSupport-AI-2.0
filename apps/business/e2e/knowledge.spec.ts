@@ -66,7 +66,9 @@ test('seller can edit a knowledge article', async ({ page }) => {
   await expect(title).toBeVisible();
   await title.fill(updatedTitle);
 
-  await page.locator('input[name="topic"]:visible').fill('Updated Troubleshooting');
+  await page
+    .locator('input[name="topic"]:visible')
+    .fill('Updated Troubleshooting');
   await page
     .locator('textarea[name="content"]:visible')
     .fill('Updated knowledge article content by Playwright.');
@@ -78,8 +80,12 @@ test('seller can edit a knowledge article', async ({ page }) => {
     name: 'Generic / Store Policy articles',
   });
 
-  await expect(articleGroup.getByText(updatedTitle, { exact: true })).toBeVisible();
-  await expect(articleGroup.getByText(articleTitle, { exact: true })).toHaveCount(0);
+  await expect(
+    articleGroup.getByText(updatedTitle, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    articleGroup.getByText(articleTitle, { exact: true }),
+  ).toHaveCount(0);
 });
 
 test('seller can delete a knowledge article', async ({ page }) => {

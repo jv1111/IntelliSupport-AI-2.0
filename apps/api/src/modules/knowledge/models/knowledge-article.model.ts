@@ -17,6 +17,9 @@ export class KnowledgeArticleModel {
   @Field(() => String, { nullable: true })
   productId!: string | null;
 
+  @Field(() => Boolean)
+  isSample!: boolean;
+
   @Field(() => String, { nullable: true })
   productName?: string | null;
 

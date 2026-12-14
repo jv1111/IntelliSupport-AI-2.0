@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Delete,
   HttpStatus,
@@ -57,6 +58,10 @@ export class ProductsController {
     const user = await getBusinessUser(request, this.sessionsService);
     const product = await this.productsService.findOne(user.id, id);
 
+    if (product.isSample) {
+      throw new BadRequestException('Sample products cannot be modified');
+    }
+
     const imagePath = await this.imageStorage.upload(
       id,
       file.buffer,
@@ -84,6 +89,10 @@ export class ProductsController {
   async removeImage(@Param('id') id: string, @Req() request: Request) {
     const user = await getBusinessUser(request, this.sessionsService);
     const product = await this.productsService.findOne(user.id, id);
+
+    if (product.isSample) {
+      throw new BadRequestException('Sample products cannot be modified');
+    }
 
     if (product.imagePath) {
       await this.productsService.updateImagePath(user.id, id, null);
