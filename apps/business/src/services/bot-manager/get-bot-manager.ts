@@ -1,4 +1,9 @@
-import { requestBotManagerGraphQL } from './graphql';
+import { requestBusinessGraphQL } from '../business-graphql';
+import {
+  botReplyConfigurationFields,
+  botReplyConfigurationWithMessagesFields,
+  botReplyMessageFields,
+} from './graphql';
 import type {
   BusinessBotManagerSetting,
   BusinessBotReplyConfiguration,
@@ -21,46 +26,10 @@ interface BotReplyMessageData {
   botReplyMessage: BusinessBotReplyMessage;
 }
 
-const botReplyConfigurationFields = `
-  id
-  product {
-    id
-    name
-    organization
-    imageUrl
-  }
-  messageCount
-  createdAt
-  updatedAt
-`;
-
-const botReplyMessageFields = `
-  id
-  configurationId
-  position
-  question
-  answer
-  followUps {
-    id
-    prompt
-    answer
-    nestedFollowUps {
-      id
-      prompt
-      answer
-      nestedFollowUps {
-        id
-        prompt
-        answer
-      }
-    }
-  }
-`;
-
 export async function getBusinessBotManagerSettings(): Promise<
   BusinessBotManagerSetting[]
 > {
-  const result = await requestBotManagerGraphQL<
+  const result = await requestBusinessGraphQL<
     BotManagerSettingsData,
     Record<string, never>
   >(
@@ -76,7 +45,7 @@ export async function getBusinessBotManagerSettings(): Promise<
     {},
   );
 
-  if (result.success === false) {
+  if (!result.success) {
     throw new Error(result.message);
   }
 
@@ -86,7 +55,7 @@ export async function getBusinessBotManagerSettings(): Promise<
 export async function getBusinessBotReplyConfigurations(): Promise<
   BusinessBotReplyConfiguration[]
 > {
-  const result = await requestBotManagerGraphQL<
+  const result = await requestBusinessGraphQL<
     BotReplyConfigurationsData,
     Record<string, never>
   >(
@@ -98,7 +67,7 @@ export async function getBusinessBotReplyConfigurations(): Promise<
     {},
   );
 
-  if (result.success === false) {
+  if (!result.success) {
     throw new Error(result.message);
   }
 
@@ -108,22 +77,19 @@ export async function getBusinessBotReplyConfigurations(): Promise<
 export async function getBusinessBotReplyConfiguration(
   id: string,
 ): Promise<BusinessBotReplyConfiguration | null> {
-  const result = await requestBotManagerGraphQL<
+  const result = await requestBusinessGraphQL<
     BotReplyConfigurationData,
     { id: string }
   >(
     `query BusinessBotReplyConfiguration($id: String!) {
       botReplyConfiguration(id: $id) {
-        ${botReplyConfigurationFields}
-        messages {
-          ${botReplyMessageFields}
-        }
+${botReplyConfigurationWithMessagesFields}
       }
     }`,
     { id },
   );
 
-  if (result.success === false) {
+  if (!result.success) {
     if (result.message.includes('Bot reply configuration not found')) {
       return null;
     }
@@ -137,7 +103,7 @@ export async function getBusinessBotReplyConfiguration(
 export async function getBusinessBotReplyMessage(
   id: string,
 ): Promise<BusinessBotReplyMessage | null> {
-  const result = await requestBotManagerGraphQL<
+  const result = await requestBusinessGraphQL<
     BotReplyMessageData,
     { id: string }
   >(
@@ -151,7 +117,7 @@ export async function getBusinessBotReplyMessage(
     { id },
   );
 
-  if (result.success === false) {
+  if (!result.success) {
     if (result.message.includes('Bot reply message not found')) {
       return null;
     }

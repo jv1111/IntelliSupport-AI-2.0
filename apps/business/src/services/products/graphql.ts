@@ -1,4 +1,2 @@
-export {
-  requestBusinessGraphQL as requestProductGraphQL,
-  type BusinessGraphQLResult as ProductGraphQLResult,
-} from '../business-graphql';
+export const businessProductFields =
+  'id name sku description organization imageUrl createdAt updatedAt';

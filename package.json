@@ -17,14 +17,17 @@
     "format-fix-all": "prettier --write . && eslint apps/business apps/client packages --fix && pnpm --filter api exec oxlint --type-aware --fix src/ test/",
     "check-all": "prettier --check . && pnpm lint",
     "test:api": "pnpm --filter api exec vitest run --reporter=verbose",
-    "test:api:auth": "pnpm --filter api exec vitest run --reporter=verbose test/auth.service.spec.ts",
+    "test:api:auth": "pnpm --filter api exec vitest run --reporter=verbose test/auth.service.spec.ts test/auth.resolver.spec.ts",
     "test:api:session": "pnpm --filter api exec vitest run --reporter=verbose test/sessions.service.spec.ts",
     "test:api:product": "pnpm --filter api exec vitest run --reporter=verbose test/products.service.spec.ts test/products.resolver.spec.ts",
-    "test:e2eb": "pnpm --filter business test:e2e",
-    "test:e2eb:register": "pnpm --filter business exec playwright test e2e/signup.spec.ts",
-    "test:e2eb:products": "pnpm --filter business exec playwright test e2e/products.spec.ts",
     "test:api:product-image": "pnpm --filter api exec vitest run --reporter=verbose test/products.controller.spec.ts test/product-image-storage.service.spec.ts test/products.resolver.spec.ts test/products.service.spec.ts",
-    "test:api:knowledge": "pnpm --filter api exec vitest run --reporter=verbose test/knowledge.service.spec.ts test/knowledge.resolver.spec.ts"
+    "test:api:knowledge": "pnpm --filter api exec vitest run --reporter=verbose test/knowledge.service.spec.ts test/knowledge.resolver.spec.ts",
+    "test:api:bot-manager": "pnpm --filter api exec vitest run --reporter=verbose test/bot-manager.service.spec.ts",
+    "test:e2eb": "pnpm --filter business test:e2e",
+    "test:e2eb:auth": "pnpm --filter business exec playwright test e2e/auth.spec.ts",
+    "test:e2eb:products": "pnpm --filter business exec playwright test e2e/products.spec.ts",
+    "test:e2eb:knowledge": "pnpm --filter business exec playwright test e2e/knowledge.spec.ts",
+    "test:e2eb:bot-manager": "pnpm --filter business exec playwright test e2e/bot-manager.spec.ts"
   },
   "devDependencies": {
     "eslint": "^10.16.0",

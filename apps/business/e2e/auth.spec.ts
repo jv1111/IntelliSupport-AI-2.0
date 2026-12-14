@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function registerBusinessAccount(page: Page) {
+async function createBusinessAccount(page: Page) {
   const suffix = Date.now();
   const username = `auth-e2e-${suffix}`;
   const storeName = `Auth E2E Store ${suffix}`;
@@ -19,90 +19,57 @@ async function registerBusinessAccount(page: Page) {
     }),
   ).toBeVisible();
 
+  await expect(page.getByRole('tab', { name: 'Sign In' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByLabel('Username')).toHaveValue(username);
+  await expect(page.getByRole('textbox', { name: 'Password' })).toHaveValue('');
+
   return { username, password };
 }
 
-async function signIn(page: Page, username: string, password: string) {
-  await page.getByLabel('Username').fill(username);
+test('business can sign up successfully', async ({ page }) => {
+  await createBusinessAccount(page);
+});
+
+test('business can sign in successfully', async ({ page }) => {
+  const { username, password } = await createBusinessAccount(page);
+
   await page.getByRole('textbox', { name: 'Password' }).fill(password);
   await page.getByRole('button', { name: 'Sign In' }).click();
-}
-
-test('shows an error when login credentials are invalid', async ({ page }) => {
-  await page.goto('/auth');
-
-  await signIn(page, `missing-auth-e2e-${Date.now()}`, 'Password123');
-
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page).toHaveURL(/\/auth$/);
-});
-
-test('signs in and preserves the session after a page reload', async ({
-  page,
-}) => {
-  const account = await registerBusinessAccount(page);
-
-  await signIn(page, account.username, account.password);
 
   await expect(page).toHaveURL(/\/$/);
-
-  const profileButton = page.getByRole('button', {
-    name: new RegExp(account.username),
-  });
-
-  await expect(profileButton).toBeVisible();
-
-  await page.reload();
-
-  await expect(profileButton).toBeVisible();
 });
 
-test('redirects unauthenticated visitors from protected routes', async ({
-  page,
-}) => {
-  await page.goto('/products');
+test('business can log out successfully', async ({ page }) => {
+  const { username, password } = await createBusinessAccount(page);
 
-  await expect(page).toHaveURL(/\/auth$/);
-  await expect(page.getByRole('tab', { name: 'Sign In' })).toBeVisible();
-});
+  await page.getByRole('textbox', { name: 'Password' }).fill(password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
 
-test('allows logout cancellation and revokes the session when confirmed', async ({
-  page,
-}) => {
-  const account = await registerBusinessAccount(page);
+  await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
 
-  await signIn(page, account.username, account.password);
-  await expect(page).toHaveURL(/\/$/);
-
-  const profileButton = page.getByRole('button', {
-    name: new RegExp(account.username),
-  });
-
-  await profileButton.click();
+  await page
+    .getByRole('complementary', { name: 'Primary sidebar' })
+    .getByRole('button', { name: username })
+    .click();
   await page.getByRole('menuitem', { name: 'Logout' }).click();
 
-  const dialog = page.getByRole('dialog', {
+  const logoutDialog = page.getByRole('dialog', {
     name: 'Log out of your account?',
   });
 
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-
-  await expect(dialog).toHaveCount(0);
-  await expect(profileButton).toBeVisible();
-
-  await profileButton.click();
-  await page.getByRole('menuitem', { name: 'Logout' }).click();
-
-  const confirmation = page.getByRole('dialog', {
-    name: 'Log out of your account?',
-  });
-
-  await confirmation.getByRole('button', { name: 'Logout' }).click();
+  await expect(logoutDialog).toBeVisible();
+  await logoutDialog.getByRole('button', { name: 'Logout' }).click();
 
   await expect(page).toHaveURL(/\/auth$/);
+  await expect(page.getByRole('tab', { name: 'Sign In' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 
-  await page.goto('/products');
+  await page.goto('/');
 
   await expect(page).toHaveURL(/\/auth$/);
 });

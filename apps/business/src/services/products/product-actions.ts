@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { requestProductGraphQL } from './graphql';
+import { requestBusinessGraphQL } from '../business-graphql';
+import { businessProductFields } from './graphql';
 import type {
   BusinessProduct,
   BusinessProductInput,
@@ -16,11 +17,11 @@ interface ProductData {
 }
 
 export async function createBusinessProduct(input: BusinessProductInput) {
-  const result = await requestProductGraphQL<
+  const result = await requestBusinessGraphQL<
     ProductData,
     { input: BusinessProductInput }
   >(
-    'mutation CreateBusinessProduct($input: CreateProductInput!) { createProduct(input: $input) { id name sku description organization imageUrl createdAt updatedAt } }',
+    `mutation CreateBusinessProduct($input: CreateProductInput!) { createProduct(input: $input) { ${businessProductFields} } }`,
     { input },
   );
 
@@ -45,11 +46,11 @@ export async function updateBusinessProduct(
   id: string,
   input: BusinessProductUpdateInput,
 ) {
-  const result = await requestProductGraphQL<
+  const result = await requestBusinessGraphQL<
     ProductData,
     { id: string; input: BusinessProductUpdateInput }
   >(
-    'mutation UpdateBusinessProduct($id: String!, $input: UpdateProductInput!) { updateProduct(id: $id, input: $input) { id name sku description organization imageUrl createdAt updatedAt } }',
+    `mutation UpdateBusinessProduct($id: String!, $input: UpdateProductInput!) { updateProduct(id: $id, input: $input) { ${businessProductFields} } }`,
     { id, input },
   );
 
@@ -72,7 +73,7 @@ export async function updateBusinessProduct(
 }
 
 export async function deleteBusinessProduct(id: string) {
-  const result = await requestProductGraphQL<ProductData, { id: string }>(
+  const result = await requestBusinessGraphQL<ProductData, { id: string }>(
     'mutation DeleteBusinessProduct($id: String!) { deleteProduct(id: $id) }',
     { id },
   );

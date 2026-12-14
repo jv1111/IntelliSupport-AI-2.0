@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     ],
   },
   cacheComponents: true,
+  devIndicators: false,
   partialPrefetching: true,
   experimental: {
     globalNotFound: true,

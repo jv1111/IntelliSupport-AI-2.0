@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { requestBotManagerGraphQL } from './graphql';
+import { requestBusinessGraphQL } from '../business-graphql';
+import { botReplyConfigurationWithMessagesFields } from './graphql';
 import type {
   BusinessBotManagerSetting,
   BusinessBotReplyConfiguration,
@@ -18,46 +19,11 @@ interface BotManagerData {
   deleteBotReplyConfiguration?: boolean;
 }
 
-const replyConfigurationFields = `
-  id
-  product {
-    id
-    name
-    organization
-    imageUrl
-  }
-  messageCount
-  createdAt
-  updatedAt
-  messages {
-    id
-    configurationId
-    position
-    question
-    answer
-    followUps {
-      id
-      prompt
-      answer
-      nestedFollowUps {
-        id
-        prompt
-        answer
-        nestedFollowUps {
-          id
-          prompt
-          answer
-        }
-      }
-    }
-  }
-`;
-
 export async function updateBusinessBotManagerSetting(
   key: BotManagerSettingKey,
   enabled: boolean,
 ) {
-  const result = await requestBotManagerGraphQL<
+  const result = await requestBusinessGraphQL<
     BotManagerData,
     { input: { key: BotManagerSettingKey; enabled: boolean } }
   >(
@@ -94,7 +60,7 @@ export async function updateBusinessBotManagerSetting(
 export async function createBusinessBotReplyConfiguration(
   input: BusinessBotReplyConfigurationInput,
 ) {
-  const result = await requestBotManagerGraphQL<
+  const result = await requestBusinessGraphQL<
     BotManagerData,
     { input: BusinessBotReplyConfigurationInput }
   >(
@@ -102,7 +68,7 @@ export async function createBusinessBotReplyConfiguration(
       $input: CreateBotReplyConfigurationInput!
     ) {
       createBotReplyConfiguration(input: $input) {
-        ${replyConfigurationFields}
+        ${botReplyConfigurationWithMessagesFields}
       }
     }`,
     { input },
@@ -131,7 +97,7 @@ export async function updateBusinessBotReplyConfiguration(
   id: string,
   input: BusinessBotReplyConfigurationUpdateInput,
 ) {
-  const result = await requestBotManagerGraphQL<
+  const result = await requestBusinessGraphQL<
     BotManagerData,
     {
       id: string;
@@ -143,7 +109,7 @@ export async function updateBusinessBotReplyConfiguration(
       $input: UpdateBotReplyConfigurationInput!
     ) {
       updateBotReplyConfiguration(id: $id, input: $input) {
-        ${replyConfigurationFields}
+        ${botReplyConfigurationWithMessagesFields}
       }
     }`,
     { id, input },
@@ -169,7 +135,7 @@ export async function updateBusinessBotReplyConfiguration(
 }
 
 export async function deleteBusinessBotReplyConfiguration(id: string) {
-  const result = await requestBotManagerGraphQL<BotManagerData, { id: string }>(
+  const result = await requestBusinessGraphQL<BotManagerData, { id: string }>(
     `mutation DeleteBotReplyConfiguration($id: String!) {
       deleteBotReplyConfiguration(id: $id)
     }`,
