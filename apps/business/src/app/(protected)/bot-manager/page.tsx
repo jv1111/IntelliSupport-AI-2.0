@@ -1,33 +1,46 @@
-'use client';
-
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-
-import { BotChatReplyTable } from '@/components/bot-manager/bot-chat-reply-table';
+import { InstantChatReplyConfigurationTable } from '@/components/bot-manager/instant-chat-reply-configuration-table';
 import { BotManagerHeader } from '@/components/bot-manager/bot-manager-header';
-import { BotSettingList } from '@/components/bot-manager/bot-setting-list';
-import { botChatReplyProducts, botManagerSettings } from '@/sample/bot-manager';
+import {
+  BotSettingList,
+  type BotSettingListItem,
+} from '@/components/bot-manager/bot-setting-list';
+import {
+  deleteBusinessBotReplyConfiguration,
+  updateBusinessBotManagerSetting,
+} from '@/services/bot-manager/bot-manager-actions';
+import {
+  getBusinessBotManagerSettings,
+  getBusinessBotReplyConfigurations,
+} from '@/services/bot-manager/get-bot-manager';
+import type { BotManagerSettingKey } from '@/services/bot-manager/types';
 
-export default function BotManagerPage() {
-  const router = useRouter();
+const settingDetails: Record<
+  BotManagerSettingKey,
+  Pick<BotSettingListItem, 'title' | 'description'>
+> = {
+  AI_SUPPORT_ASSISTANT: {
+    title: 'AI Support Assistant',
+    description:
+      'Automatically answers user inquiries using knowledge base articles and product specifications.',
+  },
+  INSTANT_CHAT_REPLY: {
+    title: 'Instant Chat Reply',
+    description:
+      'Sends immediate, contextual automated replies when a user initiates contact.',
+  },
+};
 
-  const [settings, setSettings] = useState(botManagerSettings);
+export default async function BotManagerPage() {
+  const [settings, configurations] = await Promise.all([
+    getBusinessBotManagerSettings(),
+    getBusinessBotReplyConfigurations(),
+  ]);
 
-  const handleSettingToggle = (settingId: string, enabled: boolean) => {
-    setSettings((current) =>
-      current.map((setting) =>
-        setting.id === settingId ? { ...setting, enabled } : setting,
-      ),
-    );
-  };
-
-  const handleAddChatReply = () => {
-    router.push('/bot-manager/new');
-  };
-
-  const handleEditChatReply = () => {};
-
-  const handleDeleteChatReply = () => {};
+  const settingItems: BotSettingListItem[] = settings.map((setting) => ({
+    key: setting.key,
+    enabled: setting.enabled,
+    ...settingDetails[setting.key],
+  }));
 
   return (
     <div className="flex h-full flex-col">
@@ -48,18 +61,16 @@ export default function BotManagerPage() {
 
           <div className="mt-5">
             <BotSettingList
-              settings={settings}
-              onToggle={handleSettingToggle}
+              settings={settingItems}
+              onToggle={updateBusinessBotManagerSetting}
             />
           </div>
         </section>
 
         <div className="mt-6">
-          <BotChatReplyTable
-            products={botChatReplyProducts}
-            onAdd={handleAddChatReply}
-            onEdit={handleEditChatReply}
-            onDelete={handleDeleteChatReply}
+          <InstantChatReplyConfigurationTable
+            products={configurations}
+            onDelete={deleteBusinessBotReplyConfiguration}
           />
         </div>
       </main>

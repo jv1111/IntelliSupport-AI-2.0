@@ -9,10 +9,7 @@ import {
   FormActions,
   RequiredFieldLabel,
 } from '@/components/shared/form-primitives';
-import {
-  instantChatReplyProductOptions,
-  type InstantChatReplyMessage,
-} from '@/sample/bot-manager';
+import type { InstantChatReplyMessage } from '@/sample/bot-manager';
 
 export interface InstantChatReplyFormValues {
   productId: string;
@@ -20,9 +17,14 @@ export interface InstantChatReplyFormValues {
 }
 
 export interface InstantChatReplyFormProps {
+  productOptions: { value: string; label: string }[];
+  initialValues?: InstantChatReplyFormValues;
   onCancel: () => void;
   onSubmit: (values: InstantChatReplyFormValues) => void;
-  onEditFollowUps: (messageId: string) => void;
+  onEditFollowUps: (
+    messageId: string,
+    values: InstantChatReplyFormValues,
+  ) => void;
 }
 
 const MAX_MESSAGES = 3;
@@ -34,19 +36,21 @@ const createEmptyMessage = (id: string): InstantChatReplyMessage => ({
 });
 
 export function InstantChatReplyForm({
+  productOptions,
+  initialValues,
   onCancel,
   onSubmit,
   onEditFollowUps,
 }: InstantChatReplyFormProps) {
   const [productId, setProductId] = useState<string>(
-    instantChatReplyProductOptions[0].value,
+    initialValues?.productId ?? productOptions[0]?.value ?? '',
   );
 
-  const [messages, setMessages] = useState<InstantChatReplyMessage[]>([
-    createEmptyMessage('message-1'),
-  ]);
+  const [messages, setMessages] = useState<InstantChatReplyMessage[]>(
+    initialValues?.messages ?? [createEmptyMessage('message-1')],
+  );
 
-  const nextMessageNumber = useRef(2);
+  const nextMessageNumber = useRef(messages.length + 1);
 
   const handleMessageAdd = () => {
     if (messages.length >= MAX_MESSAGES) return;
@@ -95,7 +99,7 @@ export function InstantChatReplyForm({
 
             <Select
               ariaLabel="Product or service"
-              options={instantChatReplyProductOptions}
+              options={productOptions}
               value={productId}
               onValueChange={setProductId}
             />
@@ -118,6 +122,7 @@ export function InstantChatReplyForm({
           <div className="mt-3">
             <InstantChatReplyMessageList
               messages={messages}
+              productId={productId}
               maxMessages={MAX_MESSAGES}
               onAdd={handleMessageAdd}
               onChange={handleMessageChange}

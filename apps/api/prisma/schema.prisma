@@ -18,31 +18,94 @@ model UserBusiness {
 }
 
 model Store {
-  id                String             @id @default(cuid())
-  name              String             @unique
-  userBusinessId    String             @unique @map("user_business_id")
-  userBusiness      UserBusiness       @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
-  products          Product[]
-  knowledgeArticles KnowledgeArticle[]
+  id                     String                  @id @default(cuid())
+  name                   String                  @unique
+  userBusinessId         String                  @unique @map("user_business_id")
+  userBusiness           UserBusiness            @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  products               Product[]
+  knowledgeArticles      KnowledgeArticle[]
+  botSettings            BotSetting[]
+  botReplyConfigurations BotReplyConfiguration[]
 
   @@map("store")
 }
 
 model Product {
-  id                String             @id @default(cuid())
-  storeId           String             @map("store_id")
-  name              String
-  sku               String?
-  description       String
-  organization      String?
-  imagePath         String?            @map("image_path")
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
-  store             Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  knowledgeArticles KnowledgeArticle[]
+  id                     String                  @id @default(cuid())
+  storeId                String                  @map("store_id")
+  name                   String
+  sku                    String?
+  description            String
+  organization           String?
+  imagePath              String?                 @map("image_path")
+  createdAt              DateTime                @default(now()) @map("created_at")
+  updatedAt              DateTime                @updatedAt @map("updated_at")
+  store                  Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  knowledgeArticles      KnowledgeArticle[]
+  botReplyConfigurations BotReplyConfiguration[]
 
   @@index([storeId, createdAt])
   @@map("product")
+}
+
+model BotSetting {
+  id        String   @id @default(cuid())
+  storeId   String   @map("store_id")
+  key       String
+  enabled   Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, key])
+  @@map("bot_setting")
+}
+
+model BotReplyConfiguration {
+  id        String            @id @default(cuid())
+  storeId   String            @map("store_id")
+  productId String            @map("product_id")
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+  store     Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product   Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  messages  BotReplyMessage[]
+
+  @@unique([storeId, productId])
+  @@map("bot_reply_configuration")
+}
+
+model BotReplyMessage {
+  id              String                @id @default(cuid())
+  configurationId String                @map("configuration_id")
+  position        Int
+  question        String
+  answer          String
+  createdAt       DateTime              @default(now()) @map("created_at")
+  updatedAt       DateTime              @updatedAt @map("updated_at")
+  configuration   BotReplyConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+  followUps       BotReplyFollowUp[]
+
+  @@index([configurationId, position])
+  @@map("bot_reply_message")
+}
+
+model BotReplyFollowUp {
+  id               String             @id @default(cuid())
+  messageId        String             @map("message_id")
+  parentFollowUpId String?            @map("parent_follow_up_id")
+  position         Int
+  prompt           String
+  answer           String
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  message          BotReplyMessage    @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  parentFollowUp   BotReplyFollowUp?  @relation("BotReplyFollowUpTree", fields: [parentFollowUpId], references: [id], onDelete: Cascade)
+  childFollowUps   BotReplyFollowUp[] @relation("BotReplyFollowUpTree")
+
+  @@index([messageId, position])
+  @@index([parentFollowUpId, position])
+  @@map("bot_reply_follow_up")
 }
 
 model KnowledgeArticle {

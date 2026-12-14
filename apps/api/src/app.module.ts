@@ -7,6 +7,7 @@ import { AppResolver } from './app.resolver.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
+import { BotManagerModule } from './modules/bot-manager/bot-manager.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { ProductsModule } from './modules/products/products.module.js';
     AuthModule,
     KnowledgeModule,
     ProductsModule,
+    BotManagerModule,
   ],
   providers: [AppResolver],
 })

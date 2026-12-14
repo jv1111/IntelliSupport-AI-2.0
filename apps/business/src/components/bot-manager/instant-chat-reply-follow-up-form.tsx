@@ -20,7 +20,6 @@ export interface InstantChatReplyFollowUpFormProps {
   initialFollowUps: readonly InstantChatReplyFollowUp[];
   onCancel: () => void;
   onSubmit: (values: InstantChatReplyFollowUpFormValues) => void;
-  onAddNestedFollowUps: (followUpId: string) => void;
 }
 
 const createEmptyFollowUp = (id: string): InstantChatReplyFollowUp => ({
@@ -35,13 +34,13 @@ export function InstantChatReplyFollowUpForm({
   initialFollowUps,
   onCancel,
   onSubmit,
-  onAddNestedFollowUps,
 }: InstantChatReplyFollowUpFormProps) {
   const [followUps, setFollowUps] = useState<InstantChatReplyFollowUp[]>([
     ...initialFollowUps,
   ]);
 
   const nextFollowUpNumber = useRef(initialFollowUps.length + 1);
+  const nextNestedFollowUpNumber = useRef(1);
 
   const handleFollowUpAdd = () => {
     if (followUps.length >= MAX_FOLLOW_UPS) return;
@@ -63,6 +62,28 @@ export function InstantChatReplyFollowUpForm({
   const handleFollowUpRemove = (followUpId: string) => {
     setFollowUps((current) =>
       current.filter((followUp) => followUp.id !== followUpId),
+    );
+  };
+
+  const handleAddNestedFollowUps = (followUpId: string) => {
+    setFollowUps((current) =>
+      current.map((followUp) => {
+        if (followUp.id !== followUpId) return followUp;
+        if (followUp.nestedFollowUps.length >= MAX_NESTED_FOLLOW_UPS) {
+          return followUp;
+        }
+
+        const id = `nested-follow-up-${nextNestedFollowUpNumber.current}`;
+        nextNestedFollowUpNumber.current += 1;
+
+        return {
+          ...followUp,
+          nestedFollowUps: [
+            ...followUp.nestedFollowUps,
+            createEmptyFollowUp(id),
+          ],
+        };
+      }),
     );
   };
 
@@ -95,7 +116,7 @@ export function InstantChatReplyFollowUpForm({
           onAdd={handleFollowUpAdd}
           onChange={handleFollowUpChange}
           onRemove={handleFollowUpRemove}
-          onAddNestedFollowUps={onAddNestedFollowUps}
+          onAddNestedFollowUps={handleAddNestedFollowUps}
         />
       </section>
 

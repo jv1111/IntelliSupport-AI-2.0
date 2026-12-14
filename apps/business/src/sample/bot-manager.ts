@@ -62,6 +62,7 @@ export interface InstantChatReplyMessage {
   id: string;
   question: string;
   answer: string;
+  followUps?: InstantChatReplyFollowUp[];
 }
 
 export const instantChatReplyProductOptions = [

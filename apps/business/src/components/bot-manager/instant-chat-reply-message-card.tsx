@@ -11,7 +11,17 @@ interface InstantChatReplyMessageCardProps {
   removable: boolean;
   onChange: (message: InstantChatReplyMessage) => void;
   onRemove: (messageId: string) => void;
-  onEditFollowUps: (messageId: string) => void;
+  onEditFollowUps: (
+    messageId: string,
+    values: {
+      productId: string;
+      messages: InstantChatReplyMessage[];
+    },
+  ) => void;
+  formValues: {
+    productId: string;
+    messages: InstantChatReplyMessage[];
+  };
 }
 
 export function InstantChatReplyMessageCard({
@@ -21,6 +31,7 @@ export function InstantChatReplyMessageCard({
   onChange,
   onRemove,
   onEditFollowUps,
+  formValues,
 }: InstantChatReplyMessageCardProps) {
   return (
     <Card variant="subtle" className="p-4">
@@ -73,10 +84,10 @@ export function InstantChatReplyMessageCard({
         variant="outline"
         size="sm"
         className="mt-4"
-        disabled={!message.question.trim()}
-        onClick={() => onEditFollowUps(message.id)}
+        disabled={!message.question.trim() || !message.answer.trim()}
+        onClick={() => onEditFollowUps(message.id, formValues)}
       >
-        Add Follow-up (Opens Editor)
+        Add Follow-up ({message.followUps?.length ?? 0}/3)
       </Button>
     </Card>
   );

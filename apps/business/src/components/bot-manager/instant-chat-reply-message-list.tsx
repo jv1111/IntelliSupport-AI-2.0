@@ -5,15 +5,23 @@ import type { InstantChatReplyMessage } from '@/sample/bot-manager';
 
 interface InstantChatReplyMessageListProps {
   messages: readonly InstantChatReplyMessage[];
+  productId: string;
   maxMessages: number;
   onAdd: () => void;
   onChange: (message: InstantChatReplyMessage) => void;
   onRemove: (messageId: string) => void;
-  onEditFollowUps: (messageId: string) => void;
+  onEditFollowUps: (
+    messageId: string,
+    values: {
+      productId: string;
+      messages: InstantChatReplyMessage[];
+    },
+  ) => void;
 }
 
 export function InstantChatReplyMessageList({
   messages,
+  productId,
   maxMessages,
   onAdd,
   onChange,
@@ -21,6 +29,10 @@ export function InstantChatReplyMessageList({
   onEditFollowUps,
 }: InstantChatReplyMessageListProps) {
   const isLimitReached = messages.length >= maxMessages;
+  const formValues = {
+    productId,
+    messages: [...messages],
+  };
 
   return (
     <div className="space-y-4">
@@ -33,6 +45,7 @@ export function InstantChatReplyMessageList({
           onChange={onChange}
           onRemove={onRemove}
           onEditFollowUps={onEditFollowUps}
+          formValues={formValues}
         />
       ))}
 

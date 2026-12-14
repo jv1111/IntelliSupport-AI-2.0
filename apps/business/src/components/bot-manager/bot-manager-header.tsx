@@ -1,3 +1,5 @@
+'use client';
+
 import { SmallBadge } from '@intellisupport/ui';
 
 import {
@@ -5,7 +7,7 @@ import {
   type BusinessHeaderBreadcrumb,
 } from '@/components/shared/business-header';
 
-export type BotManagerHeaderVariant = 'list' | 'create' | 'follow-ups';
+export type BotManagerHeaderVariant = 'list' | 'editor' | 'follow-ups';
 
 export interface BotManagerHeaderProps {
   variant?: BotManagerHeaderVariant;
@@ -39,7 +41,7 @@ export function BotManagerHeader({
     },
   ];
 
-  if (variant === 'create') {
+  if (variant === 'editor') {
     breadcrumbs.push({
       label: 'Add Instant Chat Reply',
       current: true,
@@ -52,7 +54,7 @@ export function BotManagerHeader({
   breadcrumbs.push(
     {
       label: 'Add Instant Chat Reply',
-      href: '/bot-manager/new',
+      href: '/bot-manager/editor',
     },
     {
       label: messageNumber

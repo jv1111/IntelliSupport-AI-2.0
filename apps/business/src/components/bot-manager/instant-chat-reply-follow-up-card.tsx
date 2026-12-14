@@ -22,9 +22,29 @@ export function InstantChatReplyFollowUpCard({
   onRemove,
   onAddNestedFollowUps,
 }: InstantChatReplyFollowUpCardProps) {
+  const nestedFollowUps = followUp.nestedFollowUps;
   const isDraft = !followUp.prompt.trim() || !followUp.answer.trim();
-  const nestedCount = followUp.nestedFollowUps.length;
-  const isNestedLimitReached = nestedCount >= maxNestedFollowUps;
+
+  const updateNested = (
+    nestedId: string,
+    changes: Partial<InstantChatReplyFollowUp>,
+  ) => {
+    onChange({
+      ...followUp,
+      nestedFollowUps: nestedFollowUps.map((nested) =>
+        nested.id === nestedId ? { ...nested, ...changes } : nested,
+      ),
+    });
+  };
+
+  const removeNested = (nestedId: string) => {
+    onChange({
+      ...followUp,
+      nestedFollowUps: nestedFollowUps.filter(
+        (nested) => nested.id !== nestedId,
+      ),
+    });
+  };
 
   return (
     <Card variant="subtle" className="p-4">
@@ -61,7 +81,7 @@ export function InstantChatReplyFollowUpCard({
         <Input
           label={`Automatic Answer ${number}`}
           labelAction={<RequiredFieldLabel />}
-          placeholder="e.g., Please provide a photo of the received item and your order number."
+          placeholder="e.g., Please provide your order number."
           size="sm"
           value={followUp.answer}
           onChange={(event) =>
@@ -71,16 +91,65 @@ export function InstantChatReplyFollowUpCard({
         />
       </div>
 
+      {nestedFollowUps.map((nested, index) => (
+        <div
+          key={nested.id}
+          className="mt-4 rounded-lg border border-border-subtle bg-surface p-3"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-xs font-medium text-text-muted">
+              Level 2 Follow-up {index + 1}
+            </p>
+
+            <Button
+              type="button"
+              variant="danger-text"
+              size="icon"
+              aria-label={`Remove nested follow-up ${index + 1}`}
+              onClick={() => removeNested(nested.id)}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+            </Button>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Input
+              label="Nested Customer Option"
+              labelAction={<RequiredFieldLabel />}
+              placeholder="e.g., I have my order number"
+              size="sm"
+              value={nested.prompt}
+              onChange={(event) =>
+                updateNested(nested.id, { prompt: event.target.value })
+              }
+              required
+            />
+
+            <Input
+              label="Automatic Answer"
+              labelAction={<RequiredFieldLabel />}
+              placeholder="Enter the automatic answer"
+              size="sm"
+              value={nested.answer}
+              onChange={(event) =>
+                updateNested(nested.id, { answer: event.target.value })
+              }
+              required
+            />
+          </div>
+        </div>
+      ))}
+
       <Button
         type="button"
         variant="outline"
         size="sm"
         className="mt-4"
         leftIcon={<Plus size={14} />}
-        disabled={isDraft || isNestedLimitReached}
+        disabled={isDraft || nestedFollowUps.length >= maxNestedFollowUps}
         onClick={() => onAddNestedFollowUps(followUp.id)}
       >
-        Add Level 2 Follow-ups ({nestedCount}/{maxNestedFollowUps})
+        Add Level 2 Follow-ups ({nestedFollowUps.length}/{maxNestedFollowUps})
       </Button>
     </Card>
   );
