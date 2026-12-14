@@ -3,7 +3,7 @@ export interface BusinessSampleProduct {
   title: string;
   provider: string;
   category: string;
-  startingPrice: string;
+  price: number;
   billingPeriod: string;
   description: string;
   added: boolean;

@@ -1,4 +1,4 @@
-import { Field, ID, ObjectType } from '@nestjs/graphql';
+import { Field, Float, ID, ObjectType } from '@nestjs/graphql';
 
 @ObjectType()
 export class SampleProductModel {
@@ -14,8 +14,8 @@ export class SampleProductModel {
   @Field(() => String)
   category!: string;
 
-  @Field(() => String)
-  startingPrice!: string;
+  @Field(() => Float)
+  price!: number;
 
   @Field(() => String)
   billingPeriod!: string;

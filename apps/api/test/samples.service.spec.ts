@@ -156,10 +156,13 @@ describe('SamplesService', () => {
           create: expect.objectContaining({
             storeId: 'seller-store',
             name: 'Smart Wi-Fi Router',
+            price: 129,
             isSample: true,
             sampleKey: 'sample-smart-wifi-router',
           }),
-          update: {},
+          update: {
+            price: 129,
+          },
         }),
       );
 

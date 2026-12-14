@@ -36,6 +36,7 @@ model Product {
   name                   String
   sku                    String?
   description            String
+  price                  Decimal?                @db.Decimal(10, 2)
   organization           String?
   isSample               Boolean                 @default(false) @map("is_sample")
   sampleKey              String?                 @map("sample_key")

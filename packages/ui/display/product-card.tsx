@@ -86,9 +86,8 @@ export function ProductCard({
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs text-text-muted">Starting at</p>
-                <p className="mt-0.5 text-sm font-bold whitespace-nowrap text-text-primary">
-                  {startingPrice}{' '}
-                  <span className="font-semibold">{billingPeriod}</span>
+                <p className="mt-0.5 text-sm leading-5 font-normal whitespace-nowrap text-text-secondary">
+                  {startingPrice} <span>{billingPeriod}</span>
                 </p>
               </div>
 

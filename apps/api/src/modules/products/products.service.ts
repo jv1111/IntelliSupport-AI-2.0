@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { CreateProductInput } from './dto/create-product.input.js';
 import type { UpdateProductInput } from './dto/update-product.input.js';
@@ -15,10 +16,12 @@ export class ProductsService {
   async findAll(userBusinessId: string): Promise<ProductModel[]> {
     const storeId = await this.getStoreId(userBusinessId);
 
-    return this.prisma.product.findMany({
+    const products = await this.prisma.product.findMany({
       where: { storeId },
       orderBy: { createdAt: 'desc' },
     });
+
+    return products.map((product) => this.toProductModel(product));
   }
 
   async findOne(userBusinessId: string, id: string): Promise<ProductModel> {
@@ -31,7 +34,7 @@ export class ProductsService {
       throw new NotFoundException('Product not found');
     }
 
-    return product;
+    return this.toProductModel(product);
   }
 
   async create(
@@ -50,15 +53,18 @@ export class ProductsService {
       throw new BadRequestException('Product description is required');
     }
 
-    return this.prisma.product.create({
+    const product = await this.prisma.product.create({
       data: {
         storeId,
         name,
         description,
         sku: this.normalizeOptional(input.sku),
+        price: this.normalizePrice(input.price),
         organization: this.normalizeOptional(input.organization),
       },
     });
+
+    return this.toProductModel(product);
   }
 
   async update(
@@ -66,11 +72,11 @@ export class ProductsService {
     id: string,
     input: UpdateProductInput,
   ): Promise<ProductModel> {
-    const storeId = await this.getEditableStoreId(userBusinessId, id);
     const data: {
       name?: string;
       description?: string;
       sku?: string | null;
+      price?: Prisma.Decimal | null;
       organization?: string | null;
     } = {};
 
@@ -98,6 +104,10 @@ export class ProductsService {
       data.sku = this.normalizeOptional(input.sku);
     }
 
+    if (input.price !== undefined) {
+      data.price = this.normalizePrice(input.price);
+    }
+
     if (input.organization !== undefined) {
       data.organization = this.normalizeOptional(input.organization);
     }
@@ -106,6 +116,7 @@ export class ProductsService {
       throw new BadRequestException('At least one product field is required');
     }
 
+    const storeId = await this.getEditableStoreId(userBusinessId, id);
     const result = await this.prisma.product.updateMany({
       where: { id, storeId, isSample: false },
       data,
@@ -181,6 +192,31 @@ export class ProductsService {
     }
 
     return store.id;
+  }
+
+  private normalizePrice(
+    value: number | null | undefined,
+  ): Prisma.Decimal | null {
+    if (value === undefined || value === null) {
+      return null;
+    }
+
+    if (!Number.isFinite(value) || value < 0 || value > 99_999_999.99) {
+      throw new BadRequestException(
+        'Product price must be a valid non-negative amount',
+      );
+    }
+
+    return new Prisma.Decimal(value.toString());
+  }
+
+  private toProductModel<T extends { price: Prisma.Decimal | null }>(
+    product: T,
+  ) {
+    return {
+      ...product,
+      price: product.price?.toNumber() ?? null,
+    };
   }
 
   private normalizeOptional(value: string | null | undefined): string | null {

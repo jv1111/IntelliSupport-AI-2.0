@@ -1,4 +1,4 @@
-import { Field, HideField, ID, ObjectType } from '@nestjs/graphql';
+import { Field, Float, HideField, ID, ObjectType } from '@nestjs/graphql';
 
 @ObjectType()
 export class ProductModel {
@@ -13,6 +13,9 @@ export class ProductModel {
 
   @Field(() => String)
   description!: string;
+
+  @Field(() => Float, { nullable: true })
+  price!: number | null;
 
   @Field(() => String, { nullable: true })
   organization!: string | null;

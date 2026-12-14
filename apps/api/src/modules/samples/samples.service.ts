@@ -183,10 +183,13 @@ export class SamplesService {
         name: template.title,
         description: template.description,
         organization: template.provider,
+        price: template.price,
         isSample: true,
         sampleKey: template.sampleKey,
       },
-      update: {},
+      update: {
+        price: template.price,
+      },
     });
 
     if (!product.isSample) {

@@ -34,6 +34,7 @@ describe('ProductsService', () => {
         name: 'CloudScale',
         sku: 'CS-01',
         description: 'Managed hosting',
+        price: null,
         organization: 'Stratos Systems',
       };
       create.mockResolvedValue(product);
@@ -56,9 +57,47 @@ describe('ProductsService', () => {
           name: 'CloudScale',
           sku: 'CS-01',
           description: 'Managed hosting',
+          price: null,
           organization: 'Stratos Systems',
         },
       });
+    });
+
+    it('should create a product with an optional price', async () => {
+      create.mockResolvedValue({
+        id: 'product-id',
+        storeId: 'seller-store',
+        name: 'CloudScale',
+        sku: null,
+        description: 'Managed hosting',
+        price: { toNumber: () => 49.99 },
+        organization: null,
+      });
+
+      const result = await service.create('seller-id', {
+        name: 'CloudScale',
+        description: 'Managed hosting',
+        price: 49.99,
+      });
+
+      const input = create.mock.calls[0][0] as {
+        data: { price: { toString: () => string } };
+      };
+
+      expect(input.data.price.toString()).toBe('49.99');
+      expect(result.price).toBe(49.99);
+    });
+
+    it('should reject a negative product price', async () => {
+      await expect(
+        service.create('seller-id', {
+          name: 'CloudScale',
+          description: 'Managed hosting',
+          price: -1,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(create).not.toHaveBeenCalled();
     });
 
     it('should reject products without a name or description', async () => {
@@ -106,6 +145,7 @@ describe('ProductsService', () => {
         storeId: 'seller-store',
         name: 'CloudScale',
         description: 'Managed hosting',
+        price: null,
       };
       findFirst.mockResolvedValue(product);
 
@@ -142,28 +182,43 @@ describe('ProductsService', () => {
         name: 'Updated CloudScale',
         sku: null,
         description: 'Managed hosting',
+        price: { toNumber: () => 125.5 },
         organization: null,
       };
       updateMany.mockResolvedValue({ count: 1 });
-      findFirst.mockResolvedValue(product);
+      findFirst
+        .mockResolvedValueOnce({ isSample: false })
+        .mockResolvedValueOnce(product);
 
       await expect(
         service.update('seller-id', 'product-id', {
           name: ' Updated CloudScale ',
           sku: ' ',
+          price: 125.5,
           organization: '',
         }),
-      ).resolves.toEqual(product);
+      ).resolves.toEqual({ ...product, price: 125.5 });
 
       expect(updateMany).toHaveBeenCalledWith({
-        where: { id: 'product-id', storeId: 'seller-store' },
+        where: {
+          id: 'product-id',
+          storeId: 'seller-store',
+          isSample: false,
+        },
         data: {
           name: 'Updated CloudScale',
           sku: null,
+          price: expect.anything(),
           organization: null,
         },
       });
-      expect(findFirst).toHaveBeenCalledWith({
+
+      expect(updateMany.mock.calls[0][0].data.price.toString()).toBe('125.5');
+      expect(findFirst).toHaveBeenNthCalledWith(1, {
+        where: { id: 'product-id', storeId: 'seller-store' },
+        select: { isSample: true },
+      });
+      expect(findFirst).toHaveBeenNthCalledWith(2, {
         where: { id: 'product-id', storeId: 'seller-store' },
       });
     });
@@ -177,7 +232,7 @@ describe('ProductsService', () => {
     });
 
     it('should not update a product owned by another store', async () => {
-      updateMany.mockResolvedValue({ count: 0 });
+      findFirst.mockResolvedValue(null);
 
       await expect(
         service.update('seller-id', 'another-seller-product', {
@@ -185,11 +240,14 @@ describe('ProductsService', () => {
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(updateMany).toHaveBeenCalledWith({
-        where: { id: 'another-seller-product', storeId: 'seller-store' },
-        data: { name: 'Changed name' },
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'another-seller-product',
+          storeId: 'seller-store',
+        },
+        select: { isSample: true },
       });
-      expect(findFirst).not.toHaveBeenCalled();
     });
   });
 
@@ -202,39 +260,53 @@ describe('ProductsService', () => {
         name: 'CloudScale',
         description: 'Managed hosting',
         imagePath,
+        price: null,
       };
 
       updateMany.mockResolvedValue({ count: 1 });
-      findFirst.mockResolvedValue(product);
+      findFirst
+        .mockResolvedValueOnce({ isSample: false })
+        .mockResolvedValueOnce(product);
 
       await expect(
         service.updateImagePath('seller-id', 'product-id', imagePath),
       ).resolves.toEqual(product);
 
       expect(updateMany).toHaveBeenCalledWith({
-        where: { id: 'product-id', storeId: 'seller-store' },
+        where: {
+          id: 'product-id',
+          storeId: 'seller-store',
+          isSample: false,
+        },
         data: { imagePath },
       });
     });
 
     it('should clear the image path within the authenticated seller store', async () => {
       updateMany.mockResolvedValue({ count: 1 });
-      findFirst.mockResolvedValue({
-        id: 'product-id',
-        storeId: 'seller-store',
-        imagePath: null,
-      });
+      findFirst
+        .mockResolvedValueOnce({ isSample: false })
+        .mockResolvedValueOnce({
+          id: 'product-id',
+          storeId: 'seller-store',
+          imagePath: null,
+          price: null,
+        });
 
       await service.updateImagePath('seller-id', 'product-id', null);
 
       expect(updateMany).toHaveBeenCalledWith({
-        where: { id: 'product-id', storeId: 'seller-store' },
+        where: {
+          id: 'product-id',
+          storeId: 'seller-store',
+          isSample: false,
+        },
         data: { imagePath: null },
       });
     });
 
     it('should not update an image belonging to another store', async () => {
-      updateMany.mockResolvedValue({ count: 0 });
+      findFirst.mockResolvedValue(null);
 
       await expect(
         service.updateImagePath(
@@ -244,12 +316,20 @@ describe('ProductsService', () => {
         ),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(findFirst).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'another-seller-product',
+          storeId: 'seller-store',
+        },
+        select: { isSample: true },
+      });
     });
   });
 
   describe('remove', () => {
     it('should delete a product within the authenticated seller store', async () => {
+      findFirst.mockResolvedValue({ isSample: false });
       deleteMany.mockResolvedValue({ count: 1 });
 
       await expect(service.remove('seller-id', 'product-id')).resolves.toBe(
@@ -257,19 +337,29 @@ describe('ProductsService', () => {
       );
 
       expect(deleteMany).toHaveBeenCalledWith({
-        where: { id: 'product-id', storeId: 'seller-store' },
+        where: {
+          id: 'product-id',
+          storeId: 'seller-store',
+          isSample: false,
+        },
       });
     });
 
     it('should not delete a product owned by another store', async () => {
+      findFirst.mockResolvedValue(null);
       deleteMany.mockResolvedValue({ count: 0 });
 
       await expect(
         service.remove('seller-id', 'another-seller-product'),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(deleteMany).toHaveBeenCalledWith({
-        where: { id: 'another-seller-product', storeId: 'seller-store' },
+      expect(deleteMany).not.toHaveBeenCalled();
+      expect(findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'another-seller-product',
+          storeId: 'seller-store',
+        },
+        select: { isSample: true },
       });
     });
   });

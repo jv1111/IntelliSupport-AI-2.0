@@ -9,6 +9,11 @@ import { ImagePlaceholder } from '@intellisupport/ui';
 import { BusinessProductCard } from '@/components/products/business-product-card';
 import type { BusinessProduct } from '@/services/products/types';
 
+const phpFormatter = new Intl.NumberFormat('en-PH', {
+  style: 'currency',
+  currency: 'PHP',
+});
+
 type DeleteProductResult =
   { success: true } | { success: false; message: string };
 
@@ -63,7 +68,11 @@ export function BusinessProductsList({
             provider={product.organization || 'Your store'}
             title={product.name}
             description={product.description}
-            startingPrice="—"
+            startingPrice={
+              product.price === null
+                ? 'Not set'
+                : phpFormatter.format(product.price)
+            }
             billingPeriod=""
             inquiryCount={0}
             onDeleteClick={() => handleDelete(product.id)}

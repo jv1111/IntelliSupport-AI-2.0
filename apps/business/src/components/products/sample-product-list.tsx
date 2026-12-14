@@ -11,6 +11,11 @@ import type {
   BusinessSampleProduct,
 } from '@/services/samples/types';
 
+const phpFormatter = new Intl.NumberFormat('en-PH', {
+  style: 'currency',
+  currency: 'PHP',
+});
+
 interface SampleProductListProps {
   products: BusinessSampleProduct[];
   onAddSampleProduct: (
@@ -144,7 +149,7 @@ export function SampleProductList({
               category={product.category}
               provider={product.provider}
               title={product.title}
-              startingPrice={product.startingPrice}
+              startingPrice={phpFormatter.format(product.price)}
               billingPeriod={product.billingPeriod}
               status={
                 product.added ? (

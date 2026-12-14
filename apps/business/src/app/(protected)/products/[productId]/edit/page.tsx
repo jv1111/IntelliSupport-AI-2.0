@@ -28,6 +28,7 @@ export default async function EditProductPage({
       initialValues={{
         productName: product.name,
         sku: product.sku ?? '',
+        price: product.price?.toString() ?? '',
         description: product.description,
         organization: product.organization ?? '',
         imageSrc: product.imageUrl ?? '',

@@ -127,6 +127,10 @@ export class BotManagerService {
 
     return configurations.map(({ _count, ...configuration }) => ({
       ...configuration,
+      product: {
+        ...configuration.product,
+        price: configuration.product.price?.toNumber() ?? null,
+      },
       messageCount: _count.messages,
     }));
   }
@@ -175,6 +179,10 @@ export class BotManagerService {
 
     return {
       ...configuration,
+      product: {
+        ...configuration.product,
+        price: configuration.product.price?.toNumber() ?? null,
+      },
       messageCount: configuration.messages.length,
       messages: configuration.messages.map((message) => ({
         id: message.id,

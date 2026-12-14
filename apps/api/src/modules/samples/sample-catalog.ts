@@ -3,7 +3,7 @@ export interface SampleProductTemplate {
   title: string;
   provider: string;
   category: string;
-  startingPrice: string;
+  price: number;
   billingPeriod: string;
   description: string;
 }
@@ -22,7 +22,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Smart Wi-Fi Router',
     provider: 'Nexora Networks',
     category: 'Hardware',
-    startingPrice: '$129',
+    price: 129,
     billingPeriod: '/ mo',
     description:
       'A smart wireless router designed to provide reliable connectivity and configurable network access for home and business environments.',
@@ -32,7 +32,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Smart Door Lock',
     provider: 'Guardline',
     category: 'Smart Home',
-    startingPrice: '$149',
+    price: 149,
     billingPeriod: '/ mo',
     description:
       'A connected door lock that supports app-based access management and guest entry controls.',
@@ -42,7 +42,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Smart Home Camera 4K',
     provider: 'Guardline',
     category: 'Surveillance',
-    startingPrice: '$45',
+    price: 45,
     billingPeriod: '/ mo',
     description:
       'A smart security camera designed for high-resolution video monitoring and remote viewing.',
@@ -52,7 +52,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Enterprise Storage Array',
     provider: 'Stratos Systems',
     category: 'Hardware',
-    startingPrice: '$350',
+    price: 350,
     billingPeriod: '/ mo',
     description:
       'A centralized storage solution designed to support business data capacity, availability, and management needs.',
@@ -62,7 +62,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Smart Thermostat Pro',
     provider: 'Nexora Networks',
     category: 'Smart Home',
-    startingPrice: '$65',
+    price: 65,
     billingPeriod: '/ mo',
     description:
       'A connected thermostat for monitoring and adjusting indoor temperature settings through a smart interface.',
@@ -72,7 +72,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Biometric Access Scanner',
     provider: 'Guardline',
     category: 'Security',
-    startingPrice: '$210',
+    price: 210,
     billingPeriod: '/ mo',
     description:
       'An access-control device that uses biometric verification to manage entry to secured areas.',
@@ -82,7 +82,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'AI Voice Agent',
     provider: 'IntelliSupport',
     category: 'Service',
-    startingPrice: '$179',
+    price: 179,
     billingPeriod: '/ mo',
     description:
       'An AI-powered voice support service that assists with customer inquiries through automated voice interactions.',
@@ -92,7 +92,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Live Chat Widget',
     provider: 'IntelliSupport',
     category: 'Product',
-    startingPrice: '$39',
+    price: 39,
     billingPeriod: '/ mo',
     description:
       'A website chat component that lets visitors communicate with a support team through live messaging.',
@@ -102,7 +102,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Customer Feedback Hub',
     provider: 'InsightForge',
     category: 'SaaS',
-    startingPrice: '$59',
+    price: 59,
     billingPeriod: '/ mo',
     description:
       'A centralized tool for collecting, organizing, and reviewing customer feedback.',
@@ -112,7 +112,7 @@ export const SAMPLE_PRODUCTS: SampleProductTemplate[] = [
     title: 'Managed Network Monitoring',
     provider: 'Nexora Networks',
     category: 'Service',
-    startingPrice: '$119',
+    price: 119,
     billingPeriod: '/ mo',
     description:
       'A managed service for monitoring network health, identifying connectivity issues, and supporting reliable operations.',

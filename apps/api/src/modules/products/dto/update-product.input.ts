@@ -1,4 +1,4 @@
-import { Field, InputType } from '@nestjs/graphql';
+import { Field, Float, InputType } from '@nestjs/graphql';
 
 @InputType()
 export class UpdateProductInput {
@@ -10,6 +10,9 @@ export class UpdateProductInput {
 
   @Field(() => String, { nullable: true })
   sku?: string | null;
+
+  @Field(() => Float, { nullable: true })
+  price?: number | null;
 
   @Field(() => String, { nullable: true })
   organization?: string | null;

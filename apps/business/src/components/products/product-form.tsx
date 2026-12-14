@@ -24,6 +24,7 @@ import { businessOrganizations } from '@/sample/organizations';
 export interface ProductFormValues {
   productName: string;
   sku: string;
+  price: string;
   description: string;
   organization: string;
   imageSrc?: string;
@@ -156,6 +157,20 @@ export function ProductForm({
             placeholder="e.g., CS-ENT-K8S-01"
             size="sm"
             defaultValue={initialValues?.sku}
+          />
+
+          <Input
+            name="price"
+            label="Price (PHP)"
+            labelAction={<OptionalFieldLabel />}
+            type="number"
+            min="0"
+            max="99999999.99"
+            step="0.01"
+            placeholder="e.g., 490.00"
+            helperText="Enter the price in Philippine pesos. Leave blank if the price is not set."
+            size="sm"
+            defaultValue={initialValues?.price}
           />
         </div>
 

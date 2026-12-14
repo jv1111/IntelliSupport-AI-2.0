@@ -48,7 +48,7 @@ export function ProductRowCard({
         </h2>
 
         <div className="mt-1 flex items-center gap-2">
-          <p className="text-xs font-semibold text-text-primary">
+          <p className="text-xs font-normal text-text-secondary">
             {startingPrice} {billingPeriod}
           </p>
           {status}

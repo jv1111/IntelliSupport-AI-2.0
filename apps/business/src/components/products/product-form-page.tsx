@@ -65,6 +65,7 @@ export function ProductFormPage({
     setSubmitError('');
 
     const formData = new FormData(event.currentTarget);
+    const priceValue = String(formData.get('price') ?? '').trim();
     const imageFile = formData.get('productImage');
     const removeImage = formData.get('removeProductImage') === 'true';
 
@@ -87,6 +88,7 @@ export function ProductFormPage({
         name: String(formData.get('productName') ?? ''),
         sku: String(formData.get('sku') ?? ''),
         description: String(formData.get('description') ?? ''),
+        price: priceValue === '' ? null : Number(priceValue),
         organization: String(formData.get('organization') ?? ''),
       };
 
