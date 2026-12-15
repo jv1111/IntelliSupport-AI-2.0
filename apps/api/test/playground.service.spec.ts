@@ -64,10 +64,12 @@ describe('PlaygroundService', () => {
         {
           id: firstMessage.id,
           question: 'How can I begin?',
+          type: 'message',
         },
         {
           id: secondMessage.id,
           question: 'How much does it cost?',
+          type: 'message',
         },
       ]);
 
@@ -194,7 +196,95 @@ describe('PlaygroundService', () => {
       expect(conversation?.messages[2]).toMatchObject({
         senderType: 'BOT',
         content: 'Create an account.',
+        metadata: {
+          source: 'BOT_MANAGER',
+          messageId: message.id,
+        },
       });
+
+      const refreshedContext = await service.getProductContext(
+        seller.id,
+        product.id,
+      );
+
+      expect(refreshedContext.botMessages).toEqual([
+        {
+          id: followUp.id,
+          question: 'Tell me more?',
+          type: 'followUp',
+        },
+      ]);
+    });
+
+    it('should restore selectable follow-ups from existing conversations without metadata', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+      });
+
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      const message = await prisma.botReplyMessage.create({
+        data: {
+          configurationId: configuration.id,
+          position: 0,
+          question: 'How can I begin?',
+          answer: 'Create an account.',
+        },
+      });
+
+      const followUp = await prisma.botReplyFollowUp.create({
+        data: {
+          messageId: message.id,
+          position: 0,
+          prompt: 'Tell me more?',
+          answer: 'Visit our guide.',
+        },
+      });
+
+      const context = await service.getProductContext(seller.id, product.id);
+      const questionCreatedAt = new Date(Date.now() + 1000);
+      const answerCreatedAt = new Date(questionCreatedAt.getTime() + 1);
+
+      await prisma.conversationMessage.createMany({
+        data: [
+          {
+            conversationId: context.conversation.id,
+            senderType: 'CUSTOMER',
+            messageType: 'TEXT',
+            content: message.question,
+            createdAt: questionCreatedAt,
+          },
+          {
+            conversationId: context.conversation.id,
+            senderType: 'BOT',
+            messageType: 'TEXT',
+            content: message.answer,
+            createdAt: answerCreatedAt,
+          },
+        ],
+      });
+
+      await prisma.conversation.update({
+        where: { id: context.conversation.id },
+        data: { lastMessageAt: answerCreatedAt },
+      });
+
+      const refreshedContext = await service.getProductContext(
+        seller.id,
+        product.id,
+      );
+
+      expect(refreshedContext.botMessages).toEqual([
+        {
+          id: followUp.id,
+          question: 'Tell me more?',
+          type: 'followUp',
+        },
+      ]);
     });
 
     it('should return a follow-up answer and its immediate nested follow-ups', async () => {
@@ -265,6 +355,19 @@ describe('PlaygroundService', () => {
       expect(savedMessages).toHaveLength(3);
       expect(savedMessages[1]?.content).toBe('Tell me more?');
       expect(savedMessages[2]?.content).toBe('Visit our guide.');
+
+      const refreshedContext = await service.getProductContext(
+        seller.id,
+        product.id,
+      );
+
+      expect(refreshedContext.botMessages).toEqual([
+        {
+          id: nestedFollowUp.id,
+          question: 'Where is the guide?',
+          type: 'followUp',
+        },
+      ]);
     });
 
     it('should return an empty next follow-up list when there are no more choices', async () => {

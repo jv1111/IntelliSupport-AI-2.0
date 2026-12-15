@@ -3,6 +3,7 @@ import type { BusinessProduct } from '../products/types';
 export interface PlaygroundBotMessageOption {
   id: string;
   question: string;
+  type: 'message' | 'followUp';
 }
 
 export interface PlaygroundFollowUpOption {

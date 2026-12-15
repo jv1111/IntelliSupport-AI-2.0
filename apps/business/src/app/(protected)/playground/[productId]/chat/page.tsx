@@ -67,10 +67,10 @@ function PlaygroundChat({ productId }: { productId: string }) {
           })),
         );
         setQuickOptions(
-          context.botMessages.map(({ id, question }) => ({
+          context.botMessages.map(({ id, question, type }) => ({
             id,
             label: question,
-            type: 'message',
+            type,
           })),
         );
       })

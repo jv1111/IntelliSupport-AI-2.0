@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { ConversationSenderType } from '../../generated/prisma/enums.js';
 import { BotManagerService } from '../bot-manager/bot-manager.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { ProductsService } from '../products/products.service.js';
 import type { PlaygroundMessageInput } from './dto/playground-message.input.js';
 import { PlaygroundMessageSource } from './dto/playground-message.input.js';
+import type { PlaygroundBotMessageOptionModel } from './models/playground-bot-message-option.model.js';
 import type { PlaygroundMessageModel } from './models/playground-message.model.js';
 import type { PlaygroundProductContextModel } from './models/playground-product-context.model.js';
 
@@ -36,13 +38,112 @@ export class PlaygroundService {
       ),
     ]);
 
+    let botMessages: PlaygroundBotMessageOptionModel[] =
+      configuration?.messages?.map(({ id, question }) => ({
+        id,
+        question,
+        type: 'message' as const,
+      })) ?? [];
+
+    const conversationMessages = conversation.messages ?? [];
+    const messageCount = conversationMessages.length;
+    const latestCustomerMessage = conversationMessages[messageCount - 2];
+    const latestBotMessage = conversationMessages[messageCount - 1];
+
+    if (
+      latestCustomerMessage?.senderType === ConversationSenderType.CUSTOMER &&
+      latestBotMessage?.senderType === ConversationSenderType.BOT
+    ) {
+      const metadata =
+        latestBotMessage.metadata &&
+        typeof latestBotMessage.metadata === 'object' &&
+        !Array.isArray(latestBotMessage.metadata)
+          ? (latestBotMessage.metadata as Record<string, unknown>)
+          : null;
+
+      if (metadata?.source === 'BOT_MANAGER') {
+        if (typeof metadata.messageId === 'string') {
+          const selectedMessage = (configuration?.messages ?? []).find(
+            ({ id }) => id === metadata.messageId,
+          );
+
+          botMessages =
+            selectedMessage?.followUps.map(({ id, prompt }) => ({
+              id,
+              question: prompt,
+              type: 'followUp' as const,
+            })) ?? [];
+        } else if (typeof metadata.followUpId === 'string') {
+          const selectedFollowUp = (configuration?.messages ?? [])
+            .flatMap(({ followUps }) => followUps)
+            .flatMap((followUp) => [
+              followUp,
+              ...followUp.nestedFollowUps,
+            ])
+            .find(({ id }) => id === metadata.followUpId);
+
+          botMessages =
+            selectedFollowUp?.nestedFollowUps.map(({ id, prompt }) => ({
+              id,
+              question: prompt,
+              type: 'followUp' as const,
+            })) ?? [];
+        } else {
+          botMessages = [];
+        }
+      } else if (!metadata) {
+        const matchingOptions: PlaygroundBotMessageOptionModel[][] = [];
+
+        for (const message of configuration?.messages ?? []) {
+          if (
+            message.question === latestCustomerMessage.content &&
+            message.answer === latestBotMessage.content
+          ) {
+            matchingOptions.push(
+              message.followUps.map(({ id, prompt }) => ({
+                id,
+                question: prompt,
+                type: 'followUp' as const,
+              })),
+            );
+          }
+
+          for (const followUp of message.followUps) {
+            if (
+              followUp.prompt === latestCustomerMessage.content &&
+              followUp.answer === latestBotMessage.content
+            ) {
+              matchingOptions.push(
+                followUp.nestedFollowUps.map(({ id, prompt }) => ({
+                  id,
+                  question: prompt,
+                  type: 'followUp' as const,
+                })),
+              );
+            }
+
+            for (const nestedFollowUp of followUp.nestedFollowUps) {
+              if (
+                nestedFollowUp.prompt === latestCustomerMessage.content &&
+                nestedFollowUp.answer === latestBotMessage.content
+              ) {
+                matchingOptions.push([]);
+              }
+            }
+          }
+        }
+
+        if (matchingOptions.length === 1) {
+          botMessages = matchingOptions[0] ?? [];
+        } else if (matchingOptions.length > 1) {
+          botMessages = [];
+        }
+      }
+    }
+
     return {
       product,
-      botMessages:
-        configuration?.messages?.map(({ id, question }) => ({
-          id,
-          question,
-        })) ?? [],
+      botMessages,
       conversation,
     };
   }
@@ -116,6 +217,10 @@ export class PlaygroundService {
         `Hi there! Thanks for your interest in ${product.name}. What would you like to know?`,
         response.question,
         response.answer,
+        {
+          source: 'BOT_MANAGER',
+          ...(messageId ? { messageId } : { followUpId }),
+        },
       );
 
     return {

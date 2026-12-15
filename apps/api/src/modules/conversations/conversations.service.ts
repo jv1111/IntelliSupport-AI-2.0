@@ -194,6 +194,11 @@ export class ConversationsService {
     greeting: string,
     question: string,
     answer: string,
+    sourceMetadata: {
+      source: 'BOT_MANAGER';
+      messageId?: string;
+      followUpId?: string;
+    },
   ): Promise<string> {
     const storeId = await this.getStoreId(userBusinessId);
     const normalizedGreeting = greeting.trim();
@@ -289,6 +294,7 @@ export class ConversationsService {
             senderType: ConversationSenderType.BOT,
             messageType: ConversationMessageType.TEXT,
             content: normalizedAnswer,
+            metadata: sourceMetadata,
             createdAt: answerCreatedAt,
           },
         ],

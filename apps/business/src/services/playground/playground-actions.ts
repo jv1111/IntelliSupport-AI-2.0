@@ -36,6 +36,7 @@ export async function getPlaygroundProductContext(
         botMessages {
           id
           question
+          type
         }
         conversation {
           id

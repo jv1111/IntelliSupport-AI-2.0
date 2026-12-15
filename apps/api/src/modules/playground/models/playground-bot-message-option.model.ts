@@ -7,4 +7,7 @@ export class PlaygroundBotMessageOptionModel {
 
   @Field(() => String)
   question!: string;
+
+  @Field(() => String)
+  type!: 'message' | 'followUp';
 }
