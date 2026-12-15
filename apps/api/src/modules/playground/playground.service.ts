@@ -28,8 +28,13 @@ export class PlaygroundService {
 
     const greeting = `Hi there! Thanks for your interest in ${product.name}. What would you like to know?`;
 
+    const instantChatReplyEnabled =
+      await this.botManagerService.isInstantChatReplyEnabled(userBusinessId);
+
     const [configuration, conversation] = await Promise.all([
-      this.botManagerService.findForProduct(userBusinessId, productId),
+      instantChatReplyEnabled
+        ? this.botManagerService.findForProduct(userBusinessId, productId)
+        : Promise.resolve(null),
       this.conversationsService.getOrCreatePlaygroundConversation(
         userBusinessId,
         productId,
@@ -168,6 +173,13 @@ export class PlaygroundService {
       throw new BadRequestException(
         'Provide either a bot message ID or a follow-up ID',
       );
+    }
+
+    const instantChatReplyEnabled =
+      await this.botManagerService.isInstantChatReplyEnabled(userBusinessId);
+
+    if (!instantChatReplyEnabled) {
+      throw new BadRequestException('Instant Chat Reply is disabled');
     }
 
     let response: {

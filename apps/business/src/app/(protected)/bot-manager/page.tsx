@@ -31,10 +31,13 @@ const settingDetails: Record<
 };
 
 export default async function BotManagerPage() {
-  const [settings, configurations] = await Promise.all([
-    getBusinessBotManagerSettings(),
-    getBusinessBotReplyConfigurations(),
-  ]);
+  const settings = await getBusinessBotManagerSettings();
+  const instantChatReplyEnabled = settings.some(
+    (setting) => setting.key === 'INSTANT_CHAT_REPLY' && setting.enabled,
+  );
+  const configurations = instantChatReplyEnabled
+    ? await getBusinessBotReplyConfigurations()
+    : [];
 
   const settingItems: BotSettingListItem[] = settings.map((setting) => ({
     key: setting.key,
@@ -68,10 +71,16 @@ export default async function BotManagerPage() {
         </section>
 
         <div className="mt-6">
-          <InstantChatReplyConfigurationTable
-            products={configurations}
-            onDelete={deleteBusinessBotReplyConfiguration}
-          />
+          {instantChatReplyEnabled ? (
+            <InstantChatReplyConfigurationTable
+              products={configurations}
+              onDelete={deleteBusinessBotReplyConfiguration}
+            />
+          ) : (
+            <p className="text-sm text-text-secondary">
+              Enable Instant Chat Reply to manage automated product replies.
+            </p>
+          )}
         </div>
       </main>
     </div>

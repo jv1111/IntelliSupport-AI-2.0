@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { InstantChatReplyEditorPage } from '@/components/bot-manager/instant-chat-reply-editor-page';
 import {
@@ -9,6 +9,7 @@ import {
   getBusinessBotReplyConfiguration,
   getBusinessBotReplyConfigurations,
 } from '@/services/bot-manager/get-bot-manager';
+import { getBusinessBotManagerSettings } from '@/services/bot-manager/get-bot-manager';
 import { getBusinessProducts } from '@/services/products/get-business-products';
 
 interface CreateInstantChatReplyEditorPageProps {
@@ -24,6 +25,15 @@ export default async function CreateInstantChatReplyEditorPage({
   const configurationId = Array.isArray(params.configurationId)
     ? params.configurationId[0]
     : params.configurationId;
+
+  const settings = await getBusinessBotManagerSettings();
+  const instantChatReplyEnabled = settings.some(
+    (setting) => setting.key === 'INSTANT_CHAT_REPLY' && setting.enabled,
+  );
+
+  if (!instantChatReplyEnabled) {
+    redirect('/bot-manager');
+  }
 
   const [products, configurations, configuration] = await Promise.all([
     getBusinessProducts(),

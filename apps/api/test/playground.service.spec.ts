@@ -23,9 +23,29 @@ describe('PlaygroundService', () => {
     conversationsService,
   );
 
+  async function enableInstantChatReply(storeId: string): Promise<void> {
+    await prisma.botSetting.upsert({
+      where: {
+        storeId_key: {
+          storeId,
+          key: 'INSTANT_CHAT_REPLY',
+        },
+      },
+      create: {
+        storeId,
+        key: 'INSTANT_CHAT_REPLY',
+        enabled: true,
+      },
+      update: {
+        enabled: true,
+      },
+    });
+  }
+
   describe('getProductContext', () => {
     it('should return selectable messages and create a greeting conversation', async () => {
       const seller = await createBusinessFixture();
+      await enableInstantChatReply(seller.store!.id);
       const product = await createProductFixture(seller.store!.id, {
         name: 'CloudScale',
       });
@@ -97,6 +117,29 @@ describe('PlaygroundService', () => {
       expect(savedConversation?.messages).toHaveLength(1);
     });
 
+    it('should not expose selectable messages when Instant Chat Reply is disabled', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      await prisma.botReplyMessage.create({
+        data: {
+          configurationId: configuration.id,
+          position: 0,
+          question: 'How can I begin?',
+          answer: 'Create an account.',
+        },
+      });
+
+      const result = await service.getProductContext(seller.id, product.id);
+
+      expect(result.botMessages).toEqual([]);
+      expect(result.conversation.messages).toHaveLength(1);
+    });
+
     it('should return an empty question list when no configuration exists', async () => {
       const seller = await createBusinessFixture();
       const product = await createProductFixture(seller.store!.id, {
@@ -128,6 +171,7 @@ describe('PlaygroundService', () => {
   describe('sendMessage', () => {
     it('should return a message answer and its immediate follow-ups', async () => {
       const seller = await createBusinessFixture();
+      await enableInstantChatReply(seller.store!.id);
       const product = await createProductFixture(seller.store!.id, {
         name: 'CloudScale',
       });
@@ -218,6 +262,7 @@ describe('PlaygroundService', () => {
 
     it('should restore selectable follow-ups from existing conversations without metadata', async () => {
       const seller = await createBusinessFixture();
+      await enableInstantChatReply(seller.store!.id);
       const product = await createProductFixture(seller.store!.id, {
         name: 'CloudScale',
       });
@@ -289,6 +334,7 @@ describe('PlaygroundService', () => {
 
     it('should return a follow-up answer and its immediate nested follow-ups', async () => {
       const seller = await createBusinessFixture();
+      await enableInstantChatReply(seller.store!.id);
       const product = await createProductFixture(seller.store!.id, {
         name: 'CloudScale',
       });
@@ -372,6 +418,7 @@ describe('PlaygroundService', () => {
 
     it('should return an empty next follow-up list when there are no more choices', async () => {
       const seller = await createBusinessFixture();
+      await enableInstantChatReply(seller.store!.id);
       const product = await createProductFixture(seller.store!.id);
       const configuration = await createBotReplyConfigurationFixture(
         seller.store!.id,
@@ -404,6 +451,34 @@ describe('PlaygroundService', () => {
 
       expect(result.answer).toBe('That is all the information available.');
       expect(result.nextFollowUps).toEqual([]);
+    });
+
+    it('should reject sending a Bot Manager reply when Instant Chat Reply is disabled', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      const message = await prisma.botReplyMessage.create({
+        data: {
+          configurationId: configuration.id,
+          position: 0,
+          question: 'How can I begin?',
+          answer: 'Create an account.',
+        },
+      });
+
+      await expect(
+        service.sendMessage(seller.id, {
+          productId: product.id,
+          source: PlaygroundMessageSource.BOT_MANAGER,
+          messageId: message.id,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(await prisma.conversation.count()).toBe(0);
     });
 
     it('should reject requests that provide both message IDs', async () => {
@@ -453,6 +528,7 @@ describe('PlaygroundService', () => {
 
     it('should reject a message from another product', async () => {
       const seller = await createBusinessFixture();
+      await enableInstantChatReply(seller.store!.id);
       const product = await createProductFixture(seller.store!.id);
       const anotherProduct = await createProductFixture(seller.store!.id);
       const configuration = await createBotReplyConfigurationFixture(

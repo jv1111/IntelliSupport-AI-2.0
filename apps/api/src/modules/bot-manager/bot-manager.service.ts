@@ -79,6 +79,24 @@ export class BotManagerService {
     );
   }
 
+  async isInstantChatReplyEnabled(userBusinessId: string): Promise<boolean> {
+    const storeId = await this.getStoreId(userBusinessId);
+
+    const setting = await this.prisma.botSetting.findUnique({
+      where: {
+        storeId_key: {
+          storeId,
+          key: 'INSTANT_CHAT_REPLY',
+        },
+      },
+      select: {
+        enabled: true,
+      },
+    });
+
+    return setting?.enabled ?? false;
+  }
+
   async updateSetting(
     userBusinessId: string,
     input: UpdateBotManagerSettingInput,

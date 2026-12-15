@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
 import type { Request } from 'express';
 import { getBusinessUser } from '../auth/business-session.js';
@@ -46,6 +47,8 @@ export class BotManagerResolver {
   ): Promise<BotReplyConfigurationModel[]> {
     const user = await getBusinessUser(context.req, this.sessionsService);
 
+    await this.assertInstantChatReplyEnabled(user.id);
+
     return this.botManagerService.findAll(user.id);
   }
 
@@ -55,6 +58,8 @@ export class BotManagerResolver {
     @Context() context: BotManagerGraphQLContext,
   ): Promise<BotReplyConfigurationModel> {
     const user = await getBusinessUser(context.req, this.sessionsService);
+
+    await this.assertInstantChatReplyEnabled(user.id);
 
     return this.botManagerService.findOne(user.id, id);
   }
@@ -66,6 +71,8 @@ export class BotManagerResolver {
   ): Promise<BotReplyMessageModel> {
     const user = await getBusinessUser(context.req, this.sessionsService);
 
+    await this.assertInstantChatReplyEnabled(user.id);
+
     return this.botManagerService.findMessage(user.id, id);
   }
 
@@ -75,6 +82,8 @@ export class BotManagerResolver {
     @Context() context: BotManagerGraphQLContext,
   ): Promise<BotReplyConfigurationModel> {
     const user = await getBusinessUser(context.req, this.sessionsService);
+
+    await this.assertInstantChatReplyEnabled(user.id);
 
     return this.botManagerService.create(user.id, input);
   }
@@ -87,6 +96,8 @@ export class BotManagerResolver {
   ): Promise<BotReplyConfigurationModel> {
     const user = await getBusinessUser(context.req, this.sessionsService);
 
+    await this.assertInstantChatReplyEnabled(user.id);
+
     return this.botManagerService.update(user.id, id, input);
   }
 
@@ -97,6 +108,19 @@ export class BotManagerResolver {
   ): Promise<boolean> {
     const user = await getBusinessUser(context.req, this.sessionsService);
 
+    await this.assertInstantChatReplyEnabled(user.id);
+
     return this.botManagerService.remove(user.id, id);
+  }
+
+  private async assertInstantChatReplyEnabled(
+    userBusinessId: string,
+  ): Promise<void> {
+    const enabled =
+      await this.botManagerService.isInstantChatReplyEnabled(userBusinessId);
+
+    if (!enabled) {
+      throw new BadRequestException('Instant Chat Reply is disabled');
+    }
   }
 }
