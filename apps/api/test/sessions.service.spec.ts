@@ -1,72 +1,26 @@
 import { createHash } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { describe, expect, it } from 'vitest';
+import { prisma } from './infrastructure/test-database.js';
+import { createBusinessFixture } from './infrastructure/test-fixtures.js';
 import { SessionsService } from '../src/modules/sessions/sessions.service.js';
 
-type SessionData = {
-  id: string;
-  expiresAt: Date;
-  userBusiness: {
-    id: string;
-    username: string | null;
-  } | null;
-};
-
-type CreateSession = (args: {
-  data: {
-    userBusinessId?: string;
-    userClientId?: string;
-    tokenHash: string;
-    expiresAt: Date;
-  };
-}) => Promise<void>;
-
-type FindSession = (args: {
-  where: { tokenHash: string };
-  select: {
-    id: true;
-    expiresAt: true;
-    userBusiness: {
-      select: {
-        id: true;
-        username: true;
-      };
-    };
-  };
-}) => Promise<SessionData | null>;
-
-type DeleteSessions = (args: {
-  where: {
-    id?: string;
-    tokenHash?: string;
-  };
-}) => Promise<{ count: number }>;
-
 describe('SessionsService', () => {
-  const create = vi.fn<CreateSession>();
-  const findUnique = vi.fn<FindSession>();
-  const deleteMany = vi.fn<DeleteSessions>();
-
-  const service = new SessionsService({
-    session: { create, findUnique, deleteMany },
-  } as unknown as PrismaService);
-
-  beforeEach(() => {
-    create.mockReset();
-    findUnique.mockReset();
-    deleteMany.mockReset();
-  });
+  const service = new SessionsService(prisma);
 
   it('should create a hashed expiring business session', async () => {
+    const user = await createBusinessFixture();
     const lifetimeMs = 30 * 24 * 60 * 60 * 1000;
     const startedAt = Date.now();
 
     const result = await service.create({
       type: 'business',
-      userId: 'business-id',
+      userId: user.id,
     });
 
     const endedAt = Date.now();
+    const tokenHash = createHash('sha256')
+      .update(result.sessionToken)
+      .digest('hex');
 
     expect(result.sessionToken).toBeTruthy();
     expect(result.expiresAt.getTime()).toBeGreaterThanOrEqual(
@@ -75,111 +29,102 @@ describe('SessionsService', () => {
     expect(result.expiresAt.getTime()).toBeLessThanOrEqual(
       endedAt + lifetimeMs,
     );
-    expect(create).toHaveBeenCalledTimes(1);
 
-    const savedData = create.mock.calls[0]![0].data;
+    const savedSession = await prisma.session.findUnique({
+      where: { tokenHash },
+    });
 
-    expect(savedData.userBusinessId).toBe('business-id');
-    expect(savedData.userClientId).toBeUndefined();
-    expect(savedData.tokenHash).toBe(
-      createHash('sha256').update(result.sessionToken).digest('hex'),
-    );
-    expect(savedData.tokenHash).not.toBe(result.sessionToken);
-    expect(savedData.expiresAt).toEqual(result.expiresAt);
+    expect(savedSession).not.toBeNull();
+    expect(savedSession?.userBusinessId).toBe(user.id);
+    expect(savedSession?.userClientId).toBeNull();
+    expect(savedSession?.tokenHash).not.toBe(result.sessionToken);
+    expect(savedSession?.expiresAt).toEqual(result.expiresAt);
   });
 
   it('should create a session for a client owner', async () => {
-    await service.create({
+    const result = await service.create({
       type: 'client',
-      userId: 'client-id',
+      userId: 'test-client-id',
     });
 
-    expect(create).toHaveBeenCalledTimes(1);
+    const tokenHash = createHash('sha256')
+      .update(result.sessionToken)
+      .digest('hex');
 
-    const savedData = create.mock.calls[0]![0].data;
+    const savedSession = await prisma.session.findUnique({
+      where: { tokenHash },
+    });
 
-    expect(savedData.userClientId).toBe('client-id');
-    expect(savedData.userBusinessId).toBeUndefined();
+    expect(savedSession).not.toBeNull();
+    expect(savedSession?.userClientId).toBe('test-client-id');
+    expect(savedSession?.userBusinessId).toBeNull();
   });
 
   it('should validate an active business session', async () => {
-    const sessionToken = 'session-token';
+    const user = await createBusinessFixture({ username: 'jeremy' });
 
-    findUnique.mockResolvedValue({
-      id: 'session-id',
-      expiresAt: new Date(Date.now() + 60_000),
-      userBusiness: {
-        id: 'business-id',
-        username: 'jeremy',
-      },
+    const { sessionToken } = await service.create({
+      type: 'business',
+      userId: user.id,
     });
 
     const result = await service.validate(sessionToken);
 
     expect(result).toEqual({
-      id: 'business-id',
+      id: user.id,
       username: 'jeremy',
     });
-
-    expect(findUnique).toHaveBeenCalledWith({
-      where: {
-        tokenHash: createHash('sha256').update(sessionToken).digest('hex'),
-      },
-      select: {
-        id: true,
-        expiresAt: true,
-        userBusiness: {
-          select: {
-            id: true,
-            username: true,
-          },
-        },
-      },
-    });
-
-    expect(deleteMany).not.toHaveBeenCalled();
   });
 
   it('should reject and delete an expired session', async () => {
-    findUnique.mockResolvedValue({
-      id: 'session-id',
-      expiresAt: new Date(Date.now() - 60_000),
-      userBusiness: {
-        id: 'business-id',
-        username: 'jeremy',
+    const user = await createBusinessFixture();
+
+    const sessionToken = 'expired-test-session-token';
+    const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
+
+    const expiredSession = await prisma.session.create({
+      data: {
+        userBusinessId: user.id,
+        tokenHash,
+        expiresAt: new Date(Date.now() - 60_000),
       },
     });
 
-    deleteMany.mockResolvedValue({ count: 1 });
-
-    const result = await service.validate('session-token');
+    const result = await service.validate(sessionToken);
 
     expect(result).toBeNull();
-    expect(deleteMany).toHaveBeenCalledWith({
-      where: { id: 'session-id' },
+
+    const savedSession = await prisma.session.findUnique({
+      where: { id: expiredSession.id },
     });
+
+    expect(savedSession).toBeNull();
   });
 
   it('should return null when the session does not exist', async () => {
-    findUnique.mockResolvedValue(null);
-
-    const result = await service.validate('invalid-token');
+    const result = await service.validate('invalid-session-token');
 
     expect(result).toBeNull();
-    expect(deleteMany).not.toHaveBeenCalled();
   });
 
   it('should revoke a session using its token hash', async () => {
-    const sessionToken = 'session-token';
+    const user = await createBusinessFixture();
 
-    deleteMany.mockResolvedValue({ count: 1 });
+    const { sessionToken } = await service.create({
+      type: 'business',
+      userId: user.id,
+    });
+
+    const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
+
+    expect(
+      await prisma.session.findUnique({ where: { tokenHash } }),
+    ).not.toBeNull();
 
     await service.revoke(sessionToken);
 
-    expect(deleteMany).toHaveBeenCalledWith({
-      where: {
-        tokenHash: createHash('sha256').update(sessionToken).digest('hex'),
-      },
-    });
+    expect(
+      await prisma.session.findUnique({ where: { tokenHash } }),
+    ).toBeNull();
   });
 });

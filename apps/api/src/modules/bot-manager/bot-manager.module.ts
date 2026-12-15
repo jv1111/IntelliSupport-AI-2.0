@@ -7,5 +7,6 @@ import { BotManagerService } from './bot-manager.service.js';
 @Module({
   imports: [PrismaModule, SessionsModule],
   providers: [BotManagerResolver, BotManagerService],
+  exports: [BotManagerService],
 })
 export class BotManagerModule {}

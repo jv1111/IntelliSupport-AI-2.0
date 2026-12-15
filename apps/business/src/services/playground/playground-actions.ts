@@ -1,0 +1,87 @@
+'use server';
+
+import { requestBusinessGraphQL } from '../business-graphql';
+import { getBusinessProducts } from '../products/get-business-products';
+import { businessProductFields } from '../products/graphql';
+import type {
+  PlaygroundMessageResponse,
+  PlaygroundProductContext,
+  SendPlaygroundMessageInput,
+} from './types';
+
+interface PlaygroundProductContextData {
+  playgroundProductContext: PlaygroundProductContext;
+}
+
+interface PlaygroundMessageData {
+  sendPlaygroundMessage: PlaygroundMessageResponse;
+}
+
+export async function getPlaygroundProducts() {
+  return getBusinessProducts();
+}
+
+export async function getPlaygroundProductContext(
+  productId: string,
+): Promise<PlaygroundProductContext> {
+  const result = await requestBusinessGraphQL<
+    PlaygroundProductContextData,
+    { productId: string }
+  >(
+    `mutation PlaygroundProductContext($productId: String!) {
+      playgroundProductContext(productId: $productId) {
+        product {
+          ${businessProductFields}
+        }
+        botMessages {
+          id
+          question
+        }
+        conversation {
+          id
+          messages {
+            senderType
+            content
+            createdAt
+          }
+        }
+      }
+    }`,
+    { productId },
+  );
+
+  if (!result.success) {
+    throw new Error(result.message);
+  }
+
+  return result.data.playgroundProductContext;
+}
+
+export async function sendPlaygroundMessage(
+  input: SendPlaygroundMessageInput,
+): Promise<PlaygroundMessageResponse> {
+  const result = await requestBusinessGraphQL<
+    PlaygroundMessageData,
+    { input: SendPlaygroundMessageInput }
+  >(
+    `mutation SendPlaygroundMessage($input: PlaygroundMessageInput!) {
+      sendPlaygroundMessage(input: $input) {
+        conversationId
+        question
+        answer
+        source
+        nextFollowUps {
+          id
+          prompt
+        }
+      }
+    }`,
+    { input },
+  );
+
+  if (!result.success) {
+    throw new Error(result.message);
+  }
+
+  return result.data.sendPlaygroundMessage;
+}

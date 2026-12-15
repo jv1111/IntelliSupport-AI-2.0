@@ -1,429 +1,410 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { describe, expect, it } from 'vitest';
+import { prisma } from './infrastructure/test-database.js';
+import {
+  createBusinessFixture,
+  createBotReplyConfigurationFixture,
+  createProductFixture,
+} from './infrastructure/test-fixtures.js';
 import { BotManagerService } from '../src/modules/bot-manager/bot-manager.service.js';
 
-const createConfigurationRecord = () => ({
-  id: 'configuration-id',
-  storeId: 'seller-store',
-  productId: 'product-id',
-  product: {
-    id: 'product-id',
-    name: 'CloudScale',
-    organization: 'Stratos Systems',
-    imagePath: null,
-  },
-  messages: [
-    {
-      id: 'message-id',
-      position: 0,
-      question: 'How can I begin?',
-      answer: 'Create an account.',
-      followUps: [
-        {
-          id: 'follow-up-id',
-          prompt: 'Tell me more?',
-          answer: 'Visit our guide.',
-          childFollowUps: [
-            {
-              id: 'nested-follow-up-id',
-              prompt: 'Where is the guide?',
-              answer: 'Visit our website.',
-            },
-          ],
-        },
-      ],
+async function createMessage(
+  configurationId: string,
+  overrides: {
+    position?: number;
+    question?: string;
+    answer?: string;
+  } = {},
+) {
+  return prisma.botReplyMessage.create({
+    data: {
+      configurationId,
+      position: overrides.position ?? 0,
+      question: overrides.question ?? 'How can I begin?',
+      answer: overrides.answer ?? 'Create an account.',
     },
-  ],
-});
+  });
+}
+
+async function createFollowUp(
+  messageId: string,
+  overrides: {
+    parentFollowUpId?: string | null;
+    position?: number;
+    prompt?: string;
+    answer?: string;
+  } = {},
+) {
+  return prisma.botReplyFollowUp.create({
+    data: {
+      messageId,
+      parentFollowUpId: overrides.parentFollowUpId ?? null,
+      position: overrides.position ?? 0,
+      prompt: overrides.prompt ?? 'Tell me more?',
+      answer: overrides.answer ?? 'Visit our guide.',
+    },
+  });
+}
 
 describe('BotManagerService', () => {
-  const findStore = vi.fn();
-  const settingUpsert = vi.fn();
-  const productFindFirst = vi.fn();
-  const configurationFindMany = vi.fn();
-  const configurationFindFirst = vi.fn();
-  const configurationCreate = vi.fn();
-  const configurationUpdate = vi.fn();
-  const configurationDeleteMany = vi.fn();
-  const messageFindFirst = vi.fn();
-  const messageFindMany = vi.fn();
-  const messageCreate = vi.fn();
-  const messageUpdate = vi.fn();
-  const messageDeleteMany = vi.fn();
-  const followUpFindMany = vi.fn();
-  const followUpCreate = vi.fn();
-  const followUpUpdate = vi.fn();
-  const followUpDeleteMany = vi.fn();
-
-  const transactionClient = {
-    botReplyConfiguration: {
-      create: configurationCreate,
-      update: configurationUpdate,
-    },
-    botReplyMessage: {
-      findMany: messageFindMany,
-      create: messageCreate,
-      update: messageUpdate,
-      deleteMany: messageDeleteMany,
-    },
-    botReplyFollowUp: {
-      findMany: followUpFindMany,
-      create: followUpCreate,
-      update: followUpUpdate,
-      deleteMany: followUpDeleteMany,
-    },
-  };
-
-  const transaction = vi.fn(
-    async (callback: (tx: typeof transactionClient) => Promise<unknown>) =>
-      callback(transactionClient),
-  );
-
-  const service = new BotManagerService({
-    store: { findUnique: findStore },
-    botSetting: { upsert: settingUpsert },
-    product: { findFirst: productFindFirst },
-    botReplyConfiguration: {
-      findMany: configurationFindMany,
-      findFirst: configurationFindFirst,
-      create: configurationCreate,
-      update: configurationUpdate,
-      deleteMany: configurationDeleteMany,
-    },
-    botReplyMessage: {
-      findFirst: messageFindFirst,
-    },
-    $transaction: transaction,
-  } as unknown as PrismaService);
-
-  beforeEach(() => {
-    [
-      findStore,
-      settingUpsert,
-      productFindFirst,
-      configurationFindMany,
-      configurationFindFirst,
-      configurationCreate,
-      configurationUpdate,
-      configurationDeleteMany,
-      messageFindFirst,
-      messageFindMany,
-      messageCreate,
-      messageUpdate,
-      messageDeleteMany,
-      followUpFindMany,
-      followUpCreate,
-      followUpUpdate,
-      followUpDeleteMany,
-    ].forEach((mock) => mock.mockReset());
-
-    transaction.mockReset();
-    transaction.mockImplementation(async (callback) =>
-      callback(transactionClient),
-    );
-
-    findStore.mockResolvedValue({ id: 'seller-store' });
-  });
+  const service = new BotManagerService(prisma);
 
   describe('findSettings', () => {
-    it('should return the default settings for the authenticated seller store', async () => {
-      settingUpsert.mockResolvedValue({
-        id: 'setting-id',
-        storeId: 'seller-store',
-        key: 'AI_SUPPORT_ASSISTANT',
-        enabled: false,
+    it('should create and return the default settings for the authenticated store', async () => {
+      const seller = await createBusinessFixture();
+
+      const result = await service.findSettings(seller.id);
+
+      expect(result.map((setting) => setting.key)).toEqual([
+        'AI_SUPPORT_ASSISTANT',
+        'INSTANT_CHAT_REPLY',
+      ]);
+      expect(result.every((setting) => !setting.enabled)).toBe(true);
+
+      const savedSettings = await prisma.botSetting.findMany({
+        where: { storeId: seller.store!.id },
       });
 
-      const result = await service.findSettings('seller-id');
+      expect(savedSettings).toHaveLength(2);
 
-      expect(result).toHaveLength(2);
-      expect(findStore).toHaveBeenCalledWith({
-        where: { userBusinessId: 'seller-id' },
-        select: { id: true },
-      });
-      expect(settingUpsert).toHaveBeenCalledTimes(2);
-      expect(settingUpsert).toHaveBeenNthCalledWith(1, {
-        where: {
-          storeId_key: {
-            storeId: 'seller-store',
-            key: 'AI_SUPPORT_ASSISTANT',
-          },
-        },
-        create: {
-          storeId: 'seller-store',
-          key: 'AI_SUPPORT_ASSISTANT',
-          enabled: false,
-        },
-        update: {},
-      });
-      expect(settingUpsert).toHaveBeenNthCalledWith(2, {
-        where: {
-          storeId_key: {
-            storeId: 'seller-store',
-            key: 'INSTANT_CHAT_REPLY',
-          },
-        },
-        create: {
-          storeId: 'seller-store',
-          key: 'INSTANT_CHAT_REPLY',
-          enabled: false,
-        },
-        update: {},
-      });
+      await service.findSettings(seller.id);
+
+      expect(
+        await prisma.botSetting.count({
+          where: { storeId: seller.store!.id },
+        }),
+      ).toBe(2);
     });
   });
 
   describe('updateSetting', () => {
-    it('should update a bot setting within the authenticated seller store', async () => {
-      const setting = {
-        id: 'setting-id',
-        storeId: 'seller-store',
+    it('should persist a bot setting within the authenticated seller store', async () => {
+      const seller = await createBusinessFixture();
+
+      const result = await service.updateSetting(seller.id, {
         key: 'AI_SUPPORT_ASSISTANT',
         enabled: true,
-      };
-      settingUpsert.mockResolvedValue(setting);
+      });
 
-      await expect(
-        service.updateSetting('seller-id', {
-          key: 'AI_SUPPORT_ASSISTANT',
-          enabled: true,
-        }),
-      ).resolves.toEqual(setting);
+      expect(result).toMatchObject({
+        storeId: seller.store!.id,
+        key: 'AI_SUPPORT_ASSISTANT',
+        enabled: true,
+      });
 
-      expect(settingUpsert).toHaveBeenCalledWith({
+      const savedSetting = await prisma.botSetting.findUnique({
         where: {
           storeId_key: {
-            storeId: 'seller-store',
+            storeId: seller.store!.id,
             key: 'AI_SUPPORT_ASSISTANT',
           },
         },
-        create: {
-          storeId: 'seller-store',
-          key: 'AI_SUPPORT_ASSISTANT',
-          enabled: true,
-        },
-        update: {
-          enabled: true,
-        },
       });
+
+      expect(savedSetting?.enabled).toBe(true);
+
+      await service.updateSetting(seller.id, {
+        key: 'AI_SUPPORT_ASSISTANT',
+        enabled: false,
+      });
+
+      expect(
+        await prisma.botSetting.count({
+          where: {
+            storeId: seller.store!.id,
+            key: 'AI_SUPPORT_ASSISTANT',
+          },
+        }),
+      ).toBe(1);
+
+      expect(
+        await prisma.botSetting.findUnique({
+          where: {
+            storeId_key: {
+              storeId: seller.store!.id,
+              key: 'AI_SUPPORT_ASSISTANT',
+            },
+          },
+        }),
+      ).toMatchObject({ enabled: false });
     });
 
     it('should reject an invalid bot setting key', async () => {
+      const seller = await createBusinessFixture();
+
       await expect(
-        service.updateSetting('seller-id', {
+        service.updateSetting(seller.id, {
           key: 'INVALID_SETTING',
           enabled: true,
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(settingUpsert).not.toHaveBeenCalled();
+      expect(
+        await prisma.botSetting.count({
+          where: { storeId: seller.store!.id },
+        }),
+      ).toBe(0);
     });
   });
 
   describe('findAll', () => {
     it('should list only reply configurations for the authenticated seller store', async () => {
-      const configuration = {
-        id: 'configuration-id',
-        storeId: 'seller-store',
-        productId: 'product-id',
-        product: { id: 'product-id', name: 'CloudScale' },
-        _count: { messages: 2 },
-      };
-      configurationFindMany.mockResolvedValue([configuration]);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+      });
+      const anotherProduct = await createProductFixture(
+        anotherSeller.store!.id,
+      );
 
-      await expect(service.findAll('seller-id')).resolves.toEqual([
-        {
-          id: 'configuration-id',
-          storeId: 'seller-store',
-          productId: 'product-id',
-          product: { id: 'product-id', name: 'CloudScale' },
-          messageCount: 2,
-        },
-      ]);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
 
-      expect(configurationFindMany).toHaveBeenCalledWith({
-        where: { storeId: 'seller-store' },
-        include: {
-          product: true,
-          _count: {
-            select: {
-              messages: true,
-            },
-          },
+      const otherConfiguration = await createBotReplyConfigurationFixture(
+        anotherSeller.store!.id,
+        anotherProduct.id,
+      );
+
+      await createMessage(configuration.id);
+      await createMessage(configuration.id, {
+        position: 1,
+        question: 'How much does it cost?',
+      });
+      await createMessage(otherConfiguration.id);
+
+      const result = await service.findAll(seller.id);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        id: configuration.id,
+        storeId: seller.store!.id,
+        productId: product.id,
+        product: {
+          id: product.id,
+          name: 'CloudScale',
+          price: null,
         },
-        orderBy: {
-          updatedAt: 'desc',
-        },
+        messageCount: 2,
       });
     });
   });
 
   describe('findOne', () => {
     it('should find a reply configuration and map its nested follow-ups', async () => {
-      configurationFindFirst.mockResolvedValue(createConfigurationRecord());
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+      });
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
 
-      const result = await service.findOne('seller-id', 'configuration-id');
+      const message = await createMessage(configuration.id);
+      const followUp = await createFollowUp(message.id);
+      const nestedFollowUp = await createFollowUp(message.id, {
+        parentFollowUpId: followUp.id,
+        prompt: 'Where is the guide?',
+        answer: 'Visit our website.',
+      });
+
+      const result = await service.findOne(seller.id, configuration.id);
 
       expect(result.messageCount).toBe(1);
-      expect(result.messages[0].followUps).toEqual([
-        {
-          id: 'follow-up-id',
-          prompt: 'Tell me more?',
-          answer: 'Visit our guide.',
-          nestedFollowUps: [
-            {
-              id: 'nested-follow-up-id',
-              prompt: 'Where is the guide?',
-              answer: 'Visit our website.',
-              nestedFollowUps: [],
-            },
-          ],
-        },
-      ]);
-
-      expect(configurationFindFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'configuration-id',
-          storeId: 'seller-store',
-        },
-        include: {
-          product: true,
-          messages: {
-            orderBy: {
-              position: 'asc',
-            },
-            include: {
-              followUps: {
-                where: {
-                  parentFollowUpId: null,
-                },
-                orderBy: {
-                  position: 'asc',
-                },
-                include: {
-                  childFollowUps: {
-                    orderBy: {
-                      position: 'asc',
-                    },
-                  },
-                },
+      expect(result.messages[0]).toMatchObject({
+        id: message.id,
+        question: 'How can I begin?',
+        answer: 'Create an account.',
+        followUps: [
+          {
+            id: followUp.id,
+            prompt: 'Tell me more?',
+            answer: 'Visit our guide.',
+            nestedFollowUps: [
+              {
+                id: nestedFollowUp.id,
+                prompt: 'Where is the guide?',
+                answer: 'Visit our website.',
+                nestedFollowUps: [],
               },
-            },
+            ],
           },
-        },
+        ],
       });
     });
 
     it('should not return a reply configuration owned by another store', async () => {
-      configurationFindFirst.mockResolvedValue(null);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        anotherSeller.store!.id,
+        product.id,
+      );
 
       await expect(
-        service.findOne('seller-id', 'another-seller-configuration'),
+        service.findOne(seller.id, configuration.id),
       ).rejects.toBeInstanceOf(NotFoundException);
-
-      expect(configurationFindFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'another-seller-configuration',
-          storeId: 'seller-store',
-        },
-        include: expect.any(Object),
-      });
     });
   });
 
   describe('findMessage', () => {
-    it('should find a message within the authenticated seller store', async () => {
-      messageFindFirst.mockResolvedValue({
-        id: 'message-id',
-        configurationId: 'configuration-id',
-        position: 0,
-        question: 'How can I begin?',
-        answer: 'Create an account.',
-        configuration: {
-          product: { name: 'CloudScale' },
-          messages: [{ id: 'message-id' }],
-        },
-        followUps: [
-          {
-            id: 'follow-up-id',
-            prompt: 'Tell me more?',
-            answer: 'Visit our guide.',
-            childFollowUps: [],
-          },
-        ],
+    it('should find a message and map its follow-ups within the authenticated seller store', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
       });
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
 
-      await expect(
-        service.findMessage('seller-id', 'message-id'),
-      ).resolves.toMatchObject({
-        id: 'message-id',
+      const firstMessage = await createMessage(configuration.id);
+      const secondMessage = await createMessage(configuration.id, {
+        position: 1,
+        question: 'How much does it cost?',
+        answer: 'Contact our team.',
+      });
+      const followUp = await createFollowUp(firstMessage.id);
+
+      const result = await service.findMessage(
+        seller.id,
+        firstMessage.id,
+        product.id,
+      );
+
+      expect(result).toMatchObject({
+        id: firstMessage.id,
         productName: 'CloudScale',
         messageNumber: 1,
         followUps: [
           {
-            id: 'follow-up-id',
+            id: followUp.id,
             prompt: 'Tell me more?',
+            answer: 'Visit our guide.',
             nestedFollowUps: [],
           },
         ],
       });
 
-      expect(messageFindFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'message-id',
-          configuration: {
-            is: { storeId: 'seller-store' },
-          },
-        },
-        include: {
-          configuration: {
-            include: {
-              product: true,
-              messages: {
-                orderBy: {
-                  position: 'asc',
-                },
-                select: {
-                  id: true,
-                },
-              },
-            },
-          },
-          followUps: {
-            where: {
-              parentFollowUpId: null,
-            },
-            orderBy: {
-              position: 'asc',
-            },
-            include: {
-              childFollowUps: {
-                orderBy: {
-                  position: 'asc',
-                },
-              },
-            },
-          },
-        },
+      const secondResult = await service.findMessage(
+        seller.id,
+        secondMessage.id,
+      );
+
+      expect(secondResult.messageNumber).toBe(2);
+    });
+
+    it('should reject a message outside the authenticated store or selected product', async () => {
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+
+      const product = await createProductFixture(seller.store!.id);
+      const anotherProduct = await createProductFixture(seller.store!.id);
+      const foreignProduct = await createProductFixture(
+        anotherSeller.store!.id,
+      );
+
+      const configuration = await createBotReplyConfigurationFixture(
+        anotherSeller.store!.id,
+        foreignProduct.id,
+      );
+      const foreignMessage = await createMessage(configuration.id);
+
+      await expect(
+        service.findMessage(seller.id, foreignMessage.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      const ownConfiguration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+      const ownMessage = await createMessage(ownConfiguration.id);
+
+      await expect(
+        service.findMessage(seller.id, ownMessage.id, anotherProduct.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('findFollowUp', () => {
+    it('should retrieve a follow-up and map its nested follow-ups', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+      const message = await createMessage(configuration.id);
+      const followUp = await createFollowUp(message.id);
+      const nestedFollowUp = await createFollowUp(message.id, {
+        parentFollowUpId: followUp.id,
+        prompt: 'Where is the guide?',
+        answer: 'Visit our website.',
       });
+
+      const result = await service.findFollowUp(
+        seller.id,
+        followUp.id,
+        product.id,
+      );
+
+      expect(result).toEqual({
+        id: followUp.id,
+        prompt: 'Tell me more?',
+        answer: 'Visit our guide.',
+        nestedFollowUps: [
+          {
+            id: nestedFollowUp.id,
+            prompt: 'Where is the guide?',
+            answer: 'Visit our website.',
+            nestedFollowUps: [],
+          },
+        ],
+      });
+    });
+
+    it('should reject a follow-up outside the authenticated store or selected product', async () => {
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        anotherSeller.store!.id,
+        product.id,
+      );
+      const message = await createMessage(configuration.id);
+      const followUp = await createFollowUp(message.id);
+
+      await expect(
+        service.findFollowUp(seller.id, followUp.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      const ownProduct = await createProductFixture(seller.store!.id);
+      const ownConfiguration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        ownProduct.id,
+      );
+      const ownMessage = await createMessage(ownConfiguration.id);
+      const ownFollowUp = await createFollowUp(ownMessage.id);
+
+      await expect(
+        service.findFollowUp(seller.id, ownFollowUp.id, product.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
   describe('create', () => {
     it('should create a reply configuration with messages and nested follow-ups', async () => {
-      configurationFindFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(createConfigurationRecord());
-      productFindFirst.mockResolvedValue({ id: 'product-id' });
-      configurationCreate.mockResolvedValue({ id: 'configuration-id' });
-      messageCreate.mockResolvedValue({ id: 'message-id' });
-      followUpCreate
-        .mockResolvedValueOnce({ id: 'follow-up-id' })
-        .mockResolvedValueOnce({ id: 'nested-follow-up-id' });
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+      });
 
-      const result = await service.create('seller-id', {
-        productId: 'product-id',
+      const result = await service.create(seller.id, {
+        productId: product.id,
         messages: [
           {
             question: ' How can I begin? ',
@@ -444,238 +425,155 @@ describe('BotManagerService', () => {
         ],
       });
 
-      expect(result.id).toBe('configuration-id');
+      expect(result.productId).toBe(product.id);
       expect(result.messageCount).toBe(1);
-      expect(productFindFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'product-id',
-          storeId: 'seller-store',
-        },
-        select: {
-          id: true,
-        },
-      });
-      expect(configurationCreate).toHaveBeenCalledWith({
-        data: {
-          storeId: 'seller-store',
-          productId: 'product-id',
-        },
-      });
-      expect(messageCreate).toHaveBeenCalledWith({
-        data: {
-          configurationId: 'configuration-id',
-          position: 0,
-          question: 'How can I begin?',
-          answer: 'Create an account.',
-        },
-      });
-      expect(followUpCreate).toHaveBeenNthCalledWith(1, {
-        data: {
-          messageId: 'message-id',
-          parentFollowUpId: null,
-          position: 0,
-          prompt: 'Tell me more?',
-          answer: 'Visit our guide.',
-        },
-      });
-      expect(followUpCreate).toHaveBeenNthCalledWith(2, {
-        data: {
-          messageId: 'message-id',
-          parentFollowUpId: 'follow-up-id',
-          position: 0,
-          prompt: 'Where is the guide?',
-          answer: 'Visit our website.',
-        },
-      });
-    });
-
-    it('should reject reply configuration creation without messages', async () => {
-      await expect(
-        service.create('seller-id', {
-          productId: 'product-id',
-          messages: [],
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(productFindFirst).not.toHaveBeenCalled();
-      expect(transaction).not.toHaveBeenCalled();
-    });
-
-    it('should reject reply configuration creation for a product owned by another store', async () => {
-      productFindFirst.mockResolvedValue(null);
-
-      await expect(
-        service.create('seller-id', {
-          productId: 'another-seller-product',
-          messages: [{ question: 'Question?', answer: 'Answer.' }],
-        }),
-      ).rejects.toBeInstanceOf(NotFoundException);
-
-      expect(configurationCreate).not.toHaveBeenCalled();
-      expect(transaction).not.toHaveBeenCalled();
-    });
-
-    it('should reject a second reply configuration for the same product', async () => {
-      productFindFirst.mockResolvedValue({ id: 'product-id' });
-      configurationFindFirst.mockResolvedValue({
-        id: 'existing-configuration',
-      });
-
-      await expect(
-        service.create('seller-id', {
-          productId: 'product-id',
-          messages: [{ question: 'Question?', answer: 'Answer.' }],
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(transaction).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('update', () => {
-    it('should update messages and follow-ups within the authenticated seller store', async () => {
-      configurationFindFirst
-        .mockResolvedValueOnce({ id: 'configuration-id' })
-        .mockResolvedValueOnce(createConfigurationRecord());
-      messageFindMany.mockResolvedValue([{ id: 'message-id' }]);
-      followUpFindMany.mockResolvedValue([
-        { id: 'follow-up-id', parentFollowUpId: null },
-      ]);
-
-      const result = await service.update('seller-id', 'configuration-id', {
-        messages: [
+      expect(result.messages[0]).toMatchObject({
+        question: 'How can I begin?',
+        answer: 'Create an account.',
+        followUps: [
           {
-            id: 'message-id',
-            question: ' Updated question? ',
-            answer: ' Updated answer. ',
-            followUps: [
+            prompt: 'Tell me more?',
+            answer: 'Visit our guide.',
+            nestedFollowUps: [
               {
-                id: 'follow-up-id',
-                prompt: ' Updated prompt? ',
-                answer: ' Updated follow-up answer. ',
+                prompt: 'Where is the guide?',
+                answer: 'Visit our website.',
               },
             ],
           },
         ],
       });
 
-      expect(result.id).toBe('configuration-id');
-      expect(messageUpdate).toHaveBeenCalledWith({
-        where: { id: 'message-id' },
-        data: {
-          position: 0,
-          question: 'Updated question?',
-          answer: 'Updated answer.',
+      const savedConfiguration = await prisma.botReplyConfiguration.findUnique({
+        where: { id: result.id },
+        include: {
+          messages: {
+            include: {
+              followUps: {
+                orderBy: { position: 'asc' },
+              },
+            },
+          },
         },
       });
-      expect(followUpUpdate).toHaveBeenCalledWith({
-        where: { id: 'follow-up-id' },
-        data: {
-          position: 0,
-          prompt: 'Updated prompt?',
-          answer: 'Updated follow-up answer.',
-        },
-      });
-      expect(configurationUpdate).toHaveBeenCalledWith({
-        where: { id: 'configuration-id' },
-        data: {
-          productId: undefined,
-          updatedAt: expect.any(Date),
-        },
-      });
+
+      expect(savedConfiguration?.storeId).toBe(seller.store!.id);
+      expect(savedConfiguration?.messages).toHaveLength(1);
+      expect(savedConfiguration?.messages[0]?.question).toBe(
+        'How can I begin?',
+      );
+      expect(savedConfiguration?.messages[0]?.followUps).toHaveLength(2);
     });
 
-    it('should create, reorder, and delete messages within the reply configuration', async () => {
-      configurationFindFirst
-        .mockResolvedValueOnce({ id: 'configuration-id' })
-        .mockResolvedValueOnce(createConfigurationRecord());
-      messageFindMany.mockResolvedValue([
-        { id: 'message-id' },
-        { id: 'removed-message-id' },
-      ]);
-      messageCreate.mockResolvedValue({ id: 'new-message-id' });
-      followUpFindMany.mockResolvedValue([]);
+    it('should reject sample products when creating a reply configuration', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
 
-      await service.update('seller-id', 'configuration-id', {
+      await prisma.product.update({
+        where: { id: product.id },
+        data: { isSample: true },
+      });
+
+      await expect(
+        service.create(seller.id, {
+          productId: product.id,
+          messages: [{ question: 'Question?', answer: 'Answer.' }],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(await prisma.botReplyConfiguration.count()).toBe(0);
+    });
+
+    it('should reject reply configuration creation without messages', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+
+      await expect(
+        service.create(seller.id, {
+          productId: product.id,
+          messages: [],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(await prisma.botReplyConfiguration.count()).toBe(0);
+    });
+
+    it('should reject reply configuration creation for a product owned by another store', async () => {
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
+
+      await expect(
+        service.create(seller.id, {
+          productId: product.id,
+          messages: [{ question: 'Question?', answer: 'Answer.' }],
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(await prisma.botReplyConfiguration.count()).toBe(0);
+    });
+
+    it('should reject a second reply configuration for the same product', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+
+      await createBotReplyConfigurationFixture(seller.store!.id, product.id);
+
+      await expect(
+        service.create(seller.id, {
+          productId: product.id,
+          messages: [{ question: 'Question?', answer: 'Answer.' }],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(await prisma.botReplyConfiguration.count()).toBe(1);
+    });
+  });
+
+  describe('update', () => {
+    it('should update, create, reorder, and delete messages and nested follow-ups', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      const message = await createMessage(configuration.id);
+      const removedMessage = await createMessage(configuration.id, {
+        position: 1,
+        question: 'Removed question?',
+      });
+
+      const followUp = await createFollowUp(message.id);
+      const retainedChild = await createFollowUp(message.id, {
+        parentFollowUpId: followUp.id,
+        prompt: 'Original nested prompt?',
+      });
+      const removedChild = await createFollowUp(message.id, {
+        parentFollowUpId: followUp.id,
+        position: 1,
+        prompt: 'Removed nested prompt?',
+      });
+      const removedFollowUp = await createFollowUp(message.id, {
+        position: 1,
+        prompt: 'Removed follow-up?',
+      });
+
+      const result = await service.update(seller.id, configuration.id, {
         messages: [
           {
-            id: 'message-id',
+            id: message.id,
             question: ' Updated question? ',
             answer: ' Updated answer. ',
-            followUps: [],
-          },
-          {
-            question: ' New question? ',
-            answer: ' New answer. ',
-            followUps: [],
-          },
-        ],
-      });
-
-      expect(messageUpdate).toHaveBeenCalledWith({
-        where: { id: 'message-id' },
-        data: {
-          position: 0,
-          question: 'Updated question?',
-          answer: 'Updated answer.',
-        },
-      });
-      expect(messageCreate).toHaveBeenCalledWith({
-        data: {
-          configurationId: 'configuration-id',
-          position: 1,
-          question: 'New question?',
-          answer: 'New answer.',
-        },
-      });
-      expect(messageDeleteMany).toHaveBeenCalledWith({
-        where: {
-          configurationId: 'configuration-id',
-          id: {
-            in: ['removed-message-id'],
-          },
-        },
-      });
-    });
-
-    it('should create, update, and delete nested follow-ups within the same message', async () => {
-      configurationFindFirst
-        .mockResolvedValueOnce({ id: 'configuration-id' })
-        .mockResolvedValueOnce(createConfigurationRecord());
-      messageFindMany.mockResolvedValue([{ id: 'message-id' }]);
-      followUpFindMany.mockResolvedValue([
-        { id: 'follow-up-id', parentFollowUpId: null },
-        {
-          id: 'nested-follow-up-id',
-          parentFollowUpId: 'follow-up-id',
-        },
-        {
-          id: 'removed-nested-follow-up-id',
-          parentFollowUpId: 'follow-up-id',
-        },
-        {
-          id: 'removed-follow-up-id',
-          parentFollowUpId: null,
-        },
-      ]);
-      followUpCreate.mockResolvedValue({
-        id: 'new-nested-follow-up-id',
-      });
-
-      await service.update('seller-id', 'configuration-id', {
-        messages: [
-          {
-            id: 'message-id',
-            question: 'Question?',
-            answer: 'Answer.',
             followUps: [
               {
-                id: 'follow-up-id',
+                id: followUp.id,
                 prompt: ' Updated follow-up? ',
                 answer: ' Updated follow-up answer. ',
                 nestedFollowUps: [
                   {
-                    id: 'nested-follow-up-id',
+                    id: retainedChild.id,
                     prompt: ' Updated nested follow-up? ',
                     answer: ' Updated nested answer. ',
                   },
@@ -687,82 +585,120 @@ describe('BotManagerService', () => {
               },
             ],
           },
+          {
+            question: ' New question? ',
+            answer: ' New answer. ',
+          },
         ],
       });
 
-      expect(followUpUpdate).toHaveBeenNthCalledWith(1, {
-        where: { id: 'follow-up-id' },
-        data: {
-          position: 0,
-          prompt: 'Updated follow-up?',
-          answer: 'Updated follow-up answer.',
-        },
-      });
-      expect(followUpUpdate).toHaveBeenNthCalledWith(2, {
-        where: { id: 'nested-follow-up-id' },
-        data: {
-          position: 0,
-          prompt: 'Updated nested follow-up?',
-          answer: 'Updated nested answer.',
-        },
-      });
-      expect(followUpCreate).toHaveBeenCalledWith({
-        data: {
-          messageId: 'message-id',
-          parentFollowUpId: 'follow-up-id',
-          position: 1,
-          prompt: 'New nested follow-up?',
-          answer: 'New nested answer.',
-        },
-      });
-      expect(followUpDeleteMany).toHaveBeenNthCalledWith(1, {
-        where: {
-          messageId: 'message-id',
-          id: {
-            in: ['removed-nested-follow-up-id'],
+      expect(result.messageCount).toBe(2);
+      expect(result.messages.map((item) => item.position)).toEqual([0, 1]);
+
+      const savedMessages = await prisma.botReplyMessage.findMany({
+        where: { configurationId: configuration.id },
+        orderBy: { position: 'asc' },
+        include: {
+          followUps: {
+            where: { parentFollowUpId: null },
+            orderBy: { position: 'asc' },
           },
         },
       });
-      expect(followUpDeleteMany).toHaveBeenNthCalledWith(2, {
-        where: {
-          messageId: 'message-id',
-          id: {
-            in: ['removed-follow-up-id'],
-          },
-        },
+
+      expect(savedMessages).toHaveLength(2);
+      expect(savedMessages[0]).toMatchObject({
+        id: message.id,
+        question: 'Updated question?',
+        answer: 'Updated answer.',
       });
+      expect(savedMessages[1]).toMatchObject({
+        question: 'New question?',
+        answer: 'New answer.',
+        position: 1,
+      });
+
+      expect(
+        await prisma.botReplyMessage.findUnique({
+          where: { id: removedMessage.id },
+        }),
+      ).toBeNull();
+
+      expect(savedMessages[0]?.followUps).toHaveLength(1);
+      expect(savedMessages[0]?.followUps[0]).toMatchObject({
+        id: followUp.id,
+        prompt: 'Updated follow-up?',
+        answer: 'Updated follow-up answer.',
+      });
+
+      const nestedFollowUps = await prisma.botReplyFollowUp.findMany({
+        where: { messageId: message.id, parentFollowUpId: followUp.id },
+        orderBy: { position: 'asc' },
+      });
+
+      expect(nestedFollowUps).toHaveLength(2);
+      expect(nestedFollowUps[0]).toMatchObject({
+        id: retainedChild.id,
+        prompt: 'Updated nested follow-up?',
+        answer: 'Updated nested answer.',
+      });
+      expect(nestedFollowUps[1]).toMatchObject({
+        prompt: 'New nested follow-up?',
+        answer: 'New nested answer.',
+        position: 1,
+      });
+
+      expect(
+        await prisma.botReplyFollowUp.findUnique({
+          where: { id: removedChild.id },
+        }),
+      ).toBeNull();
+
+      expect(
+        await prisma.botReplyFollowUp.findUnique({
+          where: { id: removedFollowUp.id },
+        }),
+      ).toBeNull();
     });
 
-    it('should reject a nested follow-up that belongs to another parent', async () => {
-      configurationFindFirst.mockResolvedValueOnce({
-        id: 'configuration-id',
+    it('should roll back changes when a nested follow-up belongs to another parent', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      const message = await createMessage(configuration.id);
+      const firstParent = await createFollowUp(message.id, {
+        prompt: 'First parent?',
       });
-      messageFindMany.mockResolvedValue([{ id: 'message-id' }]);
-      followUpFindMany.mockResolvedValue([
-        { id: 'follow-up-id', parentFollowUpId: null },
-        {
-          id: 'foreign-follow-up-id',
-          parentFollowUpId: 'another-parent-id',
-        },
-      ]);
+      const secondParent = await createFollowUp(message.id, {
+        position: 1,
+        prompt: 'Second parent?',
+      });
+      const childOfSecondParent = await createFollowUp(message.id, {
+        parentFollowUpId: secondParent.id,
+        prompt: 'Child of second parent?',
+      });
 
       await expect(
-        service.update('seller-id', 'configuration-id', {
+        service.update(seller.id, configuration.id, {
           messages: [
             {
-              id: 'message-id',
-              question: 'Question?',
-              answer: 'Answer.',
+              id: message.id,
+              question: 'Changed question?',
+              answer: 'Changed answer.',
               followUps: [
                 {
-                  id: 'follow-up-id',
-                  prompt: 'Follow-up?',
-                  answer: 'Follow-up answer.',
+                  id: firstParent.id,
+                  prompt: 'Changed first parent?',
+                  answer: 'Changed parent answer.',
                   nestedFollowUps: [
                     {
-                      id: 'foreign-follow-up-id',
-                      prompt: 'Foreign follow-up?',
-                      answer: 'Foreign answer.',
+                      id: childOfSecondParent.id,
+                      prompt: 'Invalid child?',
+                      answer: 'Invalid answer.',
                     },
                   ],
                 },
@@ -772,40 +708,75 @@ describe('BotManagerService', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(followUpUpdate).toHaveBeenCalledTimes(1);
-      expect(followUpUpdate).toHaveBeenCalledWith({
-        where: { id: 'follow-up-id' },
-        data: {
-          position: 0,
-          prompt: 'Follow-up?',
-          answer: 'Follow-up answer.',
-        },
+      const savedMessage = await prisma.botReplyMessage.findUnique({
+        where: { id: message.id },
       });
-      expect(followUpCreate).not.toHaveBeenCalled();
-      expect(configurationUpdate).not.toHaveBeenCalled();
+      const savedParent = await prisma.botReplyFollowUp.findUnique({
+        where: { id: firstParent.id },
+      });
+
+      expect(savedMessage?.question).toBe('How can I begin?');
+      expect(savedMessage?.answer).toBe('Create an account.');
+      expect(savedParent?.prompt).toBe('First parent?');
     });
 
     it('should not update a reply configuration owned by another store', async () => {
-      configurationFindFirst.mockResolvedValue(null);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        anotherSeller.store!.id,
+        product.id,
+      );
 
       await expect(
-        service.update('seller-id', 'another-seller-configuration', {
+        service.update(seller.id, configuration.id, {
           messages: [{ question: 'Question?', answer: 'Answer.' }],
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
 
-      expect(transaction).not.toHaveBeenCalled();
+    it('should reject updates to sample reply configurations', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      await prisma.botReplyConfiguration.update({
+        where: { id: configuration.id },
+        data: { isSample: true },
+      });
+
+      await expect(
+        service.update(seller.id, configuration.id, {
+          messages: [{ question: 'Question?', answer: 'Answer.' }],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(await prisma.botReplyMessage.count()).toBe(0);
     });
 
     it('should reject a message that does not belong to the reply configuration', async () => {
-      configurationFindFirst.mockResolvedValueOnce({ id: 'configuration-id' });
-      messageFindMany.mockResolvedValue([]);
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      const anotherConfiguration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        await createProductFixture(seller.store!.id).then((item) => item.id),
+      );
+      const foreignMessage = await createMessage(anotherConfiguration.id);
 
       await expect(
-        service.update('seller-id', 'configuration-id', {
+        service.update(seller.id, configuration.id, {
           messages: [
             {
-              id: 'another-configuration-message',
+              id: foreignMessage.id,
               question: 'Question?',
               answer: 'Answer.',
             },
@@ -813,40 +784,178 @@ describe('BotManagerService', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(messageUpdate).not.toHaveBeenCalled();
-      expect(configurationUpdate).not.toHaveBeenCalled();
+      expect(
+        await prisma.botReplyMessage.findUnique({
+          where: { id: foreignMessage.id },
+        }),
+      ).toMatchObject({ question: 'How can I begin?' });
+    });
+
+    it('should update a configuration to another product in the same store', async () => {
+      const seller = await createBusinessFixture();
+      const firstProduct = await createProductFixture(seller.store!.id);
+      const secondProduct = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        firstProduct.id,
+      );
+      const message = await createMessage(configuration.id);
+
+      const result = await service.update(seller.id, configuration.id, {
+        productId: secondProduct.id,
+        messages: [
+          {
+            id: message.id,
+            question: 'Updated question?',
+            answer: 'Updated answer.',
+          },
+        ],
+      });
+
+      expect(result.productId).toBe(secondProduct.id);
+
+      const savedConfiguration = await prisma.botReplyConfiguration.findUnique({
+        where: { id: configuration.id },
+      });
+
+      expect(savedConfiguration?.productId).toBe(secondProduct.id);
+    });
+
+    it('should reject a product that already has another reply configuration', async () => {
+      const seller = await createBusinessFixture();
+      const firstProduct = await createProductFixture(seller.store!.id);
+      const secondProduct = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        firstProduct.id,
+      );
+
+      await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        secondProduct.id,
+      );
+
+      await expect(
+        service.update(seller.id, configuration.id, {
+          productId: secondProduct.id,
+          messages: [{ question: 'Question?', answer: 'Answer.' }],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const savedConfiguration = await prisma.botReplyConfiguration.findUnique({
+        where: { id: configuration.id },
+      });
+
+      expect(savedConfiguration?.productId).toBe(firstProduct.id);
     });
   });
 
   describe('remove', () => {
     it('should delete a reply configuration within the authenticated seller store', async () => {
-      configurationDeleteMany.mockResolvedValue({ count: 1 });
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+      const message = await createMessage(configuration.id);
+      const followUp = await createFollowUp(message.id);
+
+      await expect(service.remove(seller.id, configuration.id)).resolves.toBe(
+        true,
+      );
+
+      expect(
+        await prisma.botReplyConfiguration.findUnique({
+          where: { id: configuration.id },
+        }),
+      ).toBeNull();
+
+      expect(
+        await prisma.botReplyMessage.findUnique({
+          where: { id: message.id },
+        }),
+      ).toBeNull();
+
+      expect(
+        await prisma.botReplyFollowUp.findUnique({
+          where: { id: followUp.id },
+        }),
+      ).toBeNull();
+    });
+
+    it('should reject deletion of sample reply configurations', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      await prisma.botReplyConfiguration.update({
+        where: { id: configuration.id },
+        data: { isSample: true },
+      });
 
       await expect(
-        service.remove('seller-id', 'configuration-id'),
-      ).resolves.toBe(true);
+        service.remove(seller.id, configuration.id),
+      ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(configurationDeleteMany).toHaveBeenCalledWith({
-        where: {
-          id: 'configuration-id',
-          storeId: 'seller-store',
-        },
-      });
+      expect(
+        await prisma.botReplyConfiguration.findUnique({
+          where: { id: configuration.id },
+        }),
+      ).not.toBeNull();
     });
 
     it('should not delete a reply configuration owned by another store', async () => {
-      configurationDeleteMany.mockResolvedValue({ count: 0 });
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        anotherSeller.store!.id,
+        product.id,
+      );
 
       await expect(
-        service.remove('seller-id', 'another-seller-configuration'),
+        service.remove(seller.id, configuration.id),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(configurationDeleteMany).toHaveBeenCalledWith({
-        where: {
-          id: 'another-seller-configuration',
-          storeId: 'seller-store',
-        },
+      expect(
+        await prisma.botReplyConfiguration.findUnique({
+          where: { id: configuration.id },
+        }),
+      ).not.toBeNull();
+    });
+  });
+
+  describe('findForProduct', () => {
+    it('should return the reply configuration for a product in the authenticated store', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const configuration = await createBotReplyConfigurationFixture(
+        seller.store!.id,
+        product.id,
+      );
+      await createMessage(configuration.id);
+
+      const result = await service.findForProduct(seller.id, product.id);
+
+      expect(result).toMatchObject({
+        id: configuration.id,
+        storeId: seller.store!.id,
+        productId: product.id,
+        messageCount: 1,
       });
+    });
+
+    it('should return null when a product has no reply configuration', async () => {
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+
+      await expect(
+        service.findForProduct(seller.id, product.id),
+      ).resolves.toBeNull();
     });
   });
 });

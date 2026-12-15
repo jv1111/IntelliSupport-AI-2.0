@@ -122,8 +122,10 @@ export class KnowledgeService {
       throw new BadRequestException('At least one article field is required');
     }
 
+    await this.ensureEditableArticle(storeId, id);
+
     const result = await this.prisma.knowledgeArticle.updateMany({
-      where: { id, storeId },
+      where: { id, storeId, isSample: false },
       data,
     });
 
@@ -136,8 +138,10 @@ export class KnowledgeService {
 
   async remove(userBusinessId: string, id: string): Promise<boolean> {
     const storeId = await this.getStoreId(userBusinessId);
+    await this.ensureEditableArticle(storeId, id);
+
     const result = await this.prisma.knowledgeArticle.deleteMany({
-      where: { id, storeId },
+      where: { id, storeId, isSample: false },
     });
 
     if (!result.count) {
@@ -145,6 +149,51 @@ export class KnowledgeService {
     }
 
     return true;
+  }
+
+  private async ensureEditableArticle(
+    storeId: string,
+    articleId: string,
+  ): Promise<void> {
+    const article = await this.prisma.knowledgeArticle.findFirst({
+      where: { id: articleId, storeId },
+      select: { isSample: true },
+    });
+
+    if (!article) {
+      throw new NotFoundException('Knowledge article not found');
+    }
+
+    if (article.isSample) {
+      throw new BadRequestException(
+        'Sample knowledge articles cannot be modified',
+      );
+    }
+  }
+
+  async findForProduct(
+    userBusinessId: string,
+    productId: string,
+  ): Promise<KnowledgeArticleModel[]> {
+    const storeId = await this.getStoreId(userBusinessId);
+
+    const product = await this.prisma.product.findFirst({
+      where: { id: productId, storeId },
+      select: { id: true },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    return this.prisma.knowledgeArticle.findMany({
+      where: {
+        storeId,
+        OR: [{ productId }, { productId: null }],
+      },
+      include: { product: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   private async getStoreId(userBusinessId: string): Promise<string> {

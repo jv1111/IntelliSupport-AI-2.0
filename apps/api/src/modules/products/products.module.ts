@@ -10,5 +10,6 @@ import { ProductsService } from './products.service.js';
   imports: [PrismaModule, SessionsModule],
   controllers: [ProductsController],
   providers: [ProductsResolver, ProductsService, ProductImageStorageService],
+  exports: [ProductsService],
 })
 export class ProductsModule {}

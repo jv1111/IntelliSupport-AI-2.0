@@ -1,35 +1,79 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 
-import { Badge, ProductCard, SearchInput, Select } from '@intellisupport/ui';
+import {
+  Badge,
+  ImagePlaceholder,
+  ProductCard,
+  SearchInput,
+} from '@intellisupport/ui';
 
 import { BusinessHeader } from '@/components/shared/business-header';
-import { businessProducts } from '@/sample/products';
+import { getPlaygroundProducts } from '@/services/playground/playground-actions';
+import type { BusinessProduct } from '@/services/products/types';
+
+const phpFormatter = new Intl.NumberFormat('en-PH', {
+  style: 'currency',
+  currency: 'PHP',
+});
 
 export default function PlaygroundPage() {
   const router = useRouter();
+
+  const [products, setProducts] = useState<BusinessProduct[]>([]);
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getPlaygroundProducts()
+      .then((result) => {
+        if (!cancelled) {
+          setProducts(result);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load products. Please try again.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const visibleProducts = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
 
-    return businessProducts.filter((product) => {
-      const matchesCategory =
-        category === 'all' || product.category === category;
+    return products.filter((product) => {
+      if (query.length === 0) return true;
 
-      const matchesSearch =
-        query.length === 0 ||
-        [product.title, product.description, product.provider]
-          .join(' ')
-          .toLocaleLowerCase()
-          .includes(query);
-
-      return matchesCategory && matchesSearch;
+      return [
+        product.name,
+        product.description,
+        product.organization ?? '',
+        product.sku ?? '',
+      ]
+        .join(' ')
+        .toLocaleLowerCase()
+        .includes(query);
     });
-  }, [category, search]);
+  }, [products, search]);
 
   return (
     <div className="flex h-full flex-col">
@@ -49,19 +93,6 @@ export default function PlaygroundPage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             containerClassName="min-w-64 max-w-md flex-1"
-          />
-        }
-        actions={
-          <Select
-            ariaLabel="Filter by category"
-            options={[
-              { value: 'all', label: 'All Categories' },
-              { value: 'Product', label: 'Products' },
-              { value: 'Service', label: 'Services' },
-            ]}
-            value={category}
-            onValueChange={setCategory}
-            className="w-40 shrink-0"
           />
         }
       />
@@ -95,46 +126,55 @@ export default function PlaygroundPage() {
             </span>
           </div>
 
-          {visibleProducts.length > 0 ? (
+          {isLoading ? (
+            <div className="mt-4 rounded-xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-secondary">
+              Loading products...
+            </div>
+          ) : error ? (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-border bg-surface px-5 py-10 text-center text-sm text-feedback-danger-strong"
+            >
+              {error}
+            </div>
+          ) : visibleProducts.length > 0 ? (
             <section
               aria-label="Playground products and services"
               className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
             >
-              {visibleProducts.map(
-                ({
-                  productId,
-                  imageSrc,
-                  category,
-                  provider,
-                  title,
-                  description,
-                  startingPrice,
-                  billingPeriod,
-                }) => (
-                  <ProductCard
-                    key={productId}
-                    category={category}
-                    provider={provider}
-                    title={title}
-                    description={description}
-                    startingPrice={startingPrice}
-                    billingPeriod={billingPeriod}
-                    showBookmark={false}
-                    onInquireClick={() =>
-                      router.push(`/playground/${productId}/chat`)
-                    }
-                    image={
+              {visibleProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  category="Product"
+                  provider={product.organization || 'Your store'}
+                  title={product.name}
+                  description={product.description}
+                  startingPrice={
+                    product.price === null
+                      ? 'Not set'
+                      : phpFormatter.format(product.price)
+                  }
+                  billingPeriod=""
+                  showBookmark={false}
+                  onInquireClick={() =>
+                    router.push(`/playground/${product.id}/chat`)
+                  }
+                  image={
+                    product.imageUrl ? (
                       <Image
-                        src={imageSrc}
-                        alt=""
+                        src={product.imageUrl}
+                        alt={product.name}
                         fill
+                        unoptimized
                         sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
                         className="object-cover"
                       />
-                    }
-                  />
-                ),
-              )}
+                    ) : (
+                      <ImagePlaceholder />
+                    )
+                  }
+                />
+              ))}
             </section>
           ) : (
             <div className="mt-4 rounded-xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-secondary">

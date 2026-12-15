@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Building2 } from 'lucide-react';
 
@@ -14,56 +14,168 @@ import {
 
 import { BusinessHeader } from '@/components/shared/business-header';
 import {
-  getPlaygroundQuickReplies,
-  playgroundChatMessages,
-} from '@/sample/playground-chat';
-import { getBusinessProduct } from '@/sample/products';
+  getPlaygroundProductContext,
+  sendPlaygroundMessage,
+} from '@/services/playground/playground-actions';
+import type {
+  PlaygroundProductContext,
+  SendPlaygroundMessageInput,
+} from '@/services/playground/types';
+
+type PlaygroundQuickOption = {
+  id: string;
+  label: string;
+  type: 'message' | 'followUp';
+};
 
 export default function PlaygroundChatPage() {
-  const params = useParams<{ productId: string }>();
+  const { productId } = useParams<{ productId: string }>();
+
+  return <PlaygroundChat key={productId} productId={productId} />;
+}
+
+function PlaygroundChat({ productId }: { productId: string }) {
   const router = useRouter();
 
-  const product = getBusinessProduct(params.productId);
+  const [productContext, setProductContext] =
+    useState<PlaygroundProductContext | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [quickOptions, setQuickOptions] = useState<PlaygroundQuickOption[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState('');
+  const [interactionError, setInteractionError] = useState('');
 
-  const [messages, setMessages] = useState<ChatMessage[]>(
-    playgroundChatMessages,
-  );
+  useEffect(() => {
+    let cancelled = false;
+
+    getPlaygroundProductContext(productId)
+      .then((context) => {
+        if (cancelled) return;
+
+        setProductContext(context);
+        setConversationId(context.conversation.id);
+        setMessages(
+          (context.conversation.messages ?? []).map((message) => ({
+            author: message.senderType === 'CUSTOMER' ? 'customer' : 'contact',
+            text: message.content,
+            time: new Date(message.createdAt).toLocaleTimeString([], {
+              hour: 'numeric',
+              minute: '2-digit',
+            }),
+          })),
+        );
+        setQuickOptions(
+          context.botMessages.map(({ id, question }) => ({
+            id,
+            label: question,
+            type: 'message',
+          })),
+        );
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load the product. Please try again.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [productId]);
 
   const handleBack = () => {
     router.push('/playground');
   };
 
-  const handleSendMessage = (text: string) => {
-    setMessages((current) => [
-      ...current,
-      { author: 'customer', text, time: formatChatTime() },
-    ]);
+  const handleQuickQuestionSelect = async (id: string) => {
+    const option = quickOptions.find((item) => item.id === id);
+
+    if (!option || isSending) return;
+
+    setInteractionError('');
+    setIsSending(true);
+
+    const input: SendPlaygroundMessageInput = {
+      productId,
+      source: 'BOT_MANAGER',
+      ...(conversationId ? { conversationId } : {}),
+      ...(option.type === 'message'
+        ? { messageId: option.id }
+        : { followUpId: option.id }),
+    };
+
+    try {
+      const response = await sendPlaygroundMessage(input);
+      const time = formatChatTime();
+
+      setConversationId(response.conversationId);
+
+      setMessages((current) => [
+        ...current,
+        {
+          author: 'customer',
+          text: response.question || option.label,
+          time,
+        },
+        {
+          author: 'contact',
+          text: response.answer,
+          time: formatChatTime(),
+        },
+      ]);
+
+      setQuickOptions(
+        response.nextFollowUps.map(({ id: followUpId, prompt }) => ({
+          id: followUpId,
+          label: prompt,
+          type: 'followUp',
+        })),
+      );
+    } catch (sendError: unknown) {
+      setInteractionError(
+        sendError instanceof Error
+          ? sendError.message
+          : 'Unable to retrieve a response. Please try again.',
+      );
+    } finally {
+      setIsSending(false);
+    }
   };
 
-  const quickReplies = getPlaygroundQuickReplies(params.productId);
+  const product = productContext?.product;
 
-  const quickQuestions = quickReplies
-    .filter(
-      (reply) =>
-        !messages.some(
-          (message) =>
-            message.author === 'customer' && message.text === reply.question,
-        ),
-    )
-    .map(({ id, question }) => ({ id, label: question }));
+  const quickQuestions = quickOptions.map(({ id, label }) => ({
+    id,
+    label,
+  }));
 
-  const handleQuickQuestionSelect = (id: string) => {
-    const reply = quickReplies.find((item) => item.id === id);
-    if (!reply) return;
+  if (isLoading || (!product && !error)) {
+    return (
+      <div className="flex h-full flex-col bg-surface-subtle">
+        <BusinessHeader
+          breadcrumbs={[
+            { label: 'Playground', href: '/playground' },
+            { label: 'Chat', current: true, emphasized: true },
+          ]}
+        />
 
-    const time = formatChatTime();
-
-    setMessages((current) => [
-      ...current,
-      { author: 'customer', text: reply.question, time },
-      { author: 'contact', text: reply.answer, time },
-    ]);
-  };
+        <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-10">
+          <p className="text-sm text-text-secondary">Loading playground...</p>
+        </main>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -81,11 +193,11 @@ export default function PlaygroundChatPage() {
             className="w-full max-w-lg px-6 py-10 text-center"
           >
             <h1 className="text-lg font-semibold text-text-primary">
-              Product Not Found
+              Unable to Load Product
             </h1>
 
-            <p className="mt-2 text-sm text-text-secondary">
-              The requested product or service could not be found.
+            <p role="alert" className="mt-2 text-sm text-text-secondary">
+              {error}
             </p>
 
             <Button
@@ -109,7 +221,7 @@ export default function PlaygroundChatPage() {
           { label: 'Playground', href: '/playground' },
           { label: 'Chat', emphasized: true },
           {
-            label: product.title,
+            label: product.name,
             current: true,
             emphasized: true,
             truncate: true,
@@ -134,18 +246,33 @@ export default function PlaygroundChatPage() {
           className="mx-auto flex w-full max-w-4xl flex-1 flex-col overflow-hidden"
         >
           <ChatBox
-            ariaLabel={`Inquiry about ${product.title}`}
-            title={product.title}
-            subtitle={`${product.organization} · ${product.category}`}
+            ariaLabel={`Inquiry about ${product.name}`}
+            title={product.name}
+            subtitle={`${product.organization || 'Your store'} · Product`}
             badgeLabel="Inquiry"
             icon={<Building2 size={19} aria-hidden="true" />}
-            notice={`Inquiry about ${product.title}`}
+            notice={`Inquiry about ${product.name}`}
             messages={messages}
-            placeholder="Type your message to the specialist..."
             className="min-h-128 flex-1"
-            quickQuestions={quickQuestions}
+            quickQuestions={isSending ? [] : quickQuestions}
             onQuickQuestionSelect={handleQuickQuestionSelect}
-            onSendMessage={handleSendMessage}
+            footer={
+              <div className="ui-divider-border-t px-4 py-3 text-center text-xs text-text-secondary sm:px-5">
+                {interactionError ? (
+                  <p role="alert" className="text-feedback-danger-strong">
+                    {interactionError}
+                  </p>
+                ) : isSending ? (
+                  <p>Getting response...</p>
+                ) : quickQuestions.length > 0 ? (
+                  <p>
+                    Select a suggested question to continue the conversation.
+                  </p>
+                ) : (
+                  <p>No more suggested questions are available.</p>
+                )}
+              </div>
+            }
           />
         </Card>
       </main>

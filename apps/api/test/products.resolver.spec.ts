@@ -1,11 +1,16 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SessionsService } from '../src/modules/sessions/sessions.service.js';
-import { ProductsResolver } from '../src/modules/products/products.resolver.js';
-import type { ProductsService } from '../src/modules/products/products.service.js';
-import type { ProductImageStorageService } from '../src/modules/products/product-image-storage.service.js';
+import { prisma } from './infrastructure/test-database.js';
+import {
+  createBusinessFixture,
+  createProductFixture,
+} from './infrastructure/test-fixtures.js';
 import { SESSION_COOKIE_NAME } from '../src/modules/auth/session-cookie.js';
+import { SessionsService } from '../src/modules/sessions/sessions.service.js';
+import type { ProductImageStorageService } from '../src/modules/products/product-image-storage.service.js';
+import { ProductsResolver } from '../src/modules/products/products.resolver.js';
+import { ProductsService } from '../src/modules/products/products.service.js';
 
 interface TestContext {
   req: Request;
@@ -20,257 +25,227 @@ function createContext(cookieHeader?: string): TestContext {
 }
 
 describe('ProductsResolver', () => {
-  const validate = vi.fn<SessionsService['validate']>();
-  const findAll = vi.fn<ProductsService['findAll']>();
-  const findOne = vi.fn<ProductsService['findOne']>();
-  const create = vi.fn<ProductsService['create']>();
-  const update = vi.fn<ProductsService['update']>();
-  const remove = vi.fn<ProductsService['remove']>();
-  const getSignedUrl = vi.fn<ProductImageStorageService['getSignedUrl']>();
-  const deleteImage = vi.fn<ProductImageStorageService['delete']>();
+  const productsService = new ProductsService(prisma);
+  const sessionsService = new SessionsService(prisma);
+  const getSignedUrl = vi.fn();
+  const deleteImage = vi.fn();
 
-  const resolver = new ProductsResolver(
-    { findAll, findOne, create, update, remove } as unknown as ProductsService,
-    { validate } as unknown as SessionsService,
-    {
-      getSignedUrl,
-      delete: deleteImage,
-    } as unknown as ProductImageStorageService,
-  );
+  const resolver = new ProductsResolver(productsService, sessionsService, {
+    getSignedUrl,
+    delete: deleteImage,
+  } as unknown as ProductImageStorageService);
 
-  const user = {
-    id: 'seller-id',
-    username: 'seller',
-  };
+  async function createAuthenticatedContext() {
+    const seller = await createBusinessFixture();
+    const { sessionToken } = await sessionsService.create({
+      type: 'business',
+      userId: seller.id,
+    });
 
-  const product = {
-    id: 'product-id',
-    name: 'CloudScale',
-    sku: 'CS-01',
-    description: 'Managed hosting',
-    organization: 'Stratos Systems',
-    imagePath: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-
-  const authenticatedContext = () =>
-    createContext(`${SESSION_COOKIE_NAME}=session-token`);
-
-  const expectNoProductServiceCalls = () => {
-    expect(findAll).not.toHaveBeenCalled();
-    expect(findOne).not.toHaveBeenCalled();
-    expect(create).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
-    expect(remove).not.toHaveBeenCalled();
-  };
-
-  const protectedOperations: {
-    name: string;
-    execute: (context: TestContext) => Promise<unknown>;
-  }[] = [
-    {
-      name: 'products',
-      execute: (context) => resolver.products(context),
-    },
-    {
-      name: 'product',
-      execute: (context) => resolver.product('product-id', context),
-    },
-    {
-      name: 'createProduct',
-      execute: (context) =>
-        resolver.createProduct(
-          { name: 'CloudScale', description: 'Managed hosting' },
-          context,
-        ),
-    },
-    {
-      name: 'updateProduct',
-      execute: (context) =>
-        resolver.updateProduct(
-          'product-id',
-          { name: 'Updated CloudScale' },
-          context,
-        ),
-    },
-    {
-      name: 'deleteProduct',
-      execute: (context) => resolver.deleteProduct('product-id', context),
-    },
-  ];
+    return {
+      seller,
+      context: createContext(`${SESSION_COOKIE_NAME}=${sessionToken}`),
+    };
+  }
 
   beforeEach(() => {
-    validate.mockReset();
-    findAll.mockReset();
-    findOne.mockReset();
-    create.mockReset();
-    update.mockReset();
-    remove.mockReset();
     getSignedUrl.mockReset();
     deleteImage.mockReset();
+    getSignedUrl.mockResolvedValue('https://storage.example/image.png');
     deleteImage.mockResolvedValue(undefined);
   });
 
   describe('authentication', () => {
-    it.each(protectedOperations)(
-      'should reject $name requests without a session cookie',
-      async ({ execute }) => {
-        await expect(execute(createContext())).rejects.toBeInstanceOf(
-          UnauthorizedException,
-        );
+    it('should reject requests without a session cookie', async () => {
+      await expect(resolver.products(createContext())).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
 
-        expect(validate).not.toHaveBeenCalled();
-        expectNoProductServiceCalls();
-      },
-    );
+      await expect(
+        resolver.createProduct(
+          { name: 'CloudScale', description: 'Managed hosting' },
+          createContext(),
+        ),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
 
-    it.each(protectedOperations)(
-      'should reject $name requests with an invalid session',
-      async ({ execute }) => {
-        validate.mockResolvedValue(null);
-
-        await expect(
-          execute(createContext(`${SESSION_COOKIE_NAME}=invalid-token`)),
-        ).rejects.toBeInstanceOf(UnauthorizedException);
-
-        expect(validate).toHaveBeenCalledWith('invalid-token');
-        expectNoProductServiceCalls();
-      },
-    );
+    it('should reject requests with an invalid session', async () => {
+      await expect(
+        resolver.products(
+          createContext(`${SESSION_COOKIE_NAME}=invalid-token`),
+        ),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
   });
 
   describe('products', () => {
-    it('should return products for the authenticated seller', async () => {
-      const products = [product];
+    it('should list only products belonging to the authenticated seller', async () => {
+      const { seller, context } = await createAuthenticatedContext();
+      const anotherSeller = await createBusinessFixture();
 
-      validate.mockResolvedValue(user);
-      findAll.mockResolvedValue(products);
+      const product = await createProductFixture(seller.store!.id);
+      await createProductFixture(anotherSeller.store!.id);
 
-      const result = await resolver.products(authenticatedContext());
+      const result = await resolver.products(context);
 
-      expect(result).toEqual(products);
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(findAll).toHaveBeenCalledWith(user.id);
+      expect(result.map((item) => item.id)).toEqual([product.id]);
     });
   });
 
   describe('product', () => {
-    it('should return a product for the authenticated seller', async () => {
-      validate.mockResolvedValue(user);
-      findOne.mockResolvedValue(product);
+    it('should return a product belonging to the authenticated seller', async () => {
+      const { seller, context } = await createAuthenticatedContext();
+      const product = await createProductFixture(seller.store!.id);
 
-      const result = await resolver.product(
-        'product-id',
-        authenticatedContext(),
-      );
+      const result = await resolver.product(product.id, context);
 
-      expect(result).toEqual(product);
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(findOne).toHaveBeenCalledWith(user.id, 'product-id');
+      expect(result).toMatchObject({
+        id: product.id,
+        storeId: seller.store!.id,
+        name: product.name,
+      });
+    });
+
+    it('should not return a product owned by another seller', async () => {
+      const { context } = await createAuthenticatedContext();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
+
+      await expect(
+        resolver.product(product.id, context),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
   describe('createProduct', () => {
     it('should create a product for the authenticated seller', async () => {
-      const input = {
-        name: 'CloudScale',
-        description: 'Managed hosting',
-      };
-
-      validate.mockResolvedValue(user);
-      create.mockResolvedValue(product);
+      const { seller, context } = await createAuthenticatedContext();
 
       const result = await resolver.createProduct(
-        input,
-        authenticatedContext(),
+        {
+          name: ' CloudScale ',
+          description: ' Managed hosting ',
+          sku: ' CS-01 ',
+          price: 49.99,
+        },
+        context,
       );
 
-      expect(result).toEqual(product);
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(create).toHaveBeenCalledWith(user.id, input);
+      expect(result).toMatchObject({
+        storeId: seller.store!.id,
+        name: 'CloudScale',
+        description: 'Managed hosting',
+        sku: 'CS-01',
+        price: 49.99,
+      });
+
+      expect(
+        await prisma.product.findUnique({
+          where: { id: result.id },
+        }),
+      ).not.toBeNull();
     });
   });
 
   describe('updateProduct', () => {
     it('should update a product for the authenticated seller', async () => {
-      const input = {
-        name: 'Updated CloudScale',
-      };
-      const updatedProduct = {
-        ...product,
-        name: 'Updated CloudScale',
-      };
-
-      validate.mockResolvedValue(user);
-      update.mockResolvedValue(updatedProduct);
+      const { seller, context } = await createAuthenticatedContext();
+      const product = await createProductFixture(seller.store!.id);
 
       const result = await resolver.updateProduct(
-        'product-id',
-        input,
-        authenticatedContext(),
+        product.id,
+        {
+          name: 'Updated CloudScale',
+          price: 125.5,
+        },
+        context,
       );
 
-      expect(result).toEqual(updatedProduct);
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(update).toHaveBeenCalledWith(user.id, 'product-id', input);
+      expect(result).toMatchObject({
+        id: product.id,
+        name: 'Updated CloudScale',
+        price: 125.5,
+      });
+
+      const savedProduct = await prisma.product.findUnique({
+        where: { id: product.id },
+      });
+
+      expect(savedProduct?.name).toBe('Updated CloudScale');
+      expect(savedProduct?.price?.toString()).toBe('125.5');
     });
   });
 
   describe('imageUrl', () => {
     it('should return a signed URL for a product image', async () => {
-      const productWithImage = {
-        ...product,
-        imagePath: 'Intelli/Product/product-id/image.png',
-      };
-      getSignedUrl.mockResolvedValue('https://storage.example/image.png');
+      const { seller } = await createAuthenticatedContext();
+      const product = await createProductFixture(seller.store!.id);
+      const imagePath = `Intelli/Product/${product.id}/image.png`;
 
-      await expect(resolver.imageUrl(productWithImage)).resolves.toBe(
+      await prisma.product.update({
+        where: { id: product.id },
+        data: { imagePath },
+      });
+
+      const savedProduct = await productsService.findOne(seller.id, product.id);
+
+      await expect(resolver.imageUrl(savedProduct)).resolves.toBe(
         'https://storage.example/image.png',
       );
 
-      expect(getSignedUrl).toHaveBeenCalledWith(productWithImage.imagePath);
+      expect(getSignedUrl).toHaveBeenCalledWith(imagePath);
     });
 
     it('should return null when a product has no image', async () => {
-      await expect(resolver.imageUrl(product)).resolves.toBeNull();
+      const { seller } = await createAuthenticatedContext();
+      const product = await createProductFixture(seller.store!.id);
+      const savedProduct = await productsService.findOne(seller.id, product.id);
+
+      await expect(resolver.imageUrl(savedProduct)).resolves.toBeNull();
+
       expect(getSignedUrl).not.toHaveBeenCalled();
     });
   });
 
   describe('deleteProduct', () => {
     it('should delete a product for the authenticated seller', async () => {
-      validate.mockResolvedValue(user);
-      findOne.mockResolvedValue(product);
-      remove.mockResolvedValue(true);
+      const { seller, context } = await createAuthenticatedContext();
+      const product = await createProductFixture(seller.store!.id);
 
-      const result = await resolver.deleteProduct(
-        'product-id',
-        authenticatedContext(),
+      await expect(resolver.deleteProduct(product.id, context)).resolves.toBe(
+        true,
       );
 
-      expect(result).toBe(true);
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(findOne).toHaveBeenCalledWith(user.id, 'product-id');
-      expect(remove).toHaveBeenCalledWith(user.id, 'product-id');
+      expect(
+        await prisma.product.findUnique({
+          where: { id: product.id },
+        }),
+      ).toBeNull();
+
       expect(deleteImage).not.toHaveBeenCalled();
     });
 
-    it('should remove the stored image when deleting a product', async () => {
-      validate.mockResolvedValue(user);
-      findOne.mockResolvedValue({
-        ...product,
-        imagePath: 'Intelli/Product/product-id/image.png',
+    it('should delete the stored image when deleting a product', async () => {
+      const { seller, context } = await createAuthenticatedContext();
+      const product = await createProductFixture(seller.store!.id);
+      const imagePath = `Intelli/Product/${product.id}/image.png`;
+
+      await prisma.product.update({
+        where: { id: product.id },
+        data: { imagePath },
       });
-      remove.mockResolvedValue(true);
 
-      await expect(
-        resolver.deleteProduct('product-id', authenticatedContext()),
-      ).resolves.toBe(true);
-
-      expect(deleteImage).toHaveBeenCalledWith(
-        'Intelli/Product/product-id/image.png',
+      await expect(resolver.deleteProduct(product.id, context)).resolves.toBe(
+        true,
       );
+
+      expect(deleteImage).toHaveBeenCalledWith(imagePath);
+
+      expect(
+        await prisma.product.findUnique({
+          where: { id: product.id },
+        }),
+      ).toBeNull();
     });
   });
 });

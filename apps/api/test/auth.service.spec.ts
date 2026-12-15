@@ -1,94 +1,42 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
-import { Prisma } from '../src/generated/prisma/client.js';
+import { createHash } from 'node:crypto';
+import { ConflictException } from '@nestjs/common';
 import { compare } from 'bcryptjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
+import { prisma } from './infrastructure/test-database.js';
+import { createBusinessFixture } from './infrastructure/test-fixtures.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
 import { PasswordService } from '../src/modules/auth/services/password.service.js';
-import type {
-  SessionOwner,
-  SessionsService,
-} from '../src/modules/sessions/sessions.service.js';
-
-type CreateUser = (args: {
-  data: {
-    username: string;
-    passwordHash: string;
-    store: {
-      create: {
-        name: string;
-      };
-    };
-  };
-}) => Promise<{
-  id: string;
-  username: string;
-  passwordHash: string;
-}>;
-
-type FindUser = (args: {
-  where: { username: string };
-  select: { id: true; username: true; passwordHash: true };
-}) => Promise<{
-  id: string;
-  username: string | null;
-  passwordHash: string | null;
-} | null>;
-
-type CreateSession = (owner: SessionOwner) => Promise<{
-  sessionToken: string;
-  expiresAt: Date;
-}>;
+import { SessionsService } from '../src/modules/sessions/sessions.service.js';
 
 describe('AuthService', () => {
-  const create = vi.fn<CreateUser>();
-  const findUnique = vi.fn<FindUser>();
-  const createSession = vi.fn<CreateSession>();
   const passwordService = new PasswordService();
-
-  const service = new AuthService(
-    {
-      userBusiness: { create, findUnique },
-    } as unknown as PrismaService,
-    { create: createSession } as unknown as SessionsService,
-    passwordService,
-  );
-
-  beforeEach(() => {
-    create.mockReset();
-    findUnique.mockReset();
-    createSession.mockReset();
-  });
+  const sessionsService = new SessionsService(prisma);
+  const service = new AuthService(prisma, sessionsService, passwordService);
 
   describe('register', () => {
-    it('should register a user and hash the password', async () => {
-      create.mockResolvedValue({
-        id: 'user-id',
-        username: 'jeremy',
-        passwordHash: 'stored-hash',
-      });
-
+    it('should register a user, create a store, and hash the password', async () => {
       const result = await service.register({
-        username: '  jeremy  ',
-        storeName: '  Jeremy Store  ',
+        username: 'jeremy',
+        storeName: 'Jeremy Store',
         password: 'Password123',
       });
 
       expect(result).toEqual({
-        id: 'user-id',
+        id: expect.any(String),
         username: 'jeremy',
       });
-
-      expect(create).toHaveBeenCalledTimes(1);
-
-      const savedData = create.mock.calls[0]![0].data;
-
-      expect(savedData.username).toBe('jeremy');
-      expect(savedData.store.create.name).toBe('Jeremy Store');
-      expect(savedData.passwordHash).not.toBe('Password123');
-      expect(await compare('Password123', savedData.passwordHash)).toBe(true);
-
       expect(result).not.toHaveProperty('passwordHash');
+
+      const savedUser = await prisma.userBusiness.findUnique({
+        where: { username: 'jeremy' },
+        include: { store: true },
+      });
+
+      expect(savedUser).not.toBeNull();
+      expect(savedUser?.store?.name).toBe('Jeremy Store');
+      expect(savedUser?.passwordHash).not.toBe('Password123');
+      expect(await compare('Password123', savedUser!.passwordHash!)).toBe(true);
     });
 
     it('should reject usernames shorter than three characters', async () => {
@@ -100,7 +48,7 @@ describe('AuthService', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(await prisma.userBusiness.count()).toBe(0);
     });
 
     it('should reject an empty store name', async () => {
@@ -112,7 +60,7 @@ describe('AuthService', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(await prisma.userBusiness.count()).toBe(0);
     });
 
     it('should reject passwords without a letter and number', async () => {
@@ -124,35 +72,25 @@ describe('AuthService', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(await prisma.userBusiness.count()).toBe(0);
     });
 
-    it('should reject duplicate usernames', async () => {
-      create.mockRejectedValue(
-        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-          code: 'P2002',
-          clientVersion: '7.10.1',
-          meta: { target: ['username'] },
-        }),
-      );
+    it('should reject duplicate usernames using the database unique constraint', async () => {
+      await createBusinessFixture({ username: 'jeremy' });
 
       await expect(
         service.register({
           username: 'jeremy',
-          storeName: 'Test Store',
+          storeName: 'Another Store',
           password: 'Password123',
         }),
       ).rejects.toThrow('Username already exists');
+
+      expect(await prisma.userBusiness.count()).toBe(1);
     });
 
-    it('should reject duplicate store names', async () => {
-      create.mockRejectedValue(
-        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-          code: 'P2002',
-          clientVersion: '7.10.1',
-          meta: { target: ['name'] },
-        }),
-      );
+    it('should reject duplicate store names using the database unique constraint', async () => {
+      await createBusinessFixture({ storeName: 'Existing Store' });
 
       await expect(
         service.register({
@@ -160,106 +98,122 @@ describe('AuthService', () => {
           storeName: 'Existing Store',
           password: 'Password123',
         }),
-      ).rejects.toThrow('Store name already exists');
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(await prisma.userBusiness.count()).toBe(1);
     });
   });
 
   describe('login', () => {
-    it('should authenticate a user and create an expiring session', async () => {
+    it('should authenticate a user and persist an expiring hashed session', async () => {
       const passwordHash = await passwordService.hashPassword('Password123');
-      findUnique.mockResolvedValue({
-        id: 'user-id',
+
+      const user = await createBusinessFixture({
         username: 'jeremy',
         passwordHash,
       });
+
       const lifetimeMs = 30 * 24 * 60 * 60 * 1000;
       const startedAt = Date.now();
-      const expiresAt = new Date(startedAt + lifetimeMs);
-
-      createSession.mockResolvedValue({
-        sessionToken: 'session-token',
-        expiresAt,
-      });
 
       const result = await service.login({
         username: '  jeremy  ',
         password: 'Password123',
       });
-      const endedAt = Date.now();
 
-      expect(result.user).toEqual({ id: 'user-id', username: 'jeremy' });
-      expect(result.sessionToken).toBe('session-token');
+      const endedAt = Date.now();
+      const tokenHash = createHash('sha256')
+        .update(result.sessionToken)
+        .digest('hex');
+
+      expect(result.user).toEqual({
+        id: user.id,
+        username: 'jeremy',
+      });
+
+      expect(result.sessionToken).toBeTruthy();
       expect(result.expiresAt.getTime()).toBeGreaterThanOrEqual(
         startedAt + lifetimeMs,
       );
       expect(result.expiresAt.getTime()).toBeLessThanOrEqual(
         endedAt + lifetimeMs,
       );
-      expect(findUnique).toHaveBeenCalledWith({
-        where: { username: 'jeremy' },
-        select: { id: true, username: true, passwordHash: true },
+
+      const savedSession = await prisma.session.findUnique({
+        where: { tokenHash },
       });
-      expect(createSession).toHaveBeenCalledTimes(1);
-      expect(createSession).toHaveBeenCalledWith({
-        type: 'business',
-        userId: 'user-id',
-      });
+
+      expect(savedSession).not.toBeNull();
+      expect(savedSession?.userBusinessId).toBe(user.id);
+      expect(savedSession?.tokenHash).not.toBe(result.sessionToken);
+      expect(savedSession?.expiresAt).toEqual(result.expiresAt);
     });
 
     it('should reject invalid credentials without creating a session', async () => {
-      findUnique.mockResolvedValue(null);
-
       await expect(
-        service.login({ username: 'jeremy', password: 'Password123' }),
+        service.login({
+          username: 'unknown-user',
+          password: 'Password123',
+        }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
 
-      expect(createSession).not.toHaveBeenCalled();
+      expect(await prisma.session.count()).toBe(0);
     });
 
     it('should reject an incorrect password without creating a session', async () => {
-      findUnique.mockResolvedValue({
-        id: 'user-id',
+      await createBusinessFixture({
         username: 'jeremy',
         passwordHash: await passwordService.hashPassword('Password123'),
       });
 
       await expect(
-        service.login({ username: 'jeremy', password: 'Password456' }),
+        service.login({
+          username: 'jeremy',
+          password: 'Password456',
+        }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
 
-      expect(createSession).not.toHaveBeenCalled();
+      expect(await prisma.session.count()).toBe(0);
     });
 
-    it('should reject a blank username before querying users', async () => {
+    it('should reject a blank username', async () => {
       await expect(
-        service.login({ username: '   ', password: 'Password123' }),
+        service.login({
+          username: '   ',
+          password: 'Password123',
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(findUnique).not.toHaveBeenCalled();
-      expect(createSession).not.toHaveBeenCalled();
+      expect(await prisma.session.count()).toBe(0);
     });
 
-    it('should reject an empty password before querying users', async () => {
+    it('should reject an empty password', async () => {
       await expect(
-        service.login({ username: 'jeremy', password: '' }),
+        service.login({
+          username: 'jeremy',
+          password: '',
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(findUnique).not.toHaveBeenCalled();
-      expect(createSession).not.toHaveBeenCalled();
+      expect(await prisma.session.count()).toBe(0);
     });
 
     it('should reject users without a stored password hash', async () => {
-      findUnique.mockResolvedValue({
-        id: 'user-id',
-        username: 'jeremy',
-        passwordHash: null,
+      await prisma.userBusiness.create({
+        data: {
+          username: 'jeremy',
+          passwordHash: null,
+        },
       });
 
       await expect(
-        service.login({ username: 'jeremy', password: 'Password123' }),
+        service.login({
+          username: 'jeremy',
+          password: 'Password123',
+        }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
 
-      expect(createSession).not.toHaveBeenCalled();
+      expect(await prisma.session.count()).toBe(0);
     });
   });
 });

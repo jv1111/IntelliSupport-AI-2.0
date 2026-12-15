@@ -1,336 +1,425 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { describe, expect, it } from 'vitest';
+import { prisma } from './infrastructure/test-database.js';
+import {
+  createBusinessFixture,
+  createKnowledgeArticleFixture,
+  createProductFixture,
+} from './infrastructure/test-fixtures.js';
 import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js';
 
 describe('KnowledgeService', () => {
-  const findStore = vi.fn();
-  const findMany = vi.fn();
-  const findArticle = vi.fn();
-  const create = vi.fn();
-  const updateMany = vi.fn();
-  const deleteMany = vi.fn();
-  const findProduct = vi.fn();
-
-  const service = new KnowledgeService({
-    store: { findUnique: findStore },
-    product: { findFirst: findProduct },
-    knowledgeArticle: {
-      findMany,
-      findFirst: findArticle,
-      create,
-      updateMany,
-      deleteMany,
-    },
-  } as unknown as PrismaService);
-
-  beforeEach(() => {
-    findStore.mockReset();
-    findMany.mockReset();
-    findArticle.mockReset();
-    create.mockReset();
-    updateMany.mockReset();
-    deleteMany.mockReset();
-    findProduct.mockReset();
-    findStore.mockResolvedValue({ id: 'seller-store' });
-    findProduct.mockResolvedValue({ id: 'seller-product' });
-  });
+  const service = new KnowledgeService(prisma);
 
   describe('create', () => {
     it('should create a trimmed article for the authenticated store', async () => {
-      const article = {
-        id: 'article-id',
-        storeId: 'seller-store',
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+      });
+
+      const result = await service.create(seller.id, {
+        title: ' Returns ',
+        topic: ' Policies ',
+        content: ' Return details ',
+        productId: ` ${product.id} `,
+      });
+
+      expect(result).toMatchObject({
+        storeId: seller.store!.id,
         title: 'Returns',
         topic: 'Policies',
         content: 'Return details',
-        productId: 'seller-product',
+        productId: product.id,
         product: { name: 'CloudScale' },
-      };
-      create.mockResolvedValue(article);
-
-      await expect(
-        service.create('seller-id', {
-          title: ' Returns ',
-          topic: ' Policies ',
-          content: ' Return details ',
-          productId: ' seller-product ',
-        }),
-      ).resolves.toEqual(article);
-
-      expect(findProduct).toHaveBeenCalledWith({
-        where: { id: 'seller-product', storeId: 'seller-store' },
-        select: { id: true },
       });
-      expect(create).toHaveBeenCalledWith({
-        data: {
-          storeId: 'seller-store',
-          title: 'Returns',
-          topic: 'Policies',
-          content: 'Return details',
-          productId: 'seller-product',
-        },
-        include: { product: { select: { name: true } } },
+
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: result.id },
       });
+
+      expect(savedArticle?.storeId).toBe(seller.store!.id);
+      expect(savedArticle?.productId).toBe(product.id);
     });
 
     it('should normalize an empty product ID to null', async () => {
-      create.mockResolvedValue({ id: 'article-id', productId: null });
+      const seller = await createBusinessFixture();
 
-      await service.create('seller-id', {
+      const result = await service.create(seller.id, {
         title: 'Returns',
         content: 'Return details',
         productId: '   ',
       });
 
-      expect(findProduct).not.toHaveBeenCalled();
-      expect(create).toHaveBeenCalledWith({
-        data: {
-          storeId: 'seller-store',
-          title: 'Returns',
-          topic: '',
-          content: 'Return details',
-          productId: null,
-        },
-        include: { product: { select: { name: true } } },
+      expect(result.productId).toBeNull();
+
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: result.id },
       });
+
+      expect(savedArticle?.productId).toBeNull();
+      expect(savedArticle?.topic).toBe('');
     });
 
     it('should reject a product owned by another store', async () => {
-      findProduct.mockResolvedValue(null);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
 
       await expect(
-        service.create('seller-id', {
+        service.create(seller.id, {
           title: 'Returns',
           content: 'Return details',
-          productId: 'another-store-product',
+          productId: product.id,
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(await prisma.knowledgeArticle.count()).toBe(0);
     });
 
     it('should reject an empty title or article body', async () => {
+      const seller = await createBusinessFixture();
+
       await expect(
-        service.create('seller-id', {
+        service.create(seller.id, {
           title: ' ',
           content: 'Return details',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       await expect(
-        service.create('seller-id', {
+        service.create(seller.id, {
           title: 'Returns',
           content: ' ',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(await prisma.knowledgeArticle.count()).toBe(0);
     });
 
     it('should reject creation when the authenticated business has no store', async () => {
-      findStore.mockResolvedValue(null);
+      const seller = await prisma.userBusiness.create({
+        data: {
+          username: 'seller-without-store',
+          passwordHash: 'test-password-hash',
+        },
+      });
 
       await expect(
-        service.create('seller-id', {
+        service.create(seller.id, {
           title: 'Returns',
           content: 'Return details',
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(await prisma.knowledgeArticle.count()).toBe(0);
     });
   });
 
   describe('findAll', () => {
-    it('should list articles only from the authenticated store', async () => {
-      findMany.mockResolvedValue([]);
+    it('should list articles only from the authenticated store in descending creation order', async () => {
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
 
-      await service.findAll('seller-id');
-
-      expect(findMany).toHaveBeenCalledWith({
-        where: { storeId: 'seller-store' },
-        include: { product: { select: { name: true } } },
-        orderBy: { createdAt: 'desc' },
+      const older = await prisma.knowledgeArticle.create({
+        data: {
+          storeId: seller.store!.id,
+          title: 'Older Article',
+          topic: 'Policies',
+          content: 'Older content',
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        },
       });
+
+      const newer = await prisma.knowledgeArticle.create({
+        data: {
+          storeId: seller.store!.id,
+          title: 'Newer Article',
+          topic: 'Policies',
+          content: 'Newer content',
+          createdAt: new Date('2025-02-01T00:00:00.000Z'),
+        },
+      });
+
+      await createKnowledgeArticleFixture(anotherSeller.store!.id);
+
+      const result = await service.findAll(seller.id);
+
+      expect(result.map((article) => article.id)).toEqual([newer.id, older.id]);
     });
 
     it('should reject listing when the authenticated business has no store', async () => {
-      findStore.mockResolvedValue(null);
+      const seller = await prisma.userBusiness.create({
+        data: {
+          username: 'seller-without-store',
+          passwordHash: 'test-password-hash',
+        },
+      });
 
-      await expect(service.findAll('seller-id')).rejects.toBeInstanceOf(
+      await expect(service.findAll(seller.id)).rejects.toBeInstanceOf(
         NotFoundException,
       );
-
-      expect(findMany).not.toHaveBeenCalled();
     });
   });
 
   describe('findOne', () => {
     it('should find an article within the authenticated store', async () => {
-      const article = {
-        id: 'article-id',
-        storeId: 'seller-store',
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+      });
+      const article = await createKnowledgeArticleFixture(
+        seller.store!.id,
+        product.id,
+        {
+          title: 'Returns',
+          content: 'Return details',
+        },
+      );
+
+      const result = await service.findOne(seller.id, article.id);
+
+      expect(result).toMatchObject({
+        id: article.id,
+        storeId: seller.store!.id,
         title: 'Returns',
         content: 'Return details',
         product: { name: 'CloudScale' },
-      };
-      findArticle.mockResolvedValue(article);
-
-      await expect(service.findOne('seller-id', 'article-id')).resolves.toEqual(
-        article,
-      );
-
-      expect(findArticle).toHaveBeenCalledWith({
-        where: { id: 'article-id', storeId: 'seller-store' },
-        include: { product: { select: { name: true } } },
       });
     });
 
     it('should not return an article owned by another store', async () => {
-      findArticle.mockResolvedValue(null);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const article = await createKnowledgeArticleFixture(
+        anotherSeller.store!.id,
+      );
 
       await expect(
-        service.findOne('seller-id', 'another-store-article'),
+        service.findOne(seller.id, article.id),
       ).rejects.toBeInstanceOf(NotFoundException);
-
-      expect(findArticle).toHaveBeenCalledWith({
-        where: {
-          id: 'another-store-article',
-          storeId: 'seller-store',
-        },
-        include: { product: { select: { name: true } } },
-      });
     });
   });
 
   describe('update', () => {
     it('should update article scope and content within the authenticated store', async () => {
-      const article = {
-        id: 'article-id',
-        storeId: 'seller-store',
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const article = await createKnowledgeArticleFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      const result = await service.update(seller.id, article.id, {
+        title: ' Updated returns ',
+        topic: ' ',
+        content: ' Updated details ',
+        productId: null,
+      });
+
+      expect(result).toMatchObject({
+        id: article.id,
+        storeId: seller.store!.id,
         title: 'Updated returns',
         topic: '',
         content: 'Updated details',
         productId: null,
         product: null,
-      };
-      updateMany.mockResolvedValue({ count: 1 });
-      findArticle.mockResolvedValue(article);
-
-      await expect(
-        service.update('seller-id', 'article-id', {
-          title: ' Updated returns ',
-          topic: ' ',
-          content: ' Updated details ',
-          productId: null,
-        }),
-      ).resolves.toEqual(article);
-
-      expect(updateMany).toHaveBeenCalledWith({
-        where: { id: 'article-id', storeId: 'seller-store' },
-        data: {
-          title: 'Updated returns',
-          topic: '',
-          content: 'Updated details',
-          productId: null,
-        },
       });
-      expect(findArticle).toHaveBeenCalledWith({
-        where: { id: 'article-id', storeId: 'seller-store' },
-        include: { product: { select: { name: true } } },
+
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: article.id },
       });
+
+      expect(savedArticle?.title).toBe('Updated returns');
+      expect(savedArticle?.topic).toBe('');
+      expect(savedArticle?.content).toBe('Updated details');
+      expect(savedArticle?.productId).toBeNull();
     });
 
     it('should reject empty updates', async () => {
-      await expect(
-        service.update('seller-id', 'article-id', {}),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const seller = await createBusinessFixture();
+      const article = await createKnowledgeArticleFixture(seller.store!.id);
 
-      expect(updateMany).not.toHaveBeenCalled();
+      await expect(
+        service.update(seller.id, article.id, {}),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('should reject updates with an empty title or article body', async () => {
+      const seller = await createBusinessFixture();
+      const article = await createKnowledgeArticleFixture(seller.store!.id);
+
       await expect(
-        service.update('seller-id', 'article-id', {
+        service.update(seller.id, article.id, {
           title: '   ',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       await expect(
-        service.update('seller-id', 'article-id', {
+        service.update(seller.id, article.id, {
           content: '   ',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(updateMany).not.toHaveBeenCalled();
     });
 
     it('should reject a product owned by another store', async () => {
-      findProduct.mockResolvedValue(null);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const article = await createKnowledgeArticleFixture(seller.store!.id);
+      const product = await createProductFixture(anotherSeller.store!.id);
 
       await expect(
-        service.update('seller-id', 'article-id', {
-          productId: 'another-store-product',
+        service.update(seller.id, article.id, {
+          productId: product.id,
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(findProduct).toHaveBeenCalledWith({
-        where: {
-          id: 'another-store-product',
-          storeId: 'seller-store',
-        },
-        select: { id: true },
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: article.id },
       });
-      expect(updateMany).not.toHaveBeenCalled();
+
+      expect(savedArticle?.productId).toBeNull();
+    });
+
+    it('should reject updates to sample articles', async () => {
+      const seller = await createBusinessFixture();
+      const article = await prisma.knowledgeArticle.create({
+        data: {
+          storeId: seller.store!.id,
+          title: 'Sample Article',
+          topic: 'Policies',
+          content: 'Sample content',
+          isSample: true,
+        },
+      });
+
+      await expect(
+        service.update(seller.id, article.id, {
+          title: 'Changed',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: article.id },
+      });
+
+      expect(savedArticle?.title).toBe('Sample Article');
     });
 
     it('should not update an article owned by another store', async () => {
-      updateMany.mockResolvedValue({ count: 0 });
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const article = await createKnowledgeArticleFixture(
+        anotherSeller.store!.id,
+        null,
+        { title: 'Original Article' },
+      );
 
       await expect(
-        service.update('seller-id', 'another-store-article', {
+        service.update(seller.id, article.id, {
           title: 'Changed',
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'another-store-article',
-          storeId: 'seller-store',
-        },
-        data: { title: 'Changed' },
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: article.id },
       });
-      expect(findArticle).not.toHaveBeenCalled();
+
+      expect(savedArticle?.title).toBe('Original Article');
     });
   });
 
   describe('remove', () => {
     it('should delete an article within the authenticated store', async () => {
-      deleteMany.mockResolvedValue({ count: 1 });
+      const seller = await createBusinessFixture();
+      const article = await createKnowledgeArticleFixture(seller.store!.id);
 
-      await expect(service.remove('seller-id', 'article-id')).resolves.toBe(
-        true,
-      );
+      await expect(service.remove(seller.id, article.id)).resolves.toBe(true);
 
-      expect(deleteMany).toHaveBeenCalledWith({
-        where: { id: 'article-id', storeId: 'seller-store' },
+      expect(
+        await prisma.knowledgeArticle.findUnique({
+          where: { id: article.id },
+        }),
+      ).toBeNull();
+    });
+
+    it('should reject deletion of sample articles', async () => {
+      const seller = await createBusinessFixture();
+      const article = await prisma.knowledgeArticle.create({
+        data: {
+          storeId: seller.store!.id,
+          title: 'Sample Article',
+          topic: 'Policies',
+          content: 'Sample content',
+          isSample: true,
+        },
       });
+
+      await expect(
+        service.remove(seller.id, article.id),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(
+        await prisma.knowledgeArticle.findUnique({
+          where: { id: article.id },
+        }),
+      ).not.toBeNull();
     });
 
     it('should not delete an article owned by another store', async () => {
-      deleteMany.mockResolvedValue({ count: 0 });
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const article = await createKnowledgeArticleFixture(
+        anotherSeller.store!.id,
+      );
 
       await expect(
-        service.remove('seller-id', 'another-store-article'),
+        service.remove(seller.id, article.id),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(deleteMany).toHaveBeenCalledWith({
-        where: {
-          id: 'another-store-article',
-          storeId: 'seller-store',
-        },
-      });
+      expect(
+        await prisma.knowledgeArticle.findUnique({
+          where: { id: article.id },
+        }),
+      ).not.toBeNull();
+    });
+  });
+
+  describe('findForProduct', () => {
+    it('should return product-specific and general articles from the authenticated store', async () => {
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+
+      const product = await createProductFixture(seller.store!.id);
+      const anotherProduct = await createProductFixture(seller.store!.id);
+
+      const productArticle = await createKnowledgeArticleFixture(
+        seller.store!.id,
+        product.id,
+      );
+      const generalArticle = await createKnowledgeArticleFixture(
+        seller.store!.id,
+      );
+      await createKnowledgeArticleFixture(seller.store!.id, anotherProduct.id);
+      await createKnowledgeArticleFixture(anotherSeller.store!.id);
+
+      const result = await service.findForProduct(seller.id, product.id);
+      const resultIds = result.map((article) => article.id);
+
+      expect(resultIds).toContain(productArticle.id);
+      expect(resultIds).toContain(generalArticle.id);
+      expect(resultIds).toHaveLength(2);
+    });
+
+    it('should reject a product owned by another store', async () => {
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
+
+      await expect(
+        service.findForProduct(seller.id, product.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

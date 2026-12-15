@@ -1,0 +1,330 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  ConversationMessageType,
+  ConversationSenderType,
+  type ConversationStatus,
+} from '../../generated/prisma/enums.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import type { ConversationModel } from './models/conversation.model.js';
+
+@Injectable()
+export class ConversationsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findAll(
+    userBusinessId: string,
+    status?: ConversationStatus,
+  ): Promise<ConversationModel[]> {
+    const storeId = await this.getStoreId(userBusinessId);
+
+    return this.prisma.conversation.findMany({
+      where: {
+        storeId,
+        playgroundKey: null,
+        ...(status ? { status } : {}),
+      },
+      orderBy: [
+        { lastMessageAt: { sort: 'desc', nulls: 'last' } },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
+    });
+  }
+
+  async findOne(
+    userBusinessId: string,
+    id: string,
+  ): Promise<ConversationModel> {
+    const storeId = await this.getStoreId(userBusinessId);
+
+    const conversation = await this.prisma.conversation.findFirst({
+      where: {
+        id,
+        storeId,
+        playgroundKey: null,
+      },
+      include: {
+        messages: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        },
+      },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found');
+    }
+
+    return conversation;
+  }
+
+  async updateStatus(
+    userBusinessId: string,
+    id: string,
+    status: ConversationStatus,
+  ): Promise<ConversationModel> {
+    const storeId = await this.getStoreId(userBusinessId);
+
+    const result = await this.prisma.conversation.updateMany({
+      where: {
+        id,
+        storeId,
+        playgroundKey: null,
+      },
+      data: {
+        status,
+      },
+    });
+
+    if (!result.count) {
+      throw new NotFoundException('Conversation not found');
+    }
+
+    return this.findOne(userBusinessId, id);
+  }
+
+  async sendAgentMessage(
+    userBusinessId: string,
+    id: string,
+    content: string,
+  ): Promise<ConversationModel> {
+    const storeId = await this.getStoreId(userBusinessId);
+    const normalizedContent = content.trim();
+
+    if (!normalizedContent) {
+      throw new BadRequestException('Message content is required');
+    }
+
+    const exists = await this.prisma.conversation.findFirst({
+      where: {
+        id,
+        storeId,
+        playgroundKey: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!exists) {
+      throw new NotFoundException('Conversation not found');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const createdAt = new Date();
+
+      await tx.conversationMessage.create({
+        data: {
+          conversationId: id,
+          senderType: ConversationSenderType.AGENT,
+          messageType: ConversationMessageType.TEXT,
+          content: normalizedContent,
+          createdAt,
+        },
+      });
+
+      await tx.conversation.update({
+        where: {
+          id,
+        },
+        data: {
+          lastMessageAt: createdAt,
+        },
+      });
+    });
+
+    return this.findOne(userBusinessId, id);
+  }
+
+  async getOrCreatePlaygroundConversation(
+    userBusinessId: string,
+    productId: string,
+    productName: string,
+    greeting: string,
+  ): Promise<ConversationModel> {
+    const storeId = await this.getStoreId(userBusinessId);
+    const normalizedGreeting = greeting.trim();
+    const normalizedProductName = productName.trim();
+
+    if (!normalizedGreeting) {
+      throw new BadRequestException('Conversation greeting is required');
+    }
+
+    const playgroundKey = this.getPlaygroundKey(storeId, productId);
+    const createdAt = new Date();
+
+    return this.prisma.$transaction((tx) =>
+      tx.conversation.upsert({
+        where: {
+          playgroundKey,
+        },
+        create: {
+          storeId,
+          productId,
+          playgroundKey,
+          subject: `${normalizedProductName || 'Product'} inquiry`,
+          lastMessageAt: createdAt,
+          messages: {
+            create: {
+              senderType: ConversationSenderType.BOT,
+              messageType: ConversationMessageType.TEXT,
+              content: normalizedGreeting,
+              createdAt,
+            },
+          },
+        },
+        update: {},
+        include: {
+          messages: {
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          },
+        },
+      }),
+    );
+  }
+
+  async savePlaygroundExchange(
+    userBusinessId: string,
+    productId: string,
+    conversationId: string | null,
+    productName: string,
+    greeting: string,
+    question: string,
+    answer: string,
+  ): Promise<string> {
+    const storeId = await this.getStoreId(userBusinessId);
+    const normalizedGreeting = greeting.trim();
+    const normalizedQuestion = question.trim();
+    const normalizedAnswer = answer.trim();
+    const normalizedConversationId = conversationId?.trim() || null;
+
+    if (!normalizedGreeting || !normalizedQuestion || !normalizedAnswer) {
+      throw new BadRequestException('Conversation messages are required');
+    }
+
+    const playgroundKey = this.getPlaygroundKey(storeId, productId);
+    const subject = `${productName.trim() || 'Product'} inquiry`;
+
+    return this.prisma.$transaction(async (tx) => {
+      const conversation = normalizedConversationId
+        ? await tx.conversation.findFirst({
+            where: {
+              id: normalizedConversationId,
+              storeId,
+              productId,
+              playgroundKey,
+            },
+            select: {
+              id: true,
+              lastMessageAt: true,
+            },
+          })
+        : await tx.conversation.upsert({
+            where: {
+              playgroundKey,
+            },
+            create: {
+              storeId,
+              productId,
+              playgroundKey,
+              subject,
+              lastMessageAt: new Date(),
+              messages: {
+                create: {
+                  senderType: ConversationSenderType.BOT,
+                  messageType: ConversationMessageType.TEXT,
+                  content: normalizedGreeting,
+                },
+              },
+            },
+            update: {},
+            select: {
+              id: true,
+              lastMessageAt: true,
+            },
+          });
+
+      if (!conversation) {
+        throw new NotFoundException('Conversation not found');
+      }
+
+      const [lockedConversation] = await tx.$queryRaw<
+        { id: string; lastMessageAt: Date | null }[]
+      >`
+        SELECT "id", "last_message_at" AS "lastMessageAt"
+        FROM "conversation"
+        WHERE "id" = ${conversation.id}
+          AND "store_id" = ${storeId}
+          AND "product_id" = ${productId}
+          AND "playground_key" = ${playgroundKey}
+        FOR UPDATE
+      `;
+
+      if (!lockedConversation) {
+        throw new NotFoundException('Conversation not found');
+      }
+
+      const questionCreatedAt = new Date(
+        Math.max(
+          Date.now(),
+          (lockedConversation.lastMessageAt?.getTime() ?? 0) + 1,
+        ),
+      );
+      const answerCreatedAt = new Date(questionCreatedAt.getTime() + 1);
+
+      await tx.conversationMessage.createMany({
+        data: [
+          {
+            conversationId: conversation.id,
+            senderType: ConversationSenderType.CUSTOMER,
+            messageType: ConversationMessageType.TEXT,
+            content: normalizedQuestion,
+            createdAt: questionCreatedAt,
+          },
+          {
+            conversationId: conversation.id,
+            senderType: ConversationSenderType.BOT,
+            messageType: ConversationMessageType.TEXT,
+            content: normalizedAnswer,
+            createdAt: answerCreatedAt,
+          },
+        ],
+      });
+
+      await tx.conversation.update({
+        where: {
+          id: conversation.id,
+        },
+        data: {
+          lastMessageAt: answerCreatedAt,
+        },
+      });
+
+      return conversation.id;
+    });
+  }
+
+  private getPlaygroundKey(storeId: string, productId: string): string {
+    return `playground:${storeId}:${productId}`;
+  }
+
+  private async getStoreId(userBusinessId: string): Promise<string> {
+    const store = await this.prisma.store.findUnique({
+      where: {
+        userBusinessId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+
+    return store.id;
+  }
+}

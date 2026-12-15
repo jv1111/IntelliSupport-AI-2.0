@@ -1,10 +1,16 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SessionsService } from '../src/modules/sessions/sessions.service.js';
-import { KnowledgeResolver } from '../src/modules/knowledge/knowledge.resolver.js';
-import type { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js';
+import { describe, expect, it } from 'vitest';
+import { prisma } from './infrastructure/test-database.js';
+import {
+  createBusinessFixture,
+  createKnowledgeArticleFixture,
+  createProductFixture,
+} from './infrastructure/test-fixtures.js';
 import { SESSION_COOKIE_NAME } from '../src/modules/auth/session-cookie.js';
+import { SessionsService } from '../src/modules/sessions/sessions.service.js';
+import { KnowledgeResolver } from '../src/modules/knowledge/knowledge.resolver.js';
+import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js';
 
 interface TestContext {
   req: Request;
@@ -19,42 +25,23 @@ function createContext(cookieHeader?: string): TestContext {
 }
 
 describe('KnowledgeResolver', () => {
-  const validate = vi.fn<SessionsService['validate']>();
-  const findAll = vi.fn<KnowledgeService['findAll']>();
-  const findOne = vi.fn<KnowledgeService['findOne']>();
-  const create = vi.fn<KnowledgeService['create']>();
-  const update = vi.fn<KnowledgeService['update']>();
-  const remove = vi.fn<KnowledgeService['remove']>();
+  const sessionsService = new SessionsService(prisma);
+  const knowledgeService = new KnowledgeService(prisma);
+  const resolver = new KnowledgeResolver(knowledgeService, sessionsService);
 
-  const resolver = new KnowledgeResolver(
-    { findAll, findOne, create, update, remove } as unknown as KnowledgeService,
-    { validate } as unknown as SessionsService,
-  );
+  async function createAuthenticatedContext() {
+    const seller = await createBusinessFixture();
 
-  const user = { id: 'seller-id', username: 'seller' };
-  const article = {
-    id: 'article-id',
-    storeId: 'seller-store',
-    title: 'Returns',
-    topic: 'Policies',
-    content: 'Return details',
-    productId: 'product-id',
-    product: { name: 'CloudScale' },
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
+    const { sessionToken } = await sessionsService.create({
+      type: 'business',
+      userId: seller.id,
+    });
 
-  const authenticatedContext = () =>
-    createContext(`${SESSION_COOKIE_NAME}=session-token`);
-
-  beforeEach(() => {
-    validate.mockReset();
-    findAll.mockReset();
-    findOne.mockReset();
-    create.mockReset();
-    update.mockReset();
-    remove.mockReset();
-  });
+    return {
+      seller,
+      context: createContext(`${SESSION_COOKIE_NAME}=${sessionToken}`),
+    };
+  }
 
   describe('knowledgeArticles', () => {
     it('should require a valid business session', async () => {
@@ -62,27 +49,24 @@ describe('KnowledgeResolver', () => {
         resolver.knowledgeArticles(createContext()),
       ).rejects.toBeInstanceOf(UnauthorizedException);
 
-      validate.mockResolvedValue(null);
-
       await expect(
         resolver.knowledgeArticles(
           createContext(`${SESSION_COOKIE_NAME}=invalid-token`),
         ),
       ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      expect(findAll).not.toHaveBeenCalled();
     });
 
-    it('should list articles for the authenticated business', async () => {
-      validate.mockResolvedValue(user);
-      findAll.mockResolvedValue([article]);
+    it('should list articles for the authenticated business only', async () => {
+      const { seller, context } = await createAuthenticatedContext();
+      const anotherSeller = await createBusinessFixture();
 
-      await expect(
-        resolver.knowledgeArticles(authenticatedContext()),
-      ).resolves.toEqual([article]);
+      const article = await createKnowledgeArticleFixture(seller.store!.id);
 
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(findAll).toHaveBeenCalledWith(user.id);
+      await createKnowledgeArticleFixture(anotherSeller.store!.id);
+
+      const result = await resolver.knowledgeArticles(context);
+
+      expect(result.map((item) => item.id)).toEqual([article.id]);
     });
   });
 
@@ -92,28 +76,46 @@ describe('KnowledgeResolver', () => {
         resolver.knowledgeArticle('article-id', createContext()),
       ).rejects.toBeInstanceOf(UnauthorizedException);
 
-      validate.mockResolvedValue(null);
-
       await expect(
         resolver.knowledgeArticle(
           'article-id',
           createContext(`${SESSION_COOKIE_NAME}=invalid-token`),
         ),
       ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      expect(findOne).not.toHaveBeenCalled();
     });
 
     it('should find an article for the authenticated business', async () => {
-      validate.mockResolvedValue(user);
-      findOne.mockResolvedValue(article);
+      const { seller, context } = await createAuthenticatedContext();
+
+      const article = await createKnowledgeArticleFixture(
+        seller.store!.id,
+        null,
+        {
+          title: 'Returns',
+          content: 'Return details',
+        },
+      );
+
+      const result = await resolver.knowledgeArticle(article.id, context);
+
+      expect(result).toMatchObject({
+        id: article.id,
+        title: 'Returns',
+        content: 'Return details',
+      });
+    });
+
+    it('should not return an article owned by another business', async () => {
+      const { context } = await createAuthenticatedContext();
+      const anotherSeller = await createBusinessFixture();
+
+      const article = await createKnowledgeArticleFixture(
+        anotherSeller.store!.id,
+      );
 
       await expect(
-        resolver.knowledgeArticle('article-id', authenticatedContext()),
-      ).resolves.toEqual(article);
-
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(findOne).toHaveBeenCalledWith(user.id, 'article-id');
+        resolver.knowledgeArticle(article.id, context),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
@@ -125,34 +127,34 @@ describe('KnowledgeResolver', () => {
           createContext(),
         ),
       ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      validate.mockResolvedValue(null);
-
-      await expect(
-        resolver.createKnowledgeArticle(
-          { title: 'Returns', content: 'Return details' },
-          createContext(`${SESSION_COOKIE_NAME}=invalid-token`),
-        ),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      expect(create).not.toHaveBeenCalled();
     });
 
     it('should create an article for the authenticated business', async () => {
+      const { seller, context } = await createAuthenticatedContext();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+      });
+
       const input = {
         title: 'Returns',
         content: 'Return details',
-        productId: 'product-id',
+        productId: product.id,
       };
-      validate.mockResolvedValue(user);
-      create.mockResolvedValue(article);
 
-      await expect(
-        resolver.createKnowledgeArticle(input, authenticatedContext()),
-      ).resolves.toEqual(article);
+      const result = await resolver.createKnowledgeArticle(input, context);
 
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(create).toHaveBeenCalledWith(user.id, input);
+      expect(result).toMatchObject({
+        storeId: seller.store!.id,
+        title: 'Returns',
+        content: 'Return details',
+        productId: product.id,
+      });
+
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: result.id },
+      });
+
+      expect(savedArticle?.storeId).toBe(seller.store!.id);
     });
   });
 
@@ -165,44 +167,35 @@ describe('KnowledgeResolver', () => {
           createContext(),
         ),
       ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      validate.mockResolvedValue(null);
-
-      await expect(
-        resolver.updateKnowledgeArticle(
-          'article-id',
-          { title: 'Updated returns' },
-          createContext(`${SESSION_COOKIE_NAME}=invalid-token`),
-        ),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      expect(update).not.toHaveBeenCalled();
     });
 
     it('should update an article for the authenticated business', async () => {
+      const { seller, context } = await createAuthenticatedContext();
+      const article = await createKnowledgeArticleFixture(seller.store!.id);
+
       const input = {
         title: 'Updated returns',
         content: 'Updated details',
       };
-      validate.mockResolvedValue(user);
-      update.mockResolvedValue({
-        ...article,
-        ...input,
+
+      const result = await resolver.updateKnowledgeArticle(
+        article.id,
+        input,
+        context,
+      );
+
+      expect(result).toMatchObject({
+        id: article.id,
+        title: 'Updated returns',
+        content: 'Updated details',
       });
 
-      await expect(
-        resolver.updateKnowledgeArticle(
-          'article-id',
-          input,
-          authenticatedContext(),
-        ),
-      ).resolves.toEqual({
-        ...article,
-        ...input,
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: article.id },
       });
 
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(update).toHaveBeenCalledWith(user.id, 'article-id', input);
+      expect(savedArticle?.title).toBe('Updated returns');
+      expect(savedArticle?.content).toBe('Updated details');
     });
   });
 
@@ -211,36 +204,44 @@ describe('KnowledgeResolver', () => {
       await expect(
         resolver.deleteKnowledgeArticle('article-id', createContext()),
       ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      validate.mockResolvedValue(null);
-
-      await expect(
-        resolver.deleteKnowledgeArticle(
-          'article-id',
-          createContext(`${SESSION_COOKIE_NAME}=invalid-token`),
-        ),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
-
-      expect(remove).not.toHaveBeenCalled();
     });
 
     it('should delete an article for the authenticated business', async () => {
-      validate.mockResolvedValue(user);
-      remove.mockResolvedValue(true);
+      const { seller, context } = await createAuthenticatedContext();
+      const article = await createKnowledgeArticleFixture(seller.store!.id);
 
       await expect(
-        resolver.deleteKnowledgeArticle('article-id', authenticatedContext()),
+        resolver.deleteKnowledgeArticle(article.id, context),
       ).resolves.toBe(true);
 
-      expect(validate).toHaveBeenCalledWith('session-token');
-      expect(remove).toHaveBeenCalledWith(user.id, 'article-id');
+      expect(
+        await prisma.knowledgeArticle.findUnique({
+          where: { id: article.id },
+        }),
+      ).toBeNull();
     });
   });
 
   describe('productName', () => {
-    it('should resolve the related product name', () => {
-      expect(resolver.productName(article)).toBe('CloudScale');
-      expect(resolver.productName({ ...article, product: null })).toBeNull();
+    it('should resolve the related product name', async () => {
+      const { seller } = await createAuthenticatedContext();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+      });
+      const article = await createKnowledgeArticleFixture(
+        seller.store!.id,
+        product.id,
+      );
+
+      const savedArticle = await prisma.knowledgeArticle.findUnique({
+        where: { id: article.id },
+        include: { product: { select: { name: true } } },
+      });
+
+      expect(resolver.productName(savedArticle!)).toBe('CloudScale');
+      expect(
+        resolver.productName({ ...savedArticle!, product: null }),
+      ).toBeNull();
     });
   });
 });

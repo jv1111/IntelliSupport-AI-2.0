@@ -1,366 +1,351 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaService } from '../src/prisma/prisma.service.js';
+import { describe, expect, it } from 'vitest';
+import { prisma } from './infrastructure/test-database.js';
+import {
+  createBusinessFixture,
+  createProductFixture,
+} from './infrastructure/test-fixtures.js';
 import { ProductsService } from '../src/modules/products/products.service.js';
 
 describe('ProductsService', () => {
-  const findStore = vi.fn();
-  const findMany = vi.fn();
-  const findFirst = vi.fn();
-  const create = vi.fn();
-  const updateMany = vi.fn();
-  const deleteMany = vi.fn();
-
-  const service = new ProductsService({
-    store: { findUnique: findStore },
-    product: { findMany, findFirst, create, updateMany, deleteMany },
-  } as unknown as PrismaService);
-
-  beforeEach(() => {
-    findStore.mockReset();
-    findMany.mockReset();
-    findFirst.mockReset();
-    create.mockReset();
-    updateMany.mockReset();
-    deleteMany.mockReset();
-    findStore.mockResolvedValue({ id: 'seller-store' });
-  });
+  const service = new ProductsService(prisma);
 
   describe('create', () => {
     it('should create a product for the authenticated seller store', async () => {
-      const product = {
-        id: 'product-id',
-        storeId: 'seller-store',
-        name: 'CloudScale',
-        sku: 'CS-01',
-        description: 'Managed hosting',
-        price: null,
-        organization: 'Stratos Systems',
-      };
-      create.mockResolvedValue(product);
+      const seller = await createBusinessFixture();
 
-      const result = await service.create('seller-id', {
+      const result = await service.create(seller.id, {
         name: ' CloudScale ',
         sku: ' CS-01 ',
         description: ' Managed hosting ',
         organization: ' Stratos Systems ',
       });
 
-      expect(result).toEqual(product);
-      expect(findStore).toHaveBeenCalledWith({
-        where: { userBusinessId: 'seller-id' },
-        select: { id: true },
+      expect(result).toMatchObject({
+        storeId: seller.store!.id,
+        name: 'CloudScale',
+        sku: 'CS-01',
+        description: 'Managed hosting',
+        price: null,
+        organization: 'Stratos Systems',
       });
-      expect(create).toHaveBeenCalledWith({
-        data: {
-          storeId: 'seller-store',
-          name: 'CloudScale',
-          sku: 'CS-01',
-          description: 'Managed hosting',
-          price: null,
-          organization: 'Stratos Systems',
-        },
+
+      const savedProduct = await prisma.product.findUnique({
+        where: { id: result.id },
       });
+
+      expect(savedProduct).not.toBeNull();
+      expect(savedProduct?.storeId).toBe(seller.store!.id);
+      expect(savedProduct?.name).toBe('CloudScale');
     });
 
     it('should create a product with an optional price', async () => {
-      create.mockResolvedValue({
-        id: 'product-id',
-        storeId: 'seller-store',
-        name: 'CloudScale',
-        sku: null,
-        description: 'Managed hosting',
-        price: { toNumber: () => 49.99 },
-        organization: null,
-      });
+      const seller = await createBusinessFixture();
 
-      const result = await service.create('seller-id', {
+      const result = await service.create(seller.id, {
         name: 'CloudScale',
         description: 'Managed hosting',
         price: 49.99,
       });
 
-      const input = create.mock.calls[0][0] as {
-        data: { price: { toString: () => string } };
-      };
-
-      expect(input.data.price.toString()).toBe('49.99');
       expect(result.price).toBe(49.99);
+
+      const savedProduct = await prisma.product.findUnique({
+        where: { id: result.id },
+      });
+
+      expect(savedProduct?.price?.toString()).toBe('49.99');
     });
 
     it('should reject a negative product price', async () => {
+      const seller = await createBusinessFixture();
+
       await expect(
-        service.create('seller-id', {
+        service.create(seller.id, {
           name: 'CloudScale',
           description: 'Managed hosting',
           price: -1,
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(
+        await prisma.product.count({
+          where: { storeId: seller.store!.id },
+        }),
+      ).toBe(0);
     });
 
-    it('should reject products without a name or description', async () => {
+    it('should reject products without a name', async () => {
+      const seller = await createBusinessFixture();
+
       await expect(
-        service.create('seller-id', {
+        service.create(seller.id, {
           name: '  ',
-          description: 'description',
+          description: 'Managed hosting',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(
+        await prisma.product.count({
+          where: { storeId: seller.store!.id },
+        }),
+      ).toBe(0);
+    });
+
+    it('should reject products without a description', async () => {
+      const seller = await createBusinessFixture();
+
+      await expect(
+        service.create(seller.id, {
+          name: 'CloudScale',
+          description: '  ',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(
+        await prisma.product.count({
+          where: { storeId: seller.store!.id },
+        }),
+      ).toBe(0);
     });
 
     it('should reject product creation when the seller has no store', async () => {
-      findStore.mockResolvedValue(null);
+      const seller = await prisma.userBusiness.create({
+        data: {
+          username: 'seller-without-store',
+          passwordHash: 'test-password-hash',
+        },
+      });
 
       await expect(
-        service.create('seller-id', {
+        service.create(seller.id, {
           name: 'CloudScale',
           description: 'Managed hosting',
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(create).not.toHaveBeenCalled();
+      expect(await prisma.product.count()).toBe(0);
     });
   });
 
   describe('findAll', () => {
-    it('should list only products for the authenticated seller store', async () => {
-      findMany.mockResolvedValue([]);
+    it('should list only products for the authenticated seller store in descending creation order', async () => {
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
 
-      await service.findAll('seller-id');
-
-      expect(findMany).toHaveBeenCalledWith({
-        where: { storeId: 'seller-store' },
-        orderBy: { createdAt: 'desc' },
+      const older = await prisma.product.create({
+        data: {
+          storeId: seller.store!.id,
+          name: 'Older Product',
+          description: 'Older product description',
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        },
       });
+
+      const newer = await prisma.product.create({
+        data: {
+          storeId: seller.store!.id,
+          name: 'Newer Product',
+          description: 'Newer product description',
+          createdAt: new Date('2025-02-01T00:00:00.000Z'),
+        },
+      });
+
+      await createProductFixture(anotherSeller.store!.id);
+
+      const result = await service.findAll(seller.id);
+
+      expect(result.map((product) => product.id)).toEqual([newer.id, older.id]);
     });
   });
 
   describe('findOne', () => {
     it('should find a product only within the authenticated seller store', async () => {
-      const product = {
-        id: 'product-id',
-        storeId: 'seller-store',
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+        description: 'Managed hosting',
+      });
+
+      const result = await service.findOne(seller.id, product.id);
+
+      expect(result).toMatchObject({
+        id: product.id,
+        storeId: seller.store!.id,
         name: 'CloudScale',
         description: 'Managed hosting',
         price: null,
-      };
-      findFirst.mockResolvedValue(product);
-
-      await expect(service.findOne('seller-id', 'product-id')).resolves.toEqual(
-        product,
-      );
-
-      expect(findFirst).toHaveBeenCalledWith({
-        where: { id: 'product-id', storeId: 'seller-store' },
       });
     });
 
     it('should not return a product owned by another store', async () => {
-      findFirst.mockResolvedValue(null);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
 
       await expect(
-        service.findOne('seller-id', 'another-seller-product'),
+        service.findOne(seller.id, product.id),
       ).rejects.toBeInstanceOf(NotFoundException);
-
-      expect(findFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'another-seller-product',
-          storeId: 'seller-store',
-        },
-      });
     });
   });
 
   describe('update', () => {
     it('should update a product within the authenticated seller store', async () => {
-      const product = {
-        id: 'product-id',
-        storeId: 'seller-store',
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'CloudScale',
+        sku: 'CS-01',
+        description: 'Managed hosting',
+        organization: 'Stratos Systems',
+      });
+
+      const result = await service.update(seller.id, product.id, {
+        name: ' Updated CloudScale ',
+        sku: ' ',
+        price: 125.5,
+        organization: '',
+      });
+
+      expect(result).toMatchObject({
+        id: product.id,
         name: 'Updated CloudScale',
         sku: null,
-        description: 'Managed hosting',
-        price: { toNumber: () => 125.5 },
+        price: 125.5,
         organization: null,
-      };
-      updateMany.mockResolvedValue({ count: 1 });
-      findFirst
-        .mockResolvedValueOnce({ isSample: false })
-        .mockResolvedValueOnce(product);
-
-      await expect(
-        service.update('seller-id', 'product-id', {
-          name: ' Updated CloudScale ',
-          sku: ' ',
-          price: 125.5,
-          organization: '',
-        }),
-      ).resolves.toEqual({ ...product, price: 125.5 });
-
-      expect(updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'product-id',
-          storeId: 'seller-store',
-          isSample: false,
-        },
-        data: {
-          name: 'Updated CloudScale',
-          sku: null,
-          price: expect.anything(),
-          organization: null,
-        },
       });
 
-      expect(updateMany.mock.calls[0][0].data.price.toString()).toBe('125.5');
-      expect(findFirst).toHaveBeenNthCalledWith(1, {
-        where: { id: 'product-id', storeId: 'seller-store' },
-        select: { isSample: true },
+      const savedProduct = await prisma.product.findUnique({
+        where: { id: product.id },
       });
-      expect(findFirst).toHaveBeenNthCalledWith(2, {
-        where: { id: 'product-id', storeId: 'seller-store' },
-      });
+
+      expect(savedProduct?.name).toBe('Updated CloudScale');
+      expect(savedProduct?.sku).toBeNull();
+      expect(savedProduct?.price?.toString()).toBe('125.5');
+      expect(savedProduct?.organization).toBeNull();
     });
 
     it('should reject an empty update', async () => {
-      await expect(
-        service.update('seller-id', 'product-id', {}),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
 
-      expect(updateMany).not.toHaveBeenCalled();
+      await expect(
+        service.update(seller.id, product.id, {}),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('should not update a product owned by another store', async () => {
-      findFirst.mockResolvedValue(null);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id, {
+        name: 'Original Product',
+      });
 
       await expect(
-        service.update('seller-id', 'another-seller-product', {
+        service.update(seller.id, product.id, {
           name: 'Changed name',
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(updateMany).not.toHaveBeenCalled();
-      expect(findFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'another-seller-product',
-          storeId: 'seller-store',
-        },
-        select: { isSample: true },
+      const savedProduct = await prisma.product.findUnique({
+        where: { id: product.id },
       });
+
+      expect(savedProduct?.name).toBe('Original Product');
     });
   });
 
   describe('updateImagePath', () => {
     it('should update the image path within the authenticated seller store', async () => {
-      const imagePath = 'Intelli/Product/product-id/image.png';
-      const product = {
-        id: 'product-id',
-        storeId: 'seller-store',
-        name: 'CloudScale',
-        description: 'Managed hosting',
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
+      const imagePath = `Intelli/Product/${product.id}/image.png`;
+
+      const result = await service.updateImagePath(
+        seller.id,
+        product.id,
         imagePath,
-        price: null,
-      };
+      );
 
-      updateMany.mockResolvedValue({ count: 1 });
-      findFirst
-        .mockResolvedValueOnce({ isSample: false })
-        .mockResolvedValueOnce(product);
+      expect(result.imagePath).toBe(imagePath);
 
-      await expect(
-        service.updateImagePath('seller-id', 'product-id', imagePath),
-      ).resolves.toEqual(product);
-
-      expect(updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'product-id',
-          storeId: 'seller-store',
-          isSample: false,
-        },
-        data: { imagePath },
+      const savedProduct = await prisma.product.findUnique({
+        where: { id: product.id },
       });
+
+      expect(savedProduct?.imagePath).toBe(imagePath);
     });
 
     it('should clear the image path within the authenticated seller store', async () => {
-      updateMany.mockResolvedValue({ count: 1 });
-      findFirst
-        .mockResolvedValueOnce({ isSample: false })
-        .mockResolvedValueOnce({
-          id: 'product-id',
-          storeId: 'seller-store',
-          imagePath: null,
-          price: null,
-        });
-
-      await service.updateImagePath('seller-id', 'product-id', null);
-
-      expect(updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'product-id',
-          storeId: 'seller-store',
-          isSample: false,
-        },
-        data: { imagePath: null },
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id, {
+        name: 'Product with image',
       });
+
+      await prisma.product.update({
+        where: { id: product.id },
+        data: { imagePath: 'Intelli/Product/image.png' },
+      });
+
+      const result = await service.updateImagePath(seller.id, product.id, null);
+
+      expect(result.imagePath).toBeNull();
+
+      const savedProduct = await prisma.product.findUnique({
+        where: { id: product.id },
+      });
+
+      expect(savedProduct?.imagePath).toBeNull();
     });
 
     it('should not update an image belonging to another store', async () => {
-      findFirst.mockResolvedValue(null);
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
 
       await expect(
         service.updateImagePath(
-          'seller-id',
-          'another-seller-product',
-          'Intelli/Product/another-seller-product/image.png',
+          seller.id,
+          product.id,
+          `Intelli/Product/${product.id}/image.png`,
         ),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(updateMany).not.toHaveBeenCalled();
-      expect(findFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'another-seller-product',
-          storeId: 'seller-store',
-        },
-        select: { isSample: true },
+      const savedProduct = await prisma.product.findUnique({
+        where: { id: product.id },
       });
+
+      expect(savedProduct?.imagePath).toBeNull();
     });
   });
 
   describe('remove', () => {
     it('should delete a product within the authenticated seller store', async () => {
-      findFirst.mockResolvedValue({ isSample: false });
-      deleteMany.mockResolvedValue({ count: 1 });
+      const seller = await createBusinessFixture();
+      const product = await createProductFixture(seller.store!.id);
 
-      await expect(service.remove('seller-id', 'product-id')).resolves.toBe(
-        true,
-      );
+      await expect(service.remove(seller.id, product.id)).resolves.toBe(true);
 
-      expect(deleteMany).toHaveBeenCalledWith({
-        where: {
-          id: 'product-id',
-          storeId: 'seller-store',
-          isSample: false,
-        },
-      });
+      expect(
+        await prisma.product.findUnique({
+          where: { id: product.id },
+        }),
+      ).toBeNull();
     });
 
     it('should not delete a product owned by another store', async () => {
-      findFirst.mockResolvedValue(null);
-      deleteMany.mockResolvedValue({ count: 0 });
+      const seller = await createBusinessFixture();
+      const anotherSeller = await createBusinessFixture();
+      const product = await createProductFixture(anotherSeller.store!.id);
 
       await expect(
-        service.remove('seller-id', 'another-seller-product'),
+        service.remove(seller.id, product.id),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(deleteMany).not.toHaveBeenCalled();
-      expect(findFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'another-seller-product',
-          storeId: 'seller-store',
-        },
-        select: { isSample: true },
-      });
+      expect(
+        await prisma.product.findUnique({
+          where: { id: product.id },
+        }),
+      ).not.toBeNull();
     });
   });
 });

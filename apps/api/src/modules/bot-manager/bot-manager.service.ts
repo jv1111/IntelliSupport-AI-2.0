@@ -198,6 +198,7 @@ export class BotManagerService {
   async findMessage(
     userBusinessId: string,
     id: string,
+    productId?: string,
   ): Promise<BotReplyMessageModel> {
     const storeId = await this.getStoreId(userBusinessId);
 
@@ -205,7 +206,10 @@ export class BotManagerService {
       where: {
         id,
         configuration: {
-          is: { storeId },
+          is: {
+            storeId,
+            ...(productId ? { productId } : {}),
+          },
         },
       },
       include: {
@@ -273,11 +277,18 @@ export class BotManagerService {
       },
       select: {
         id: true,
+        isSample: true,
       },
     });
 
     if (!product) {
       throw new NotFoundException('Product not found');
+    }
+
+    if (product.isSample) {
+      throw new BadRequestException(
+        'Sample product bot configuration is managed by sample imports',
+      );
     }
 
     const existingConfiguration =
@@ -346,11 +357,18 @@ export class BotManagerService {
       },
       select: {
         id: true,
+        isSample: true,
       },
     });
 
     if (!configuration) {
       throw new NotFoundException('Bot reply configuration not found');
+    }
+
+    if (configuration.isSample) {
+      throw new BadRequestException(
+        'Sample bot reply configurations cannot be modified',
+      );
     }
 
     let productId: string | undefined;
@@ -363,11 +381,18 @@ export class BotManagerService {
         },
         select: {
           id: true,
+          isSample: true,
         },
       });
 
       if (!product) {
         throw new NotFoundException('Product not found');
+      }
+
+      if (product.isSample) {
+        throw new BadRequestException(
+          'Sample product bot configuration is managed by sample imports',
+        );
       }
 
       const existingConfiguration =
@@ -413,10 +438,26 @@ export class BotManagerService {
   async remove(userBusinessId: string, id: string): Promise<boolean> {
     const storeId = await this.getStoreId(userBusinessId);
 
+    const configuration = await this.prisma.botReplyConfiguration.findFirst({
+      where: { id, storeId },
+      select: { isSample: true },
+    });
+
+    if (!configuration) {
+      throw new NotFoundException('Bot reply configuration not found');
+    }
+
+    if (configuration.isSample) {
+      throw new BadRequestException(
+        'Sample bot reply configurations cannot be deleted',
+      );
+    }
+
     const result = await this.prisma.botReplyConfiguration.deleteMany({
       where: {
         id,
         storeId,
+        isSample: false,
       },
     });
 
@@ -425,6 +466,71 @@ export class BotManagerService {
     }
 
     return true;
+  }
+
+  async findForProduct(
+    userBusinessId: string,
+    productId: string,
+  ): Promise<BotReplyConfigurationModel | null> {
+    const storeId = await this.getStoreId(userBusinessId);
+
+    const configuration = await this.prisma.botReplyConfiguration.findFirst({
+      where: { storeId, productId },
+      select: { id: true },
+    });
+
+    if (!configuration) {
+      return null;
+    }
+
+    return this.findOne(userBusinessId, configuration.id);
+  }
+
+  async findFollowUp(
+    userBusinessId: string,
+    id: string,
+    productId?: string,
+  ): Promise<BotReplyFollowUpModel> {
+    const storeId = await this.getStoreId(userBusinessId);
+
+    const followUp = await this.prisma.botReplyFollowUp.findFirst({
+      where: {
+        id,
+        message: {
+          is: {
+            configuration: {
+              is: {
+                storeId,
+                ...(productId ? { productId } : {}),
+              },
+            },
+          },
+        },
+      },
+      include: {
+        childFollowUps: {
+          orderBy: {
+            position: 'asc',
+          },
+        },
+      },
+    });
+
+    if (!followUp) {
+      throw new NotFoundException('Bot reply follow-up not found');
+    }
+
+    return {
+      id: followUp.id,
+      prompt: followUp.prompt,
+      answer: followUp.answer,
+      nestedFollowUps: followUp.childFollowUps.map((child) => ({
+        id: child.id,
+        prompt: child.prompt,
+        answer: child.answer,
+        nestedFollowUps: [],
+      })),
+    };
   }
 
   private async getStoreId(userBusinessId: string): Promise<string> {

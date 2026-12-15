@@ -7,5 +7,6 @@ import { KnowledgeService } from './knowledge.service.js';
 @Module({
   imports: [PrismaModule, SessionsModule],
   providers: [KnowledgeResolver, KnowledgeService],
+  exports: [KnowledgeService],
 })
 export class KnowledgeModule {}

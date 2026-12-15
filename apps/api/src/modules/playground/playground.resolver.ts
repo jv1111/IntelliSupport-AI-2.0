@@ -1,0 +1,40 @@
+import { Args, Context, Mutation, Resolver } from '@nestjs/graphql';
+import type { Request } from 'express';
+import { getBusinessUser } from '../auth/business-session.js';
+import { SessionsService } from '../sessions/sessions.service.js';
+import { PlaygroundMessageInput } from './dto/playground-message.input.js';
+import { PlaygroundProductContextModel } from './models/playground-product-context.model.js';
+import { PlaygroundMessageModel } from './models/playground-message.model.js';
+import { PlaygroundService } from './playground.service.js';
+
+interface PlaygroundGraphQLContext {
+  req: Request;
+}
+
+@Resolver()
+export class PlaygroundResolver {
+  constructor(
+    private readonly playgroundService: PlaygroundService,
+    private readonly sessionsService: SessionsService,
+  ) {}
+
+  @Mutation(() => PlaygroundProductContextModel)
+  async playgroundProductContext(
+    @Args('productId') productId: string,
+    @Context() context: PlaygroundGraphQLContext,
+  ): Promise<PlaygroundProductContextModel> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    return this.playgroundService.getProductContext(user.id, productId);
+  }
+
+  @Mutation(() => PlaygroundMessageModel)
+  async sendPlaygroundMessage(
+    @Args('input') input: PlaygroundMessageInput,
+    @Context() context: PlaygroundGraphQLContext,
+  ): Promise<PlaygroundMessageModel> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    return this.playgroundService.sendMessage(user.id, input);
+  }
+}

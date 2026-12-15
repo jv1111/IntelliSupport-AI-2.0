@@ -9,6 +9,8 @@ import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
 import { BotManagerModule } from './modules/bot-manager/bot-manager.module.js';
 import { SamplesModule } from './modules/samples/samples.module.js';
+import { PlaygroundModule } from './modules/playground/playground.module.js';
+import { ConversationsModule } from './modules/conversations/conversations.module.js';
 
 @Module({
   imports: [
@@ -26,6 +28,8 @@ import { SamplesModule } from './modules/samples/samples.module.js';
     ProductsModule,
     BotManagerModule,
     SamplesModule,
+    PlaygroundModule,
+    ConversationsModule,
   ],
   providers: [AppResolver],
 })

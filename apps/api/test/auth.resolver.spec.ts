@@ -1,14 +1,22 @@
+import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { prisma } from './infrastructure/test-database.js';
+import { createBusinessFixture } from './infrastructure/test-fixtures.js';
 import { AuthResolver } from '../src/modules/auth/auth.resolver.js';
-import type { AuthService } from '../src/modules/auth/auth.service.js';
-import type { SessionsService } from '../src/modules/sessions/sessions.service.js';
+import { AuthService } from '../src/modules/auth/auth.service.js';
+import { PasswordService } from '../src/modules/auth/services/password.service.js';
+import { SESSION_COOKIE_NAME } from '../src/modules/auth/session-cookie.js';
+import { SessionsService } from '../src/modules/sessions/sessions.service.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-const cookieName = isProduction
-  ? '__Host-intellisupport-session'
-  : 'intellisupport-session';
+const cookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: 'lax',
+  path: '/',
+};
 
 interface TestContext {
   req: Request;
@@ -33,123 +41,121 @@ function createContext(cookieHeader?: string) {
 }
 
 describe('AuthResolver', () => {
-  const login = vi.fn<AuthService['login']>();
-  const validate = vi.fn<SessionsService['validate']>();
-  const revoke = vi.fn<SessionsService['revoke']>();
-
-  const resolver = new AuthResolver(
-    { login } as unknown as AuthService,
-    { validate, revoke } as unknown as SessionsService,
-  );
-
-  beforeEach(() => {
-    login.mockReset();
-    validate.mockReset();
-    revoke.mockReset();
-  });
+  const passwordService = new PasswordService();
+  const sessionsService = new SessionsService(prisma);
+  const authService = new AuthService(prisma, sessionsService, passwordService);
+  const resolver = new AuthResolver(authService, sessionsService);
 
   it('should set an HTTP-only cookie after login without returning the token', async () => {
-    const user = {
-      id: 'business-id',
-      username: 'jeremy',
-    };
-    const sessionToken = 'session-token';
-    const expiresAt = new Date(Date.now() + 60_000);
-    const { context, cookie } = createContext();
+    const passwordHash = await passwordService.hashPassword('Password123');
 
-    login.mockResolvedValue({
-      user,
-      sessionToken,
-      expiresAt,
+    await createBusinessFixture({
+      username: 'jeremy',
+      passwordHash,
     });
+
+    const { context, cookie } = createContext();
 
     const result = await resolver.login(
       { username: 'jeremy', password: 'Password123' },
       context,
     );
 
-    expect(result).toEqual({ user, expiresAt });
+    expect(result.user).toMatchObject({
+      username: 'jeremy',
+    });
     expect(result).not.toHaveProperty('sessionToken');
 
     expect(cookie).toHaveBeenCalledWith(
-      cookieName,
-      sessionToken,
+      SESSION_COOKIE_NAME,
+      expect.any(String),
       expect.objectContaining({
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: 'lax',
-        path: '/',
-        expires: expiresAt,
+        ...cookieOptions,
+        expires: result.expiresAt,
       }),
     );
+
+    const sessionToken = cookie.mock.calls[0]?.[1] as string;
+    const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
+
+    const savedSession = await prisma.session.findUnique({
+      where: { tokenHash },
+    });
+
+    expect(savedSession).not.toBeNull();
+    expect(savedSession?.userBusinessId).toBe(result.user.id);
+    expect(savedSession?.expiresAt).toEqual(result.expiresAt);
   });
 
   it('should return the authenticated user for a valid session cookie', async () => {
-    const user = {
-      id: 'business-id',
+    const seller = await createBusinessFixture({
       username: 'jeremy',
-    };
-    const { context } = createContext(
-      'other=value; intellisupport-session=session-token',
-    );
+    });
 
-    validate.mockResolvedValue(user);
+    const { sessionToken } = await sessionsService.create({
+      type: 'business',
+      userId: seller.id,
+    });
+
+    const { context } = createContext(`${SESSION_COOKIE_NAME}=${sessionToken}`);
 
     const result = await resolver.me(context);
 
-    expect(result).toEqual(user);
-    expect(validate).toHaveBeenCalledWith('session-token');
+    expect(result).toEqual({
+      id: seller.id,
+      username: 'jeremy',
+    });
   });
 
   it('should return null and clear the cookie for an invalid session', async () => {
     const { context, clearCookie } = createContext(
-      'intellisupport-session=invalid-token',
+      `${SESSION_COOKIE_NAME}=invalid-token`,
     );
-
-    validate.mockResolvedValue(null);
 
     const result = await resolver.me(context);
 
     expect(result).toBeNull();
     expect(clearCookie).toHaveBeenCalledWith(
-      cookieName,
-      expect.objectContaining({
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: 'lax',
-        path: '/',
-      }),
+      SESSION_COOKIE_NAME,
+      cookieOptions,
     );
   });
 
   it('should return null when no session cookie exists', async () => {
-    const { context } = createContext();
+    const { context, clearCookie } = createContext();
 
     const result = await resolver.me(context);
 
     expect(result).toBeNull();
-    expect(validate).not.toHaveBeenCalled();
+    expect(clearCookie).not.toHaveBeenCalled();
   });
 
   it('should revoke the session and clear the cookie on logout', async () => {
-    const { context, clearCookie } = createContext(
-      'intellisupport-session=session-token',
-    );
+    const seller = await createBusinessFixture();
 
-    revoke.mockResolvedValue(undefined);
+    const { sessionToken } = await sessionsService.create({
+      type: 'business',
+      userId: seller.id,
+    });
+
+    const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
+
+    const { context, clearCookie } = createContext(
+      `${SESSION_COOKIE_NAME}=${sessionToken}`,
+    );
 
     const result = await resolver.logout(context);
 
     expect(result).toBe(true);
-    expect(revoke).toHaveBeenCalledWith('session-token');
     expect(clearCookie).toHaveBeenCalledWith(
-      cookieName,
-      expect.objectContaining({
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: 'lax',
-        path: '/',
-      }),
+      SESSION_COOKIE_NAME,
+      cookieOptions,
     );
+
+    expect(
+      await prisma.session.findUnique({
+        where: { tokenHash },
+      }),
+    ).toBeNull();
   });
 });
