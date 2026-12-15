@@ -95,14 +95,6 @@ export class SamplesService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.knowledgeArticle.deleteMany({
-        where: {
-          storeId,
-          productId: product.id,
-          isSample: true,
-        },
-      });
-
       await tx.product.delete({
         where: {
           id: product.id,
@@ -137,6 +129,7 @@ export class SamplesService {
       await tx.knowledgeArticle.deleteMany({
         where: {
           storeId,
+          productId: null,
           isSample: true,
         },
       });
