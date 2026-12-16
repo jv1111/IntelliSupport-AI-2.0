@@ -51,6 +51,13 @@ export class PlaygroundService {
       })) ?? [];
 
     const conversationMessages = conversation.messages ?? [];
+    if (
+      conversationMessages[conversationMessages.length - 1]?.senderType ===
+      ConversationSenderType.CUSTOMER
+    ) {
+      botMessages = [];
+    }
+
     const messageCount = conversationMessages.length;
     const latestCustomerMessage = conversationMessages[messageCount - 2];
     const latestBotMessage = conversationMessages[messageCount - 1];
@@ -81,10 +88,7 @@ export class PlaygroundService {
         } else if (typeof metadata.followUpId === 'string') {
           const selectedFollowUp = (configuration?.messages ?? [])
             .flatMap(({ followUps }) => followUps)
-            .flatMap((followUp) => [
-              followUp,
-              ...followUp.nestedFollowUps,
-            ])
+            .flatMap((followUp) => [followUp, ...followUp.nestedFollowUps])
             .find(({ id }) => id === metadata.followUpId);
 
           botMessages =
@@ -151,6 +155,22 @@ export class PlaygroundService {
       botMessages,
       conversation,
     };
+  }
+
+  async sendCustomerMessage(
+    userBusinessId: string,
+    productId: string,
+    conversationId: string,
+    content: string,
+  ): Promise<string> {
+    await this.productsService.findOne(userBusinessId, productId);
+
+    return this.conversationsService.savePlaygroundCustomerMessage(
+      userBusinessId,
+      productId,
+      conversationId,
+      content,
+    );
   }
 
   async sendMessage(

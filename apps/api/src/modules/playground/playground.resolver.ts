@@ -28,6 +28,23 @@ export class PlaygroundResolver {
     return this.playgroundService.getProductContext(user.id, productId);
   }
 
+  @Mutation(() => String)
+  async sendPlaygroundCustomerMessage(
+    @Args('productId') productId: string,
+    @Args('conversationId') conversationId: string,
+    @Args('content') content: string,
+    @Context() context: PlaygroundGraphQLContext,
+  ): Promise<string> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    return this.playgroundService.sendCustomerMessage(
+      user.id,
+      productId,
+      conversationId,
+      content,
+    );
+  }
+
   @Mutation(() => PlaygroundMessageModel)
   async sendPlaygroundMessage(
     @Args('input') input: PlaygroundMessageInput,

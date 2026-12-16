@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   ChatBox,
+  ChatMessageInput,
   formatChatTime,
   type ChatMessage,
 } from '@intellisupport/ui';
@@ -15,10 +16,12 @@ import {
 import { BusinessHeader } from '@/components/shared/business-header';
 import {
   getPlaygroundProductContext,
+  sendPlaygroundCustomerMessage,
   sendPlaygroundMessage,
 } from '@/services/playground/playground-actions';
 import type {
   PlaygroundProductContext,
+  SendPlaygroundCustomerMessageInput,
   SendPlaygroundMessageInput,
 } from '@/services/playground/types';
 
@@ -31,10 +34,30 @@ type PlaygroundQuickOption = {
 export default function PlaygroundChatPage() {
   const { productId } = useParams<{ productId: string }>();
 
-  return <PlaygroundChat key={productId} productId={productId} />;
+  return (
+    <PlaygroundChat
+      key={productId}
+      productId={productId}
+      onGetProductContext={getPlaygroundProductContext}
+      onSendBotManagerMessage={sendPlaygroundMessage}
+      onSendCustomerMessage={sendPlaygroundCustomerMessage}
+    />
+  );
 }
 
-function PlaygroundChat({ productId }: { productId: string }) {
+type PlaygroundChatProps = {
+  productId: string;
+  onGetProductContext: typeof getPlaygroundProductContext;
+  onSendBotManagerMessage: typeof sendPlaygroundMessage;
+  onSendCustomerMessage: typeof sendPlaygroundCustomerMessage;
+};
+
+function PlaygroundChat({
+  productId,
+  onGetProductContext,
+  onSendBotManagerMessage,
+  onSendCustomerMessage,
+}: PlaygroundChatProps) {
   const router = useRouter();
 
   const [productContext, setProductContext] =
@@ -44,13 +67,14 @@ function PlaygroundChat({ productId }: { productId: string }) {
   const [quickOptions, setQuickOptions] = useState<PlaygroundQuickOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isSavingMessage, setIsSavingMessage] = useState(false);
   const [error, setError] = useState('');
   const [interactionError, setInteractionError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
 
-    getPlaygroundProductContext(productId)
+    onGetProductContext(productId)
       .then((context) => {
         if (cancelled) return;
 
@@ -92,7 +116,7 @@ function PlaygroundChat({ productId }: { productId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [productId]);
+  }, [onGetProductContext, productId]);
 
   const handleBack = () => {
     router.push('/playground');
@@ -116,7 +140,7 @@ function PlaygroundChat({ productId }: { productId: string }) {
     };
 
     try {
-      const response = await sendPlaygroundMessage(input);
+      const response = await onSendBotManagerMessage(input);
       const time = formatChatTime();
 
       setConversationId(response.conversationId);
@@ -149,6 +173,50 @@ function PlaygroundChat({ productId }: { productId: string }) {
           : 'Unable to retrieve a response. Please try again.',
       );
     } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleSendMessage = async (text: string): Promise<boolean> => {
+    const content = text.trim();
+
+    if (!content || !conversationId || isSending) return false;
+
+    setInteractionError('');
+    setIsSending(true);
+    setIsSavingMessage(true);
+
+    try {
+      const input: SendPlaygroundCustomerMessageInput = {
+        productId,
+        conversationId,
+        content,
+      };
+
+      const savedConversationId = await onSendCustomerMessage(input);
+
+      setConversationId(savedConversationId);
+      setMessages((current) => [
+        ...current,
+        {
+          author: 'customer',
+          text: content,
+          time: formatChatTime(),
+        },
+      ]);
+      setQuickOptions([]);
+
+      return true;
+    } catch (sendError: unknown) {
+      setInteractionError(
+        sendError instanceof Error
+          ? sendError.message
+          : 'Unable to save your message. Please try again.',
+      );
+
+      return false;
+    } finally {
+      setIsSavingMessage(false);
       setIsSending(false);
     }
   };
@@ -257,19 +325,29 @@ function PlaygroundChat({ productId }: { productId: string }) {
             quickQuestions={isSending ? [] : quickQuestions}
             onQuickQuestionSelect={handleQuickQuestionSelect}
             footer={
-              <div className="ui-divider-border-t px-4 py-3 text-center text-xs text-text-secondary sm:px-5">
-                {interactionError ? (
-                  <p role="alert" className="text-feedback-danger-strong">
-                    {interactionError}
-                  </p>
-                ) : isSending ? (
-                  <p>Getting response...</p>
-                ) : quickQuestions.length > 0 ? (
-                  <p>
-                    Select a suggested question to continue the conversation.
-                  </p>
-                ) : (
-                  <p>No more suggested questions are available.</p>
+              <div>
+                <ChatMessageInput
+                  disabled={isSending}
+                  onSendMessage={handleSendMessage}
+                />
+                {(interactionError ||
+                  isSending ||
+                  quickQuestions.length === 0) && (
+                  <div className="px-4 pb-3 text-center text-xs text-text-secondary sm:px-5">
+                    {interactionError ? (
+                      <p role="alert" className="text-feedback-danger-strong">
+                        {interactionError}
+                      </p>
+                    ) : isSending ? (
+                      <p>
+                        {isSavingMessage
+                          ? 'Saving message...'
+                          : 'Getting response...'}
+                      </p>
+                    ) : (
+                      <p>No more suggested questions are available.</p>
+                    )}
+                  </div>
                 )}
               </div>
             }

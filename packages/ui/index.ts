@@ -92,6 +92,8 @@ export type {
   ChatMessageAuthor,
   ChatQuickQuestion,
 } from './chat/chat-box';
+export { ChatMessageInput } from './chat/chat-message-input';
+export type { ChatMessageInputProps } from './chat/chat-message-input';
 export { ConversationList } from './chat/conversation-list';
 export type {
   ConversationListEntry,

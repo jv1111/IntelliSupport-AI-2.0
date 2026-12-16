@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { MessageCircle, Send } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { MessageCircle } from 'lucide-react';
 
 import { Button } from '../actions/button';
 import { SmallBadge, type SmallBadgeVariant } from '../display/small-badge';
-import { Input } from '../forms/input';
+import { ChatMessageInput } from './chat-message-input';
 
 export type ChatMessageAuthor = 'contact' | 'customer';
 
@@ -69,18 +69,6 @@ export function ChatBox({
   footer,
   onSendMessage,
 }: ChatBoxProps) {
-  const [draft, setDraft] = useState('');
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const text = draft.trim();
-    if (!text) return;
-
-    onSendMessage?.(text);
-    setDraft('');
-  }
-
   return (
     <section
       aria-label={ariaLabel}
@@ -191,29 +179,10 @@ export function ChatBox({
       </div>
 
       {footer ?? (
-        <form
-          onSubmit={handleSubmit}
-          className="ui-divider-border-t flex items-center gap-2 p-3 sm:gap-2.5 sm:p-4"
-        >
-          <Input
-            aria-label="Type your message"
-            placeholder={placeholder}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            size="md"
-            containerClassName="min-w-0 flex-1"
-            className="text-sm"
-          />
-          <Button
-            type="submit"
-            size="md"
-            rightIcon={<Send size={15} aria-hidden="true" />}
-            disabled={!draft.trim()}
-            className="h-11 rounded-xl px-3 text-xs sm:px-4 sm:text-sm"
-          >
-            Send
-          </Button>
-        </form>
+        <ChatMessageInput
+          placeholder={placeholder}
+          onSendMessage={onSendMessage}
+        />
       )}
     </section>
   );

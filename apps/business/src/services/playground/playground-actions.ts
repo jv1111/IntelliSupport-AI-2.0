@@ -6,6 +6,7 @@ import { businessProductFields } from '../products/graphql';
 import type {
   PlaygroundMessageResponse,
   PlaygroundProductContext,
+  SendPlaygroundCustomerMessageInput,
   SendPlaygroundMessageInput,
 } from './types';
 
@@ -15,6 +16,10 @@ interface PlaygroundProductContextData {
 
 interface PlaygroundMessageData {
   sendPlaygroundMessage: PlaygroundMessageResponse;
+}
+
+interface PlaygroundCustomerMessageData {
+  sendPlaygroundCustomerMessage: string;
 }
 
 export async function getPlaygroundProducts() {
@@ -85,4 +90,32 @@ export async function sendPlaygroundMessage(
   }
 
   return result.data.sendPlaygroundMessage;
+}
+
+export async function sendPlaygroundCustomerMessage(
+  input: SendPlaygroundCustomerMessageInput,
+): Promise<string> {
+  const result = await requestBusinessGraphQL<
+    PlaygroundCustomerMessageData,
+    SendPlaygroundCustomerMessageInput
+  >(
+    `mutation SendPlaygroundCustomerMessage(
+      $productId: String!,
+      $conversationId: String!,
+      $content: String!
+    ) {
+      sendPlaygroundCustomerMessage(
+        productId: $productId,
+        conversationId: $conversationId,
+        content: $content
+      )
+    }`,
+    input,
+  );
+
+  if (!result.success) {
+    throw new Error(result.message);
+  }
+
+  return result.data.sendPlaygroundCustomerMessage;
 }

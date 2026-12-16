@@ -36,6 +36,12 @@ export interface PlaygroundMessageResponse {
   nextFollowUps: PlaygroundFollowUpOption[];
 }
 
+export interface SendPlaygroundCustomerMessageInput {
+  productId: string;
+  conversationId: string;
+  content: string;
+}
+
 export type SendPlaygroundMessageInput =
   | {
       productId: string;
