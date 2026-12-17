@@ -30,6 +30,11 @@ export function InstantChatReplyConfigurationTable({
     useState<BusinessBotReplyConfiguration | null>(null);
   const [deleteError, setDeleteError] = useState('');
 
+  const closeDeleteModal = () => {
+    setConfigurationToDelete(null);
+    setDeleteError('');
+  };
+
   const handleDeleteConfirm = async () => {
     if (!configurationToDelete) return;
 
@@ -54,12 +59,6 @@ export function InstantChatReplyConfigurationTable({
 
   return (
     <section aria-labelledby="instant-chat-replies-heading">
-      {deleteError && (
-        <p role="alert" className="mb-4 text-sm text-feedback-danger-strong">
-          {deleteError}
-        </p>
-      )}
-
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2
@@ -210,8 +209,9 @@ export function InstantChatReplyConfigurationTable({
         itemType="instant chat replies"
         warningMessage="This will permanently delete all instant chat replies for this product."
         confirmLabel="Delete replies"
+        errorMessage={deleteError}
         onConfirm={() => void handleDeleteConfirm()}
-        onClose={() => setConfigurationToDelete(null)}
+        onClose={closeDeleteModal}
       />
     </section>
   );

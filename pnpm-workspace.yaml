@@ -11,5 +11,6 @@ allowBuilds:
   '@apollo/protobufjs': true
   '@prisma/engines': true
   prisma: true
+  protobufjs: true
   sharp: false
   unrs-resolver: false

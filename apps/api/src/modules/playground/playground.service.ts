@@ -1,8 +1,12 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+} from '@nestjs/common';
 import { ConversationSenderType } from '../../generated/prisma/enums.js';
 import { BotManagerService } from '../bot-manager/bot-manager.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { ProductsService } from '../products/products.service.js';
+import { GeminiService } from '../gemini/gemini.service.js';
 import type { PlaygroundMessageInput } from './dto/playground-message.input.js';
 import { PlaygroundMessageSource } from './dto/playground-message.input.js';
 import type { PlaygroundBotMessageOptionModel } from './models/playground-bot-message-option.model.js';
@@ -15,6 +19,7 @@ export class PlaygroundService {
     private readonly productsService: ProductsService,
     private readonly botManagerService: BotManagerService,
     private readonly conversationsService: ConversationsService,
+    private readonly geminiService: GeminiService,
   ) {}
 
   async getProductContext(
@@ -147,6 +152,8 @@ export class PlaygroundService {
         } else if (matchingOptions.length > 1) {
           botMessages = [];
         }
+      } else if (metadata?.source === 'GEMINI') {
+        botMessages = [];
       }
     }
 
@@ -171,6 +178,43 @@ export class PlaygroundService {
       conversationId,
       content,
     );
+  }
+
+  async sendGeminiMessage(
+    userBusinessId: string,
+    productId: string,
+    conversationId: string,
+    content: string,
+  ): Promise<string> {
+    const normalizedContent = content.trim();
+
+    if (!normalizedContent) {
+      throw new BadRequestException('Message content is required');
+    }
+
+    const product = await this.productsService.findOne(
+      userBusinessId,
+      productId,
+    );
+
+    const response = await this.geminiService.generateResponse(
+      normalizedContent,
+    );
+
+    await this.conversationsService.savePlaygroundExchange(
+      userBusinessId,
+      productId,
+      conversationId,
+      product.name,
+      `Hi there! Thanks for your interest in ${product.name}. What would you like to know?`,
+      normalizedContent,
+      response,
+      {
+        source: 'GEMINI',
+      },
+    );
+
+    return response;
   }
 
   async sendMessage(
@@ -261,4 +305,5 @@ export class PlaygroundService {
       conversationId,
     };
   }
+
 }

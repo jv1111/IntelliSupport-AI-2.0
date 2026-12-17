@@ -42,6 +42,12 @@ export interface SendPlaygroundCustomerMessageInput {
   content: string;
 }
 
+export interface SendPlaygroundGeminiMessageInput {
+  productId: string;
+  conversationId: string;
+  content: string;
+}
+
 export type SendPlaygroundMessageInput =
   | {
       productId: string;

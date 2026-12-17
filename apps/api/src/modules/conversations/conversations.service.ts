@@ -273,7 +273,7 @@ export class ConversationsService {
     question: string,
     answer: string,
     sourceMetadata: {
-      source: 'BOT_MANAGER';
+      source: 'BOT_MANAGER' | 'GEMINI';
       messageId?: string;
       followUpId?: string;
     },
@@ -360,7 +360,10 @@ export class ConversationsService {
         },
       });
 
-      if (latestMessage?.senderType === ConversationSenderType.CUSTOMER) {
+      if (
+        latestMessage?.senderType === ConversationSenderType.CUSTOMER &&
+        sourceMetadata.source === 'BOT_MANAGER'
+      ) {
         throw new BadRequestException(
           'Bot replies are unavailable after a manual playground message',
         );

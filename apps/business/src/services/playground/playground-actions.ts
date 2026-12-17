@@ -7,6 +7,7 @@ import type {
   PlaygroundMessageResponse,
   PlaygroundProductContext,
   SendPlaygroundCustomerMessageInput,
+  SendPlaygroundGeminiMessageInput,
   SendPlaygroundMessageInput,
 } from './types';
 
@@ -20,6 +21,10 @@ interface PlaygroundMessageData {
 
 interface PlaygroundCustomerMessageData {
   sendPlaygroundCustomerMessage: string;
+}
+
+interface PlaygroundGeminiMessageData {
+  sendPlaygroundGeminiMessage: string;
 }
 
 export async function getPlaygroundProducts() {
@@ -90,6 +95,34 @@ export async function sendPlaygroundMessage(
   }
 
   return result.data.sendPlaygroundMessage;
+}
+
+export async function sendPlaygroundGeminiMessage(
+  input: SendPlaygroundGeminiMessageInput,
+): Promise<string> {
+  const result = await requestBusinessGraphQL<
+    PlaygroundGeminiMessageData,
+    SendPlaygroundGeminiMessageInput
+  >(
+    `mutation SendPlaygroundGeminiMessage(
+      $productId: String!,
+      $conversationId: String!,
+      $content: String!
+    ) {
+      sendPlaygroundGeminiMessage(
+        productId: $productId,
+        conversationId: $conversationId,
+        content: $content
+      )
+    }`,
+    input,
+  );
+
+  if (!result.success) {
+    throw new Error(result.message);
+  }
+
+  return result.data.sendPlaygroundGeminiMessage;
 }
 
 export async function sendPlaygroundCustomerMessage(

@@ -16,12 +16,12 @@ import {
 import { BusinessHeader } from '@/components/shared/business-header';
 import {
   getPlaygroundProductContext,
-  sendPlaygroundCustomerMessage,
+  sendPlaygroundGeminiMessage,
   sendPlaygroundMessage,
 } from '@/services/playground/playground-actions';
 import type {
   PlaygroundProductContext,
-  SendPlaygroundCustomerMessageInput,
+  SendPlaygroundGeminiMessageInput,
   SendPlaygroundMessageInput,
 } from '@/services/playground/types';
 
@@ -40,7 +40,7 @@ export default function PlaygroundChatPage() {
       productId={productId}
       onGetProductContext={getPlaygroundProductContext}
       onSendBotManagerMessage={sendPlaygroundMessage}
-      onSendCustomerMessage={sendPlaygroundCustomerMessage}
+      onSendGeminiMessage={sendPlaygroundGeminiMessage}
     />
   );
 }
@@ -49,14 +49,14 @@ type PlaygroundChatProps = {
   productId: string;
   onGetProductContext: typeof getPlaygroundProductContext;
   onSendBotManagerMessage: typeof sendPlaygroundMessage;
-  onSendCustomerMessage: typeof sendPlaygroundCustomerMessage;
+  onSendGeminiMessage: typeof sendPlaygroundGeminiMessage;
 };
 
 function PlaygroundChat({
   productId,
   onGetProductContext,
   onSendBotManagerMessage,
-  onSendCustomerMessage,
+  onSendGeminiMessage,
 }: PlaygroundChatProps) {
   const router = useRouter();
 
@@ -67,7 +67,6 @@ function PlaygroundChat({
   const [quickOptions, setQuickOptions] = useState<PlaygroundQuickOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
-  const [isSavingMessage, setIsSavingMessage] = useState(false);
   const [error, setError] = useState('');
   const [interactionError, setInteractionError] = useState('');
 
@@ -184,39 +183,49 @@ function PlaygroundChat({
 
     setInteractionError('');
     setIsSending(true);
-    setIsSavingMessage(true);
+
+    const optimisticMessage: ChatMessage = {
+      author: 'customer',
+      text: content,
+      time: formatChatTime(),
+    };
+
+    setMessages((current) => [...current, optimisticMessage]);
 
     try {
-      const input: SendPlaygroundCustomerMessageInput = {
+      const input: SendPlaygroundGeminiMessageInput = {
         productId,
         conversationId,
         content,
       };
 
-      const savedConversationId = await onSendCustomerMessage(input);
+      const response = await onSendGeminiMessage(input);
 
-      setConversationId(savedConversationId);
       setMessages((current) => [
         ...current,
         {
-          author: 'customer',
-          text: content,
+          author: 'contact',
+          text: response,
           time: formatChatTime(),
         },
       ]);
+
       setQuickOptions([]);
 
       return true;
     } catch (sendError: unknown) {
+      setMessages((current) =>
+        current.filter((message) => message !== optimisticMessage),
+      );
+
       setInteractionError(
         sendError instanceof Error
           ? sendError.message
-          : 'Unable to save your message. Please try again.',
+          : 'Unable to get a response from Gemini. Please try again.',
       );
 
       return false;
     } finally {
-      setIsSavingMessage(false);
       setIsSending(false);
     }
   };
@@ -339,11 +348,7 @@ function PlaygroundChat({
                         {interactionError}
                       </p>
                     ) : isSending ? (
-                      <p>
-                        {isSavingMessage
-                          ? 'Saving message...'
-                          : 'Getting response...'}
-                      </p>
+                      <p>Getting response...</p>
                     ) : (
                       <p>No more suggested questions are available.</p>
                     )}

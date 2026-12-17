@@ -104,6 +104,11 @@ export function KnowledgeArticleList({ articles }: KnowledgeArticleListProps) {
     });
   }
 
+  function closeDeleteModal() {
+    setArticleToDelete(null);
+    setDeleteError('');
+  }
+
   async function handleDeleteConfirm() {
     if (!articleToDelete || isDeleting) return;
 
@@ -182,12 +187,6 @@ export function KnowledgeArticleList({ articles }: KnowledgeArticleListProps) {
         </div>
 
         <div className="flex-1 space-y-3 px-6 pb-6">
-          {deleteError && (
-            <p role="alert" className="text-sm text-feedback-danger-strong">
-              {deleteError}
-            </p>
-          )}
-
           {groups.length > 0 ? (
             groups.map((group) => (
               <ArticleGroupTable
@@ -219,8 +218,9 @@ export function KnowledgeArticleList({ articles }: KnowledgeArticleListProps) {
         warningMessage="This will permanently delete this knowledge article."
         confirmLabel="Delete article"
         isLoading={isDeleting}
+        errorMessage={deleteError}
         onConfirm={handleDeleteConfirm}
-        onClose={() => setArticleToDelete(null)}
+        onClose={closeDeleteModal}
       />
     </div>
   );

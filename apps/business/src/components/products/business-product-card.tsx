@@ -12,6 +12,9 @@ import {
   SmallBadge,
 } from '@intellisupport/ui';
 
+export type DeleteProductResult =
+  { success: true } | { success: false; message: string };
+
 export interface BusinessProductCardProps {
   productId: string;
   isSample: boolean;
@@ -26,7 +29,7 @@ export interface BusinessProductCardProps {
   needsUpdateReason?: string;
   onViewClick?: () => void;
   onEditClick?: () => void;
-  onDeleteClick?: () => Promise<boolean>;
+  onDeleteClick?: () => Promise<DeleteProductResult>;
 }
 
 export function BusinessProductCard({
@@ -48,18 +51,26 @@ export function BusinessProductCard({
   const router = useRouter();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const handleEditClick =
     onEditClick ?? (() => router.push(`/products/${productId}/edit`));
+  const closeDeleteModal = () => {
+    setDeleteModalOpen(false);
+    setDeleteError('');
+  };
   const handleDeleteConfirm = async () => {
     if (!onDeleteClick || isDeleting) return;
 
     setIsDeleting(true);
+    setDeleteError('');
 
     try {
-      const deleted = await onDeleteClick();
+      const result = await onDeleteClick();
 
-      if (deleted) {
+      if (result.success) {
         setDeleteModalOpen(false);
+      } else {
+        setDeleteError(result.message);
       }
     } finally {
       setIsDeleting(false);
@@ -167,8 +178,9 @@ export function BusinessProductCard({
         warningMessage="This will permanently delete this product and its associated information."
         confirmLabel="Delete product"
         isLoading={isDeleting}
+        errorMessage={deleteError}
         onConfirm={handleDeleteConfirm}
-        onClose={() => setDeleteModalOpen(false)}
+        onClose={closeDeleteModal}
       />
     </article>
   );

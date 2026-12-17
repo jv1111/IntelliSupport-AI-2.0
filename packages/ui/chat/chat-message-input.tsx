@@ -46,6 +46,7 @@ export function ChatMessageInput({
     >
       <Input
         aria-label="Type your message"
+        autoComplete="off"
         placeholder={placeholder}
         value={draft}
         disabled={disabled}
