@@ -1,4 +1,5 @@
 import { Args, Context, Mutation, Resolver } from '@nestjs/graphql';
+import { randomUUID } from 'node:crypto';
 import type { Request } from 'express';
 import { getBusinessUser } from '../auth/business-session.js';
 import { SessionsService } from '../sessions/sessions.service.js';
@@ -64,14 +65,41 @@ export class PlaygroundResolver {
     @Args('content') content: string,
     @Context() context: PlaygroundGraphQLContext,
   ): Promise<string> {
-    const user = await getBusinessUser(context.req, this.sessionsService);
+    const traceId = randomUUID();
+    const requestStartedAt = Date.now();
 
-    return this.playgroundService.sendGeminiMessage(
-      user.id,
-      productId,
-      conversationId,
-      content,
-    );
+    console.log(`[Playground][${traceId}] Request received`);
+
+    try {
+      const authenticationStartedAt = Date.now();
+
+      const user = await getBusinessUser(context.req, this.sessionsService);
+
+      console.log(
+        `[Playground][${traceId}] Authentication completed in ${Date.now() - authenticationStartedAt}ms`,
+      );
+
+      const response = await this.playgroundService.sendGeminiMessage(
+        user.id,
+        productId,
+        conversationId,
+        content,
+        traceId,
+      );
+
+      console.log(
+        `[Playground][${traceId}] Resolver completed in ${Date.now() - requestStartedAt}ms`,
+      );
+
+      return response;
+    } catch (error) {
+      console.error(
+        `[Playground][${traceId}] Request failed after ${Date.now() - requestStartedAt}ms`,
+        error,
+      );
+
+      throw error;
+    }
   }
 
   @Mutation(() => String)

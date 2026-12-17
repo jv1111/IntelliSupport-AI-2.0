@@ -217,6 +217,88 @@ export class ConversationsService {
     });
   }
 
+  async savePlaygroundBotMessage(
+    userBusinessId: string,
+    productId: string,
+    conversationId: string,
+    content: string,
+  ): Promise<string> {
+    const storeId = await this.getStoreId(userBusinessId);
+    const normalizedContent = content.trim();
+
+    if (!normalizedContent) {
+      throw new BadRequestException('Message content is required');
+    }
+
+    const playgroundKey = this.getPlaygroundKey(storeId, productId);
+
+    return this.prisma.$transaction(async (tx) => {
+      const conversation = await tx.conversation.findFirst({
+        where: {
+          id: conversationId,
+          storeId,
+          productId,
+          playgroundKey,
+        },
+        select: {
+          id: true,
+          lastMessageAt: true,
+        },
+      });
+
+      if (!conversation) {
+        throw new NotFoundException('Conversation not found');
+      }
+
+      const [lockedConversation] = await tx.$queryRaw<
+        { id: string; lastMessageAt: Date | null }[]
+      >`
+        SELECT "id", "last_message_at" AS "lastMessageAt"
+        FROM "conversation"
+        WHERE "id" = ${conversation.id}
+          AND "store_id" = ${storeId}
+          AND "product_id" = ${productId}
+          AND "playground_key" = ${playgroundKey}
+        FOR UPDATE
+      `;
+
+      if (!lockedConversation) {
+        throw new NotFoundException('Conversation not found');
+      }
+
+      const createdAt = new Date(
+        Math.max(
+          Date.now(),
+          (lockedConversation.lastMessageAt?.getTime() ?? 0) + 1,
+        ),
+      );
+
+      await tx.conversationMessage.create({
+        data: {
+          conversationId: conversation.id,
+          senderType: ConversationSenderType.BOT,
+          messageType: ConversationMessageType.TEXT,
+          content: normalizedContent,
+          metadata: {
+            source: 'GEMINI',
+          },
+          createdAt,
+        },
+      });
+
+      await tx.conversation.update({
+        where: {
+          id: conversation.id,
+        },
+        data: {
+          lastMessageAt: createdAt,
+        },
+      });
+
+      return conversation.id;
+    });
+  }
+
   async getOrCreatePlaygroundConversation(
     userBusinessId: string,
     productId: string,

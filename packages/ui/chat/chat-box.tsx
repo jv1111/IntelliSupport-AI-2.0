@@ -9,10 +9,19 @@ import { ChatMessageInput } from './chat-message-input';
 
 export type ChatMessageAuthor = 'contact' | 'customer';
 
+export type ChatMessageStatus =
+  | 'SENDING'
+  | 'SENT'
+  | 'PENDING'
+  | 'REPLYING'
+  | 'COMPLETED'
+  | 'FAILED';
+
 export interface ChatMessage {
   author: ChatMessageAuthor;
   text: string;
   time: string;
+  status?: ChatMessageStatus;
 }
 
 export interface ChatBoxStatus {
@@ -43,6 +52,15 @@ export interface ChatBoxProps {
   footer?: ReactNode;
   onSendMessage?: (text: string) => void;
 }
+
+const messageStatusLabels: Record<ChatMessageStatus, string> = {
+  SENDING: 'Sending...',
+  SENT: 'Sent',
+  PENDING: 'Pending',
+  REPLYING: 'Replying...',
+  COMPLETED: 'Completed',
+  FAILED: 'Failed',
+};
 
 export function formatChatTime(date: Date = new Date()) {
   return new Intl.DateTimeFormat('en', {
@@ -150,9 +168,23 @@ export function ChatBox({
               >
                 {message.text}
               </p>
-              <time className="px-1 text-3xs text-text-muted">
-                {message.time}
-              </time>
+              <div className="flex items-center gap-2 px-1">
+                <time className="text-3xs text-text-muted">
+                  {message.time}
+                </time>
+                {message.status && (
+                  <span
+                    className={[
+                      'text-3xs',
+                      message.status === 'FAILED'
+                        ? 'text-feedback-danger-strong'
+                        : 'text-text-muted',
+                    ].join(' ')}
+                  >
+                    {messageStatusLabels[message.status]}
+                  </span>
+                )}
+              </div>
             </div>
           );
         })}

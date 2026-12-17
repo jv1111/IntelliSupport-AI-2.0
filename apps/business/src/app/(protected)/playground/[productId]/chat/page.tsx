@@ -16,6 +16,7 @@ import {
 import { BusinessHeader } from '@/components/shared/business-header';
 import {
   getPlaygroundProductContext,
+  sendPlaygroundCustomerMessage,
   sendPlaygroundGeminiMessage,
   sendPlaygroundMessage,
 } from '@/services/playground/playground-actions';
@@ -31,6 +32,9 @@ type PlaygroundQuickOption = {
   type: 'message' | 'followUp';
 };
 
+const FALLBACK_GEMINI_RESPONSE =
+  "AI failed to generate a message. We'll connect you to our agent shortly.";
+
 export default function PlaygroundChatPage() {
   const { productId } = useParams<{ productId: string }>();
 
@@ -40,6 +44,7 @@ export default function PlaygroundChatPage() {
       productId={productId}
       onGetProductContext={getPlaygroundProductContext}
       onSendBotManagerMessage={sendPlaygroundMessage}
+      onSendCustomerMessage={sendPlaygroundCustomerMessage}
       onSendGeminiMessage={sendPlaygroundGeminiMessage}
     />
   );
@@ -49,6 +54,7 @@ type PlaygroundChatProps = {
   productId: string;
   onGetProductContext: typeof getPlaygroundProductContext;
   onSendBotManagerMessage: typeof sendPlaygroundMessage;
+  onSendCustomerMessage: typeof sendPlaygroundCustomerMessage;
   onSendGeminiMessage: typeof sendPlaygroundGeminiMessage;
 };
 
@@ -56,6 +62,7 @@ function PlaygroundChat({
   productId,
   onGetProductContext,
   onSendBotManagerMessage,
+  onSendCustomerMessage,
   onSendGeminiMessage,
 }: PlaygroundChatProps) {
   const router = useRouter();
@@ -67,6 +74,7 @@ function PlaygroundChat({
   const [quickOptions, setQuickOptions] = useState<PlaygroundQuickOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isCustomerMessageSaved, setIsCustomerMessageSaved] = useState(false);
   const [error, setError] = useState('');
   const [interactionError, setInteractionError] = useState('');
 
@@ -87,6 +95,9 @@ function PlaygroundChat({
               hour: 'numeric',
               minute: '2-digit',
             }),
+            ...(message.senderType === 'CUSTOMER'
+              ? { status: 'SENT' as const }
+              : {}),
           })),
         );
         setQuickOptions(
@@ -150,6 +161,7 @@ function PlaygroundChat({
           author: 'customer',
           text: response.question || option.label,
           time,
+          status: 'SENT',
         },
         {
           author: 'contact',
@@ -183,50 +195,128 @@ function PlaygroundChat({
 
     setInteractionError('');
     setIsSending(true);
+    setIsCustomerMessageSaved(false);
 
     const optimisticMessage: ChatMessage = {
       author: 'customer',
       text: content,
       time: formatChatTime(),
+      status: 'SENDING',
     };
 
-    setMessages((current) => [...current, optimisticMessage]);
+    const pendingReplyMessage: ChatMessage = {
+      author: 'contact',
+      text: 'Preparing Gemini response...',
+      time: formatChatTime(),
+      status: 'PENDING',
+    };
+
+    setMessages((current) => [
+      ...current,
+      optimisticMessage,
+      pendingReplyMessage,
+    ]);
 
     try {
-      const input: SendPlaygroundGeminiMessageInput = {
+      const savedConversationId = await onSendCustomerMessage({
         productId,
         conversationId,
         content,
-      };
+      });
 
-      const response = await onSendGeminiMessage(input);
-
-      setMessages((current) => [
-        ...current,
-        {
-          author: 'contact',
-          text: response,
-          time: formatChatTime(),
-        },
-      ]);
-
+      setConversationId(savedConversationId);
+      setIsCustomerMessageSaved(true);
       setQuickOptions([]);
 
-      return true;
+      setMessages((current) =>
+        current.map((message) => {
+          if (message === optimisticMessage) {
+            return {
+              ...message,
+              status: 'SENT',
+            };
+          }
+
+          if (message === pendingReplyMessage) {
+            return {
+              ...message,
+              text: 'AI is replying...',
+              status: 'REPLYING',
+            };
+          }
+
+          return message;
+        }),
+      );
     } catch (sendError: unknown) {
       setMessages((current) =>
-        current.filter((message) => message !== optimisticMessage),
+        current.filter(
+          (message) =>
+            message !== optimisticMessage && message !== pendingReplyMessage,
+        ),
       );
 
       setInteractionError(
         sendError instanceof Error
           ? sendError.message
-          : 'Unable to get a response from Gemini. Please try again.',
+          : 'Unable to send message. Please try again.',
       );
 
+      setIsSending(false);
       return false;
+    }
+
+    try {
+      const response = await onSendGeminiMessage({
+        productId,
+        conversationId,
+        content,
+      });
+
+      const generationFailed = response === FALLBACK_GEMINI_RESPONSE;
+
+      setMessages((current) =>
+        current.map((message) =>
+          message.status === 'REPLYING'
+            ? {
+                ...message,
+                text: response,
+                status: generationFailed ? 'FAILED' : 'COMPLETED',
+              }
+            : message,
+        ),
+      );
+
+      if (generationFailed) {
+        setInteractionError(
+          'Gemini could not generate a response. The fallback response was saved.',
+        );
+      }
+
+      return true;
+    } catch (sendError: unknown) {
+      setMessages((current) =>
+        current.map((message) =>
+          message.status === 'REPLYING'
+            ? {
+                ...message,
+                text: 'Unable to generate a response. Please try again.',
+                status: 'FAILED',
+              }
+            : message,
+        ),
+      );
+
+      setInteractionError(
+        sendError instanceof Error
+          ? sendError.message
+          : 'The message was sent, but Gemini could not generate a response.',
+      );
+
+      return true;
     } finally {
       setIsSending(false);
+      setIsCustomerMessageSaved(false);
     }
   };
 
@@ -348,7 +438,11 @@ function PlaygroundChat({
                         {interactionError}
                       </p>
                     ) : isSending ? (
-                      <p>Getting response...</p>
+                      <p>
+                        {isCustomerMessageSaved
+                          ? 'Message sent. AI is replying...'
+                          : 'Sending message...'}
+                      </p>
                     ) : (
                       <p>No more suggested questions are available.</p>
                     )}
