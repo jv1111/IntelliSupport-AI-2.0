@@ -48,9 +48,9 @@ describe('GeminiService', () => {
       output_text: '  Gemini response  ',
     });
 
-    await expect(
-      service.generateResponse('  Explain this  '),
-    ).resolves.toBe('Gemini response');
+    await expect(service.generateResponse('  Explain this  ')).resolves.toBe(
+      'Gemini response',
+    );
 
     expect(createInteraction).toHaveBeenCalledWith({
       model: 'gemini-3.5-flash',
@@ -70,9 +70,9 @@ describe('GeminiService', () => {
   it('should reject requests without a Gemini API key', async () => {
     delete process.env.GEMINI_API_KEY;
 
-    await expect(
-      service.generateResponse('Hello'),
-    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    await expect(service.generateResponse('Hello')).rejects.toBeInstanceOf(
+      InternalServerErrorException,
+    );
 
     expect(createInteraction).not.toHaveBeenCalled();
   });
@@ -82,8 +82,8 @@ describe('GeminiService', () => {
       output_text: '',
     });
 
-    await expect(
-      service.generateResponse('Hello'),
-    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    await expect(service.generateResponse('Hello')).rejects.toBeInstanceOf(
+      InternalServerErrorException,
+    );
   });
 });

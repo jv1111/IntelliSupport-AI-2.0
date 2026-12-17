@@ -1,6 +1,7 @@
 catalog:
   '@tailwindcss/postcss': ^4.3.5
   'lucide-react': ^1.87.0
+  react-spinners: ^0.17.1
   tailwindcss: ^4.3.5
 
 packages:

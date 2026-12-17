@@ -1,27 +1,25 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { MessageCircle } from 'lucide-react';
 
 import { Button } from '../actions/button';
 import { SmallBadge, type SmallBadgeVariant } from '../display/small-badge';
 import { ChatMessageInput } from './chat-message-input';
+import {
+  ChatMessageStatusIndicator,
+  type ChatMessageStatus,
+} from './chat-message-status';
+import { ChatTypingIndicator } from './chat-typing-indicator';
 
 export type ChatMessageAuthor = 'contact' | 'customer';
-
-export type ChatMessageStatus =
-  | 'SENDING'
-  | 'SENT'
-  | 'PENDING'
-  | 'REPLYING'
-  | 'COMPLETED'
-  | 'FAILED';
 
 export interface ChatMessage {
   author: ChatMessageAuthor;
   text: string;
   time: string;
   status?: ChatMessageStatus;
+  loading?: boolean;
 }
 
 export interface ChatBoxStatus {
@@ -45,22 +43,15 @@ export interface ChatBoxProps {
   notice?: ReactNode;
   headerAction?: ReactNode;
   messages: ChatMessage[];
+  messagesRef?: Ref<HTMLDivElement>;
   placeholder?: string;
   className?: string;
   quickQuestions?: ChatQuickQuestion[];
   onQuickQuestionSelect?: (id: string) => void;
   footer?: ReactNode;
   onSendMessage?: (text: string) => void;
+  onRetryMessage?: (index: number) => void;
 }
-
-const messageStatusLabels: Record<ChatMessageStatus, string> = {
-  SENDING: 'Sending...',
-  SENT: 'Sent',
-  PENDING: 'Pending',
-  REPLYING: 'Replying...',
-  COMPLETED: 'Completed',
-  FAILED: 'Failed',
-};
 
 export function formatChatTime(date: Date = new Date()) {
   return new Intl.DateTimeFormat('en', {
@@ -80,12 +71,14 @@ export function ChatBox({
   notice,
   headerAction,
   messages,
+  messagesRef,
   placeholder = 'Type your message...',
   className,
   quickQuestions,
   onQuickQuestionSelect,
   footer,
   onSendMessage,
+  onRetryMessage,
 }: ChatBoxProps) {
   return (
     <section
@@ -144,6 +137,7 @@ export function ChatBox({
       )}
 
       <div
+        ref={messagesRef}
         aria-label="Message history"
         className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-5 sm:px-5"
       >
@@ -158,31 +152,32 @@ export function ChatBox({
                 isCustomer ? 'items-end' : 'items-start',
               ].join(' ')}
             >
-              <p
-                className={[
-                  'max-w-[90%] rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[82%]',
-                  isCustomer
-                    ? 'border-brand-600 bg-brand-600 text-text-inverse'
-                    : 'border-border-subtle bg-surface text-text-primary',
-                ].join(' ')}
-              >
-                {message.text}
-              </p>
+              {message.loading ? (
+                <ChatTypingIndicator />
+              ) : (
+                <p
+                  className={[
+                    'max-w-[90%] rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[82%]',
+                    isCustomer
+                      ? 'border-brand-600 bg-brand-600 text-text-inverse'
+                      : 'border-border-subtle bg-surface text-text-primary',
+                  ].join(' ')}
+                >
+                  {message.text}
+                </p>
+              )}
               <div className="flex items-center gap-2 px-1">
-                <time className="text-3xs text-text-muted">
-                  {message.time}
-                </time>
+                <time className="text-3xs text-text-muted">{message.time}</time>
                 {message.status && (
-                  <span
-                    className={[
-                      'text-3xs',
-                      message.status === 'FAILED'
-                        ? 'text-feedback-danger-strong'
-                        : 'text-text-muted',
-                    ].join(' ')}
-                  >
-                    {messageStatusLabels[message.status]}
-                  </span>
+                  <ChatMessageStatusIndicator
+                    status={message.status}
+                    failedLabel={isCustomer ? 'Not sent' : 'Failed'}
+                    onRetry={
+                      isCustomer && onRetryMessage
+                        ? () => onRetryMessage(index)
+                        : undefined
+                    }
+                  />
                 )}
               </div>
             </div>

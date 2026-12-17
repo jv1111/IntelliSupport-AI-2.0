@@ -92,8 +92,15 @@ export type {
   ChatMessageAuthor,
   ChatQuickQuestion,
 } from './chat/chat-box';
+export { ChatMessageStatusIndicator } from './chat/chat-message-status';
+export type {
+  ChatMessageStatus,
+  ChatMessageStatusIndicatorProps,
+} from './chat/chat-message-status';
 export { ChatMessageInput } from './chat/chat-message-input';
 export type { ChatMessageInputProps } from './chat/chat-message-input';
+export { ChatTypingIndicator } from './chat/chat-typing-indicator';
+export type { ChatTypingIndicatorProps } from './chat/chat-typing-indicator';
 export { ConversationList } from './chat/conversation-list';
 export type {
   ConversationListEntry,
@@ -106,3 +113,5 @@ export type {
 } from './chat/conversation-list-item';
 export { ConversationListToolbar } from './chat/conversation-list-toolbar';
 export type { ConversationListToolbarProps } from './chat/conversation-list-toolbar';
+
+export { useAutoScroll } from './hooks/use-auto-scroll';

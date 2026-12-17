@@ -1,13 +1,11 @@
-import {
-  BadRequestException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConversationSenderType } from '../../generated/prisma/enums.js';
 import { BotManagerService } from '../bot-manager/bot-manager.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { ProductsService } from '../products/products.service.js';
 import { GeminiService } from '../gemini/gemini.service.js';
 import { buildProductInquiryPrompt } from '../gemini/gemini.prompt.js';
+import { temporary_delay } from '../../common/temporary-delay.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import type { PlaygroundMessageInput } from './dto/playground-message.input.js';
 import { PlaygroundMessageSource } from './dto/playground-message.input.js';
@@ -174,6 +172,7 @@ export class PlaygroundService {
     content: string,
   ): Promise<string> {
     await this.productsService.findOne(userBusinessId, productId);
+    await temporary_delay(3000);
 
     return this.conversationsService.savePlaygroundCustomerMessage(
       userBusinessId,
@@ -192,17 +191,11 @@ export class PlaygroundService {
   ): Promise<string> {
     const requestStartedAt = Date.now();
 
-    console.log(
-      `[Playground][${traceId}] Message processing started for product ${productId}`,
-    );
-
     const normalizedContent = content.trim();
 
     if (!normalizedContent) {
       throw new BadRequestException('Message content is required');
     }
-
-    console.log(`[Playground][${traceId}] Product lookup started`);
 
     const productStartedAt = Date.now();
 
@@ -211,24 +204,13 @@ export class PlaygroundService {
       productId,
     );
 
-    console.log(
-      `[Playground][${traceId}] Product lookup completed in ${Date.now() - productStartedAt}ms`,
-    );
-
     const knowledgeStartedAt = Date.now();
     const botManagerStartedAt = Date.now();
-
-    console.log(`[Playground][${traceId}] Knowledge retrieval started`);
-    console.log(`[Playground][${traceId}] Bot Manager retrieval started`);
 
     const [knowledgeArticles, botConfiguration] = await Promise.all([
       this.knowledgeService
         .findForProduct(userBusinessId, productId)
         .then((articles) => {
-          console.log(
-            `[Playground][${traceId}] Knowledge retrieval completed in ${Date.now() - knowledgeStartedAt}ms (${articles.length} articles)`,
-          );
-
           return articles;
         })
         .catch((error: unknown) => {
@@ -242,10 +224,6 @@ export class PlaygroundService {
       this.botManagerService
         .findForProduct(userBusinessId, productId)
         .then((configuration) => {
-          console.log(
-            `[Playground][${traceId}] Bot Manager retrieval completed in ${Date.now() - botManagerStartedAt}ms (${configuration?.messages?.length ?? 0} messages)`,
-          );
-
           return configuration;
         })
         .catch((error: unknown) => {
@@ -258,8 +236,6 @@ export class PlaygroundService {
         }),
     ]);
 
-    console.log(`[Playground][${traceId}] Prompt construction started`);
-
     const promptStartedAt = Date.now();
 
     const prompt = buildProductInquiryPrompt({
@@ -269,25 +245,13 @@ export class PlaygroundService {
       customerMessage: normalizedContent,
     });
 
-    console.log(
-      `[Playground][${traceId}] Prompt construction completed in ${Date.now() - promptStartedAt}ms (${prompt.length} characters)`,
-    );
-
-    console.log(`[Playground][${traceId}] Gemini generation started`);
-
     const geminiStartedAt = Date.now();
 
     let response: string;
 
     try {
-      response = await this.geminiService.generateResponse(
-        prompt,
-        traceId,
-      );
+      response = await this.geminiService.generateResponse(prompt, traceId);
 
-      console.log(
-        `[Playground][${traceId}] Gemini generation completed in ${Date.now() - geminiStartedAt}ms`,
-      );
     } catch (error) {
       console.error(
         `[Playground][${traceId}] Gemini generation failed after ${Date.now() - geminiStartedAt}ms`,
@@ -298,8 +262,6 @@ export class PlaygroundService {
         "AI failed to generate a message. We'll connect you to our agent shortly.";
     }
 
-    console.log(`[Playground][${traceId}] BOT message save started`);
-
     const conversationStartedAt = Date.now();
 
     await this.conversationsService.savePlaygroundBotMessage(
@@ -307,14 +269,6 @@ export class PlaygroundService {
       productId,
       conversationId,
       response,
-    );
-
-    console.log(
-      `[Playground][${traceId}] BOT message save completed in ${Date.now() - conversationStartedAt}ms`,
-    );
-
-    console.log(
-      `[Playground][${traceId}] Message processing completed in ${Date.now() - requestStartedAt}ms`,
     );
 
     return response;
@@ -408,5 +362,4 @@ export class PlaygroundService {
       conversationId,
     };
   }
-
 }

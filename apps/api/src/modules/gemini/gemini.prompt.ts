@@ -26,13 +26,11 @@ export function buildProductInquiryPrompt({
       price: product.price,
       organization: product.organization,
     },
-    knowledgeArticles: knowledgeArticles.map(
-      ({ title, topic, content }) => ({
-        title,
-        topic,
-        content,
-      }),
-    ),
+    knowledgeArticles: knowledgeArticles.map(({ title, topic, content }) => ({
+      title,
+      topic,
+      content,
+    })),
     botManager: (botConfiguration?.messages ?? []).map(
       ({ question, answer, followUps }) => ({
         question,

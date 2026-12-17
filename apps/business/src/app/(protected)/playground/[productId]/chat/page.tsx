@@ -10,6 +10,7 @@ import {
   ChatBox,
   ChatMessageInput,
   formatChatTime,
+  useAutoScroll,
   type ChatMessage,
 } from '@intellisupport/ui';
 
@@ -22,7 +23,6 @@ import {
 } from '@/services/playground/playground-actions';
 import type {
   PlaygroundProductContext,
-  SendPlaygroundGeminiMessageInput,
   SendPlaygroundMessageInput,
 } from '@/services/playground/types';
 
@@ -74,9 +74,10 @@ function PlaygroundChat({
   const [quickOptions, setQuickOptions] = useState<PlaygroundQuickOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
-  const [isCustomerMessageSaved, setIsCustomerMessageSaved] = useState(false);
   const [error, setError] = useState('');
   const [interactionError, setInteractionError] = useState('');
+
+  const messagesRef = useAutoScroll<HTMLDivElement>(messages);
 
   useEffect(() => {
     let cancelled = false;
@@ -195,7 +196,6 @@ function PlaygroundChat({
 
     setInteractionError('');
     setIsSending(true);
-    setIsCustomerMessageSaved(false);
 
     const optimisticMessage: ChatMessage = {
       author: 'customer',
@@ -204,18 +204,7 @@ function PlaygroundChat({
       status: 'SENDING',
     };
 
-    const pendingReplyMessage: ChatMessage = {
-      author: 'contact',
-      text: 'Preparing Gemini response...',
-      time: formatChatTime(),
-      status: 'PENDING',
-    };
-
-    setMessages((current) => [
-      ...current,
-      optimisticMessage,
-      pendingReplyMessage,
-    ]);
+    setMessages((current) => [...current, optimisticMessage]);
 
     try {
       const savedConversationId = await onSendCustomerMessage({
@@ -225,34 +214,21 @@ function PlaygroundChat({
       });
 
       setConversationId(savedConversationId);
-      setIsCustomerMessageSaved(true);
       setQuickOptions([]);
 
       setMessages((current) =>
-        current.map((message) => {
-          if (message === optimisticMessage) {
-            return {
-              ...message,
-              status: 'SENT',
-            };
-          }
-
-          if (message === pendingReplyMessage) {
-            return {
-              ...message,
-              text: 'AI is replying...',
-              status: 'REPLYING',
-            };
-          }
-
-          return message;
-        }),
+        current.map((message) =>
+          message === optimisticMessage
+            ? { ...message, status: 'SENT' }
+            : message,
+        ),
       );
     } catch (sendError: unknown) {
       setMessages((current) =>
-        current.filter(
-          (message) =>
-            message !== optimisticMessage && message !== pendingReplyMessage,
+        current.map((message) =>
+          message === optimisticMessage
+            ? { ...message, status: 'FAILED' }
+            : message,
         ),
       );
 
@@ -267,21 +243,33 @@ function PlaygroundChat({
     }
 
     try {
-      const response = await onSendGeminiMessage({
+      const geminiRequest = onSendGeminiMessage({
         productId,
         conversationId,
         content,
       });
 
+      const pendingReplyMessage: ChatMessage = {
+        author: 'contact',
+        text: '',
+        time: formatChatTime(),
+        loading: true,
+      };
+
+      setMessages((current) => [...current, pendingReplyMessage]);
+
+      const response = await geminiRequest;
+
       const generationFailed = response === FALLBACK_GEMINI_RESPONSE;
 
       setMessages((current) =>
         current.map((message) =>
-          message.status === 'REPLYING'
+          message.loading
             ? {
                 ...message,
                 text: response,
-                status: generationFailed ? 'FAILED' : 'COMPLETED',
+                loading: false,
+                status: generationFailed ? 'FAILED' : undefined,
               }
             : message,
         ),
@@ -297,10 +285,11 @@ function PlaygroundChat({
     } catch (sendError: unknown) {
       setMessages((current) =>
         current.map((message) =>
-          message.status === 'REPLYING'
+          message.loading
             ? {
                 ...message,
                 text: 'Unable to generate a response. Please try again.',
+                loading: false,
                 status: 'FAILED',
               }
             : message,
@@ -316,7 +305,6 @@ function PlaygroundChat({
       return true;
     } finally {
       setIsSending(false);
-      setIsCustomerMessageSaved(false);
     }
   };
 
@@ -420,6 +408,7 @@ function PlaygroundChat({
             icon={<Building2 size={19} aria-hidden="true" />}
             notice={`Inquiry about ${product.name}`}
             messages={messages}
+            messagesRef={messagesRef}
             className="min-h-128 flex-1"
             quickQuestions={isSending ? [] : quickQuestions}
             onQuickQuestionSelect={handleQuickQuestionSelect}
@@ -430,18 +419,11 @@ function PlaygroundChat({
                   onSendMessage={handleSendMessage}
                 />
                 {(interactionError ||
-                  isSending ||
-                  quickQuestions.length === 0) && (
+                  (!isSending && quickQuestions.length === 0)) && (
                   <div className="px-4 pb-3 text-center text-xs text-text-secondary sm:px-5">
                     {interactionError ? (
                       <p role="alert" className="text-feedback-danger-strong">
                         {interactionError}
-                      </p>
-                    ) : isSending ? (
-                      <p>
-                        {isCustomerMessageSaved
-                          ? 'Message sent. AI is replying...'
-                          : 'Sending message...'}
                       </p>
                     ) : (
                       <p>No more suggested questions are available.</p>
