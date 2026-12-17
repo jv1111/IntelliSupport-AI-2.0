@@ -8,6 +8,8 @@ import {
 } from './infrastructure/test-fixtures.js';
 import { BotManagerService } from '../src/modules/bot-manager/bot-manager.service.js';
 import { ConversationsService } from '../src/modules/conversations/conversations.service.js';
+import { GeminiService } from '../src/modules/gemini/gemini.service.js';
+import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js';
 import { ProductsService } from '../src/modules/products/products.service.js';
 import { PlaygroundMessageSource } from '../src/modules/playground/dto/playground-message.input.js';
 import { PlaygroundService } from '../src/modules/playground/playground.service.js';
@@ -17,10 +19,15 @@ describe('PlaygroundService', () => {
   const botManagerService = new BotManagerService(prisma);
   const conversationsService = new ConversationsService(prisma);
 
+  const geminiService = new GeminiService();
+  const knowledgeService = new KnowledgeService(prisma);
+
   const service = new PlaygroundService(
     productsService,
     botManagerService,
     conversationsService,
+    geminiService,
+    knowledgeService,
   );
 
   async function enableInstantChatReply(storeId: string): Promise<void> {
@@ -101,7 +108,7 @@ describe('PlaygroundService', () => {
       });
 
       expect(result.conversation.messages).toHaveLength(1);
-      expect(result.conversation.messages[0]).toMatchObject({
+      expect(result.conversation.messages?.[0]).toMatchObject({
         content:
           'Hi there! Thanks for your interest in CloudScale. What would you like to know?',
       });
@@ -150,7 +157,7 @@ describe('PlaygroundService', () => {
 
       expect(result.botMessages).toEqual([]);
       expect(result.conversation.messages).toHaveLength(1);
-      expect(result.conversation.messages[0]?.content).toContain(
+      expect(result.conversation.messages?.[0]?.content).toContain(
         'Thanks for your interest in CloudScale.',
       );
     });

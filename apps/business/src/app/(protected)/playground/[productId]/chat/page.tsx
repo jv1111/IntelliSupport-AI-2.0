@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Building2 } from 'lucide-react';
+import { ArrowLeft, Building2, RotateCcw } from 'lucide-react';
 
 import {
   Button,
@@ -16,6 +16,7 @@ import {
 
 import { BusinessHeader } from '@/components/shared/business-header';
 import {
+  deletePlaygroundConversation,
   getPlaygroundProductContext,
   sendPlaygroundCustomerMessage,
   sendPlaygroundGeminiMessage,
@@ -42,6 +43,7 @@ export default function PlaygroundChatPage() {
     <PlaygroundChat
       key={productId}
       productId={productId}
+      onDeleteConversation={deletePlaygroundConversation}
       onGetProductContext={getPlaygroundProductContext}
       onSendBotManagerMessage={sendPlaygroundMessage}
       onSendCustomerMessage={sendPlaygroundCustomerMessage}
@@ -52,6 +54,7 @@ export default function PlaygroundChatPage() {
 
 type PlaygroundChatProps = {
   productId: string;
+  onDeleteConversation: typeof deletePlaygroundConversation;
   onGetProductContext: typeof getPlaygroundProductContext;
   onSendBotManagerMessage: typeof sendPlaygroundMessage;
   onSendCustomerMessage: typeof sendPlaygroundCustomerMessage;
@@ -60,6 +63,7 @@ type PlaygroundChatProps = {
 
 function PlaygroundChat({
   productId,
+  onDeleteConversation,
   onGetProductContext,
   onSendBotManagerMessage,
   onSendCustomerMessage,
@@ -74,10 +78,41 @@ function PlaygroundChat({
   const [quickOptions, setQuickOptions] = useState<PlaygroundQuickOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isRestarting, setIsRestarting] = useState(false);
   const [error, setError] = useState('');
   const [interactionError, setInteractionError] = useState('');
 
   const messagesRef = useAutoScroll<HTMLDivElement>(messages);
+
+  const isBusy = isSending || isRestarting;
+
+  const applyProductContext = useCallback(
+    (context: PlaygroundProductContext) => {
+      setProductContext(context);
+      setConversationId(context.conversation.id);
+      setMessages(
+        (context.conversation.messages ?? []).map((message) => ({
+          author: message.senderType === 'CUSTOMER' ? 'customer' : 'contact',
+          text: message.content,
+          time: new Date(message.createdAt).toLocaleTimeString([], {
+            hour: 'numeric',
+            minute: '2-digit',
+          }),
+          ...(message.senderType === 'CUSTOMER'
+            ? { status: 'SENT' as const }
+            : {}),
+        })),
+      );
+      setQuickOptions(
+        context.botMessages.map(({ id, question, type }) => ({
+          id,
+          label: question,
+          type,
+        })),
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -86,28 +121,7 @@ function PlaygroundChat({
       .then((context) => {
         if (cancelled) return;
 
-        setProductContext(context);
-        setConversationId(context.conversation.id);
-        setMessages(
-          (context.conversation.messages ?? []).map((message) => ({
-            author: message.senderType === 'CUSTOMER' ? 'customer' : 'contact',
-            text: message.content,
-            time: new Date(message.createdAt).toLocaleTimeString([], {
-              hour: 'numeric',
-              minute: '2-digit',
-            }),
-            ...(message.senderType === 'CUSTOMER'
-              ? { status: 'SENT' as const }
-              : {}),
-          })),
-        );
-        setQuickOptions(
-          context.botMessages.map(({ id, question, type }) => ({
-            id,
-            label: question,
-            type,
-          })),
-        );
+        applyProductContext(context);
       })
       .catch((loadError: unknown) => {
         if (!cancelled) {
@@ -127,10 +141,33 @@ function PlaygroundChat({
     return () => {
       cancelled = true;
     };
-  }, [onGetProductContext, productId]);
+  }, [applyProductContext, onGetProductContext, productId]);
 
   const handleBack = () => {
     router.push('/playground');
+  };
+
+  const handleRestart = async () => {
+    if (isBusy) return;
+
+    setInteractionError('');
+    setIsRestarting(true);
+
+    try {
+      await onDeleteConversation(productId);
+
+      const context = await onGetProductContext(productId);
+
+      applyProductContext(context);
+    } catch (restartError: unknown) {
+      setInteractionError(
+        restartError instanceof Error
+          ? restartError.message
+          : 'Unable to restart the conversation. Please try again.',
+      );
+    } finally {
+      setIsRestarting(false);
+    }
   };
 
   const handleQuickQuestionSelect = async (id: string) => {
@@ -407,19 +444,30 @@ function PlaygroundChat({
             badgeLabel="Inquiry"
             icon={<Building2 size={19} aria-hidden="true" />}
             notice={`Inquiry about ${product.name}`}
+            headerAction={
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<RotateCcw size={14} />}
+                disabled={isBusy}
+                onClick={handleRestart}
+              >
+                Restart
+              </Button>
+            }
             messages={messages}
             messagesRef={messagesRef}
             className="min-h-128 flex-1"
-            quickQuestions={isSending ? [] : quickQuestions}
+            quickQuestions={isBusy ? [] : quickQuestions}
             onQuickQuestionSelect={handleQuickQuestionSelect}
             footer={
               <div>
                 <ChatMessageInput
-                  disabled={isSending}
+                  disabled={isBusy}
                   onSendMessage={handleSendMessage}
                 />
                 {(interactionError ||
-                  (!isSending && quickQuestions.length === 0)) && (
+                  (!isBusy && quickQuestions.length === 0)) && (
                   <div className="px-4 pb-3 text-center text-xs text-text-secondary sm:px-5">
                     {interactionError ? (
                       <p role="alert" className="text-feedback-danger-strong">

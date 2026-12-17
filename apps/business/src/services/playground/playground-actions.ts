@@ -27,6 +27,10 @@ interface PlaygroundGeminiMessageData {
   sendPlaygroundGeminiMessage: string;
 }
 
+interface PlaygroundDeleteConversationData {
+  deletePlaygroundConversation: boolean;
+}
+
 export async function getPlaygroundProducts() {
   return getBusinessProducts();
 }
@@ -151,4 +155,24 @@ export async function sendPlaygroundCustomerMessage(
   }
 
   return result.data.sendPlaygroundCustomerMessage;
+}
+
+export async function deletePlaygroundConversation(
+  productId: string,
+): Promise<boolean> {
+  const result = await requestBusinessGraphQL<
+    PlaygroundDeleteConversationData,
+    { productId: string }
+  >(
+    `mutation DeletePlaygroundConversation($productId: String!) {
+      deletePlaygroundConversation(productId: $productId)
+    }`,
+    { productId },
+  );
+
+  if (!result.success) {
+    throw new Error(result.message);
+  }
+
+  return result.data.deletePlaygroundConversation;
 }

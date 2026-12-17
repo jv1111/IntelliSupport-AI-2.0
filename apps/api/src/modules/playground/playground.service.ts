@@ -165,6 +165,16 @@ export class PlaygroundService {
     };
   }
 
+  async deleteConversation(
+    userBusinessId: string,
+    productId: string,
+  ): Promise<boolean> {
+    return this.conversationsService.deletePlaygroundConversation(
+      userBusinessId,
+      productId,
+    );
+  }
+
   async sendCustomerMessage(
     userBusinessId: string,
     productId: string,
@@ -189,15 +199,11 @@ export class PlaygroundService {
     content: string,
     traceId: string,
   ): Promise<string> {
-    const requestStartedAt = Date.now();
-
     const normalizedContent = content.trim();
 
     if (!normalizedContent) {
       throw new BadRequestException('Message content is required');
     }
-
-    const productStartedAt = Date.now();
 
     const product = await this.productsService.findOne(
       userBusinessId,
@@ -236,8 +242,6 @@ export class PlaygroundService {
         }),
     ]);
 
-    const promptStartedAt = Date.now();
-
     const prompt = buildProductInquiryPrompt({
       product,
       knowledgeArticles,
@@ -251,7 +255,6 @@ export class PlaygroundService {
 
     try {
       response = await this.geminiService.generateResponse(prompt, traceId);
-
     } catch (error) {
       console.error(
         `[Playground][${traceId}] Gemini generation failed after ${Date.now() - geminiStartedAt}ms`,
@@ -261,8 +264,6 @@ export class PlaygroundService {
       response =
         "AI failed to generate a message. We'll connect you to our agent shortly.";
     }
-
-    const conversationStartedAt = Date.now();
 
     await this.conversationsService.savePlaygroundBotMessage(
       userBusinessId,

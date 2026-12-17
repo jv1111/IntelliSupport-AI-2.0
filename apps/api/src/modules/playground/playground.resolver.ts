@@ -31,6 +31,16 @@ export class PlaygroundResolver {
     return this.playgroundService.getProductContext(user.id, productId);
   }
 
+  @Mutation(() => Boolean)
+  async deletePlaygroundConversation(
+    @Args('productId') productId: string,
+    @Context() context: PlaygroundGraphQLContext,
+  ): Promise<boolean> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    return this.playgroundService.deleteConversation(user.id, productId);
+  }
+
   @Mutation(() => String)
   async sendPlaygroundCustomerMessage(
     @Args('productId') productId: string,
@@ -68,16 +78,8 @@ export class PlaygroundResolver {
     const traceId = randomUUID();
     const requestStartedAt = Date.now();
 
-    console.log(`[Playground][${traceId}] Request received`);
-
     try {
-      const authenticationStartedAt = Date.now();
-
       const user = await getBusinessUser(context.req, this.sessionsService);
-
-      console.log(
-        `[Playground][${traceId}] Authentication completed in ${Date.now() - authenticationStartedAt}ms`,
-      );
 
       const response = await this.playgroundService.sendGeminiMessage(
         user.id,
@@ -85,10 +87,6 @@ export class PlaygroundResolver {
         conversationId,
         content,
         traceId,
-      );
-
-      console.log(
-        `[Playground][${traceId}] Resolver completed in ${Date.now() - requestStartedAt}ms`,
       );
 
       return response;

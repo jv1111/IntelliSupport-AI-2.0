@@ -492,6 +492,23 @@ export class ConversationsService {
     });
   }
 
+  async deletePlaygroundConversation(
+    userBusinessId: string,
+    productId: string,
+  ): Promise<boolean> {
+    const storeId = await this.getStoreId(userBusinessId);
+
+    const result = await this.prisma.conversation.deleteMany({
+      where: {
+        storeId,
+        productId,
+        playgroundKey: this.getPlaygroundKey(storeId, productId),
+      },
+    });
+
+    return result.count > 0;
+  }
+
   private getPlaygroundKey(storeId: string, productId: string): string {
     return `playground:${storeId}:${productId}`;
   }
