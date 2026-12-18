@@ -4,11 +4,15 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { signUpSchema } from '@intellisupport/validations/auth';
+import {
+  changePasswordSchema,
+  signUpSchema,
+} from '@intellisupport/validations/auth';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUser } from './models/auth-user.model.js';
 import type { RegisterInput } from './dto/register.input.js';
+import type { UpdatePasswordInput } from './dto/update-password.input.js';
 import type { LoginInput } from './dto/login.input.js';
 import { PasswordService } from './services/password.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
@@ -126,5 +130,48 @@ export class AuthService {
       sessionToken,
       expiresAt,
     };
+  }
+
+  async updatePassword(
+    userBusinessId: string,
+    input: UpdatePasswordInput,
+  ): Promise<boolean> {
+    const validation = changePasswordSchema.safeParse({
+      currentPassword: input.currentPassword,
+      newPassword: input.newPassword,
+      confirmPassword: input.newPassword,
+    });
+
+    if (!validation.success) {
+      throw new BadRequestException(
+        validation.error.issues.map((issue) => issue.message),
+      );
+    }
+
+    const { currentPassword, newPassword } = validation.data;
+
+    const user = await this.prisma.userBusiness.findUnique({
+      where: { id: userBusinessId },
+      select: { passwordHash: true },
+    });
+
+    if (
+      !user?.passwordHash ||
+      !(await this.passwordService.verifyPassword(
+        currentPassword,
+        user.passwordHash,
+      ))
+    ) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    const passwordHash = await this.passwordService.hashPassword(newPassword);
+
+    await this.prisma.userBusiness.update({
+      where: { id: userBusinessId },
+      data: { passwordHash },
+    });
+
+    return true;
   }
 }

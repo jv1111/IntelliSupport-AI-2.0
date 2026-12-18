@@ -3,10 +3,12 @@ import type { Request, Response } from 'express';
 import { AuthUser } from './models/auth-user.model.js';
 import { AuthService } from './auth.service.js';
 import { RegisterInput } from './dto/register.input.js';
+import { UpdatePasswordInput } from './dto/update-password.input.js';
 import { LoginInput } from './dto/login.input.js';
 import { LoginResult } from './models/login-result.model.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { getSessionToken, SESSION_COOKIE_NAME } from './session-cookie.js';
+import { getBusinessUser } from './business-session.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -68,6 +70,26 @@ export class AuthResolver {
     }
 
     return user;
+  }
+
+  @Mutation(() => Boolean)
+  async updateMyPassword(
+    @Args('input') input: UpdatePasswordInput,
+    @Context() context: AuthGraphQLContext,
+  ): Promise<boolean> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+    return this.authService.updatePassword(user.id, input);
+  }
+
+  @Mutation(() => Boolean)
+  async logoutAll(@Context() context: AuthGraphQLContext): Promise<boolean> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    await this.sessionsService.revokeAllForBusiness(user.id);
+
+    context.res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+
+    return true;
   }
 
   @Mutation(() => Boolean)

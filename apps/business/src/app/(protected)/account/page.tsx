@@ -1,14 +1,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Mail, Smartphone } from 'lucide-react';
 
-import { Button, Card, VerificationCodeModal } from '@intellisupport/ui';
+import {
+  Button,
+  Card,
+  ConfirmationModal,
+  VerificationCodeModal,
+} from '@intellisupport/ui';
 import { ChangePasswordForm } from '@/components/account/change-password-form';
 import { EmailAddressesCard } from '@/components/account/email-addresses-card';
 import { PhoneNumberForm } from '@/components/account/phone-number-form';
 import { StoreInformationForm } from '@/components/account/store-information-form';
 import { BusinessHeader } from '@/components/shared/business-header';
+import { logoutAllBusinessSessions } from '@/services/auth/logout-all-business';
+import { updateBusinessPassword } from '@/services/auth/update-business-password';
 import { getMyStore, updateMyStore } from '@/services/store/store-actions';
 import type { StoreInformation } from '@/services/store/types';
 import {
@@ -25,6 +33,7 @@ interface VerificationTarget {
 }
 
 export default function AccountPage() {
+  const router = useRouter();
   const [store, setStore] = useState<StoreInformation | null>(null);
   const [initialStore, setInitialStore] = useState<StoreInformation | null>(
     null,
@@ -34,6 +43,9 @@ export default function AccountPage() {
   const [emails, setEmails] = useState(accountEmails);
   const [phones, setPhones] = useState(accountPhones);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isPasswordConfirmationOpen, setIsPasswordConfirmationOpen] =
+    useState(false);
+  const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
   const [verificationTarget, setVerificationTarget] =
     useState<VerificationTarget | null>(null);
 
@@ -184,16 +196,31 @@ export default function AccountPage() {
     setNotice('Phone number deleted in this preview.');
   };
 
-  const handleUpdatePassword = (
+  const handleUpdatePassword = async (
     currentPassword: string,
     newPassword: string,
-  ) => {
-    if (!currentPassword || !newPassword) {
-      setNotice('Enter your current and new password before updating.');
-      return;
-    }
+  ): Promise<void> => {
+    await updateBusinessPassword(currentPassword, newPassword);
+    setNotice('Password updated successfully.');
+    setIsPasswordConfirmationOpen(true);
+  };
 
-    setNotice('Password updates are ready to connect to the account API.');
+  const handleLogoutAll = async () => {
+    setIsLoggingOutAll(true);
+
+    try {
+      await logoutAllBusinessSessions();
+      setIsPasswordConfirmationOpen(false);
+      router.replace('/auth');
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'Unable to log out of all devices. Please try again.',
+      );
+    } finally {
+      setIsLoggingOutAll(false);
+    }
   };
 
   const handleSaveAll = () => {
@@ -329,6 +356,19 @@ export default function AccountPage() {
           Cancel
         </Button>
       </footer>
+      <ConfirmationModal
+        open={isPasswordConfirmationOpen}
+        title="Password updated"
+        description="Your password has been changed. You can end every active session, including this device, or keep this device logged in."
+        confirmLabel={
+          isLoggingOutAll ? 'Logging out...' : 'Log out all devices'
+        }
+        cancelLabel="Keep me logged in"
+        variant="danger"
+        isLoading={isLoggingOutAll}
+        onConfirm={handleLogoutAll}
+        onClose={() => setIsPasswordConfirmationOpen(false)}
+      />
       <VerificationCodeModal
         open={verificationTarget !== null}
         title={verificationContent.title}

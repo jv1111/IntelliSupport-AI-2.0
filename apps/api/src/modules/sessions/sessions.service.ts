@@ -97,6 +97,12 @@ export class SessionsService {
     });
   }
 
+  async revokeAllForBusiness(userBusinessId: string): Promise<void> {
+    await this.prisma.session.deleteMany({
+      where: { userBusinessId },
+    });
+  }
+
   private hashToken(sessionToken: string): string {
     return createHash('sha256').update(sessionToken).digest('hex');
   }
