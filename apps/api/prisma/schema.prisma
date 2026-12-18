@@ -32,6 +32,7 @@ model UserBusiness {
   id           String    @id @default(cuid())
   username     String?   @unique
   passwordHash String?   @map("password_hash")
+  createdAt    DateTime  @default(now()) @map("created_at")
   sessions     Session[]
   store        Store?
 
@@ -41,6 +42,8 @@ model UserBusiness {
 model Store {
   id                     String                  @id @default(cuid())
   name                   String                  @unique
+  description            String                  @default("Welcome to our store! We offer quality products and services with a focus on customer satisfaction.") @db.Text
+  slug                   String                  @unique
   userBusinessId         String                  @unique @map("user_business_id")
   userBusiness           UserBusiness            @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
   products               Product[]

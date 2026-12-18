@@ -13,8 +13,6 @@ export class GeminiService {
     prompt: string,
     traceId: string = randomUUID(),
   ): Promise<string> {
-    const generationStartedAt = Date.now();
-
     const normalizedPrompt = prompt.trim();
 
     if (!normalizedPrompt) {
@@ -37,7 +35,6 @@ export class GeminiService {
 
     const ai = new GoogleGenAI({ apiKey });
 
-    const delayStartedAt = Date.now();
     await temporary_delay();
 
     const apiStartedAt = Date.now();

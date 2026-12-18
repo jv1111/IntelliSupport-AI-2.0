@@ -13,6 +13,8 @@ import {
 
 import { BusinessHeader } from '@/components/shared/business-header';
 import { getPlaygroundProducts } from '@/services/playground/playground-actions';
+import { getMyStore } from '@/services/store/store-actions';
+import type { StoreInformation } from '@/services/store/types';
 import type { BusinessProduct } from '@/services/products/types';
 
 const phpFormatter = new Intl.NumberFormat('en-PH', {
@@ -24,9 +26,12 @@ export default function PlaygroundPage() {
   const router = useRouter();
 
   const [products, setProducts] = useState<BusinessProduct[]>([]);
+  const [store, setStore] = useState<StoreInformation | null>(null);
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isStoreLoading, setIsStoreLoading] = useState(true);
   const [error, setError] = useState('');
+  const [storeError, setStoreError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +54,27 @@ export default function PlaygroundPage() {
       .finally(() => {
         if (!cancelled) {
           setIsLoading(false);
+        }
+      });
+
+    getMyStore()
+      .then((result) => {
+        if (!cancelled) {
+          setStore(result);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setStoreError(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load store information.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsStoreLoading(false);
         }
       });
 
@@ -107,12 +133,17 @@ export default function PlaygroundPage() {
             </Badge>
 
             <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl">
-              Explore Your Storefront
+              {store?.name ||
+                (isStoreLoading
+                  ? 'Loading store...'
+                  : 'Store name unavailable')}
             </h1>
 
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/80 sm:text-base">
-              Preview how your products and services appear to customers in the
-              IntelliSupport storefront.
+              {store?.description ||
+                (isStoreLoading
+                  ? 'Loading store description...'
+                  : storeError || 'Store description unavailable.')}
             </p>
           </section>
 

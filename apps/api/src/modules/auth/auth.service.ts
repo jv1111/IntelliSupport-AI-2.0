@@ -12,6 +12,7 @@ import type { RegisterInput } from './dto/register.input.js';
 import type { LoginInput } from './dto/login.input.js';
 import { PasswordService } from './services/password.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
+import { StoreService } from '../store/store.service.js';
 
 export interface AuthenticatedLogin {
   user: AuthUser;
@@ -25,6 +26,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessionsService: SessionsService,
     private readonly passwordService: PasswordService,
+    private readonly storeService: StoreService,
   ) {}
 
   async register(input: RegisterInput): Promise<AuthUser> {
@@ -40,16 +42,21 @@ export class AuthService {
     const passwordHash = await this.passwordService.hashPassword(password);
 
     try {
-      const user = await this.prisma.userBusiness.create({
-        data: {
-          username,
-          passwordHash,
-          store: {
-            create: {
-              name: storeName,
-            },
+      const user = await this.prisma.$transaction(async (transaction) => {
+        const createdUser = await transaction.userBusiness.create({
+          data: {
+            username,
+            passwordHash,
           },
-        },
+        });
+
+        await this.storeService.createForBusiness(
+          createdUser.id,
+          storeName,
+          transaction,
+        );
+
+        return createdUser;
       });
 
       return {
@@ -65,7 +72,9 @@ export class AuthService {
         const targets = Array.isArray(target) ? target : [target];
         const isStoreNameConflict = targets.some((field) => {
           const value = String(field).toLowerCase();
-          return value === 'name' || value.includes('store_name');
+          return (
+            value === 'name' || value === 'slug' || value.includes('store_name')
+          );
         });
 
         throw new ConflictException(

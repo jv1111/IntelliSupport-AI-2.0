@@ -12,7 +12,10 @@ export interface StoreInformationFormProps {
   storeName: string;
   storeUrl: string;
   description: string;
-  onUpdateStoreInformation: (storeName: string, description: string) => void;
+  onUpdateStoreInformation: (
+    storeName: string,
+    description: string,
+  ) => Promise<void>;
 }
 
 export function StoreInformationForm({
@@ -25,16 +28,35 @@ export function StoreInformationForm({
 }: StoreInformationFormProps) {
   const [storeNameDraft, setStoreNameDraft] = useState(storeName);
   const [descriptionDraft, setDescriptionDraft] = useState(description);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     const updatedStoreName = storeNameDraft.trim();
     const updatedDescription = descriptionDraft.trim();
 
-    if (updatedStoreName && updatedDescription) {
-      onUpdateStoreInformation(updatedStoreName, updatedDescription);
+    if (!updatedStoreName || !updatedDescription || isSaving) {
+      return;
+    }
+
+    setIsSaving(true);
+    setError('');
+
+    try {
+      await onUpdateStoreInformation(updatedStoreName, updatedDescription);
+
       setStoreNameDraft(updatedStoreName);
       setDescriptionDraft(updatedDescription);
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : 'Unable to update store information. Please try again.',
+      );
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -93,9 +115,16 @@ export function StoreInformationForm({
             containerClassName="sm:col-span-2"
           />
         </div>
+
+        {error ? (
+          <p role="alert" className="text-sm text-feedback-danger-strong">
+            {error}
+          </p>
+        ) : null}
+
         <div className="flex justify-end">
-          <Button type="submit" size="sm">
-            Update Store Settings
+          <Button type="submit" size="sm" disabled={isSaving}>
+            {isSaving ? 'Updating...' : 'Update Store Settings'}
           </Button>
         </div>
       </form>

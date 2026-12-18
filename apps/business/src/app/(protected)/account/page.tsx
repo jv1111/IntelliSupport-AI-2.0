@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Mail, Smartphone } from 'lucide-react';
 
 import { Button, Card, VerificationCodeModal } from '@intellisupport/ui';
@@ -9,15 +9,12 @@ import { EmailAddressesCard } from '@/components/account/email-addresses-card';
 import { PhoneNumberForm } from '@/components/account/phone-number-form';
 import { StoreInformationForm } from '@/components/account/store-information-form';
 import { BusinessHeader } from '@/components/shared/business-header';
+import { getMyStore, updateMyStore } from '@/services/store/store-actions';
+import type { StoreInformation } from '@/services/store/types';
 import {
   accountCountryPrefix,
-  accountCreatedAt,
   accountEmails,
   accountPhones,
-  accountStoreDescription,
-  accountStoreName,
-  accountStoreUrl,
-  accountUsername,
   type AccountEmail,
   type AccountPhone,
 } from '@/sample/account';
@@ -28,10 +25,11 @@ interface VerificationTarget {
 }
 
 export default function AccountPage() {
-  const [storeName, setStoreName] = useState(accountStoreName);
-  const [storeDescription, setStoreDescription] = useState(
-    accountStoreDescription,
+  const [store, setStore] = useState<StoreInformation | null>(null);
+  const [initialStore, setInitialStore] = useState<StoreInformation | null>(
+    null,
   );
+  const [isStoreLoading, setIsStoreLoading] = useState(true);
   const [resetKey, setResetKey] = useState(0);
   const [emails, setEmails] = useState(accountEmails);
   const [phones, setPhones] = useState(accountPhones);
@@ -39,13 +37,48 @@ export default function AccountPage() {
   const [verificationTarget, setVerificationTarget] =
     useState<VerificationTarget | null>(null);
 
-  const handleUpdateStoreInformation = (
+  useEffect(() => {
+    let cancelled = false;
+
+    getMyStore()
+      .then((result) => {
+        if (!cancelled) {
+          setStore(result);
+          setInitialStore(result);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setNotice(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load store information.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsStoreLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleUpdateStoreInformation = async (
     updatedStoreName: string,
     updatedDescription: string,
   ) => {
-    setStoreName(updatedStoreName);
-    setStoreDescription(updatedDescription);
-    setNotice('Store information updated in this preview.');
+    const updatedStore = await updateMyStore({
+      name: updatedStoreName,
+      description: updatedDescription,
+    });
+
+    setStore(updatedStore);
+    setInitialStore(updatedStore);
+    setNotice('Store information updated successfully.');
   };
 
   const handleAddEmail = (address: string) => {
@@ -168,8 +201,7 @@ export default function AccountPage() {
   };
 
   const handleCancel = () => {
-    setStoreName(accountStoreName);
-    setStoreDescription(accountStoreDescription);
+    setStore(initialStore);
     setEmails(accountEmails);
     setPhones(accountPhones);
     setNotice(null);
@@ -234,15 +266,37 @@ export default function AccountPage() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <StoreInformationForm
-            key={`store-${resetKey}`}
-            username={accountUsername}
-            accountCreatedAt={accountCreatedAt}
-            storeName={storeName}
-            storeUrl={accountStoreUrl}
-            description={storeDescription}
-            onUpdateStoreInformation={handleUpdateStoreInformation}
-          />
+          {isStoreLoading ? (
+            <Card variant="panel" className="p-5 md:p-6">
+              <p className="text-sm text-text-muted">
+                Loading store information...
+              </p>
+            </Card>
+          ) : store ? (
+            <StoreInformationForm
+              key={`store-${resetKey}-${store.id}`}
+              username={store.username}
+              accountCreatedAt={new Date(
+                store.accountCreatedAt,
+              ).toLocaleDateString('en-PH', {
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+              storeName={store.name}
+              storeUrl={`${store.slug}.intellisupport.com`}
+              description={store.description}
+              onUpdateStoreInformation={handleUpdateStoreInformation}
+            />
+          ) : (
+            <Card
+              variant="info"
+              className="p-5 text-sm text-feedback-danger-strong"
+              role="alert"
+            >
+              {notice ?? 'Unable to load store information.'}
+            </Card>
+          )}
           <EmailAddressesCard
             key={`email-${resetKey}`}
             emails={emails}

@@ -11,6 +11,7 @@ import { BotManagerModule } from './modules/bot-manager/bot-manager.module.js';
 import { SamplesModule } from './modules/samples/samples.module.js';
 import { PlaygroundModule } from './modules/playground/playground.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
+import { StoreModule } from './modules/store/store.module.js';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
     SamplesModule,
     PlaygroundModule,
     ConversationsModule,
+    StoreModule,
   ],
   providers: [AppResolver],
 })
