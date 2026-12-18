@@ -13,6 +13,15 @@ export async function createBusinessFixture(
   } = {},
 ) {
   const suffix = uniqueSuffix();
+  const storeName = overrides.storeName ?? `Test Store ${suffix}`;
+  const baseSlug =
+    storeName
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'store';
+  const storeSlug = `${baseSlug}-${suffix}`;
 
   return prisma.userBusiness.create({
     data: {
@@ -20,7 +29,8 @@ export async function createBusinessFixture(
       passwordHash: overrides.passwordHash ?? 'test-password-hash',
       store: {
         create: {
-          name: overrides.storeName ?? `Test Store ${suffix}`,
+          name: storeName,
+          slug: storeSlug,
         },
       },
     },

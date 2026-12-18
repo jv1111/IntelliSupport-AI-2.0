@@ -10,15 +10,15 @@ import {
   Input,
   SmallBadge,
 } from '@intellisupport/ui';
-import type { AccountEmail } from '@/sample/account';
+import type { BusinessEmail } from '@/services/business-email/types';
 
 export interface EmailAddressesCardProps {
-  emails: AccountEmail[];
-  onAddEmail: (address: string) => void;
-  onUpdateEmail: (emailId: string, address: string) => void;
-  onSetPrimaryEmail: (emailId: string) => void;
+  emails: BusinessEmail[];
+  onAddEmail: (address: string) => Promise<boolean>;
+  onUpdateEmail: (emailId: string, address: string) => Promise<boolean>;
+  onSetPrimaryEmail: (emailId: string) => Promise<boolean>;
   onVerifyEmail: (emailId: string) => void;
-  onDeleteEmail: (emailId: string) => void;
+  onDeleteEmail: (emailId: string) => Promise<boolean>;
 }
 
 const MAX_EMAILS = 3;
@@ -35,35 +35,40 @@ export function EmailAddressesCard({
   const [newEmail, setNewEmail] = useState('');
   const [editingEmailId, setEditingEmailId] = useState<string | null>(null);
   const [emailDraft, setEmailDraft] = useState('');
-  const [emailToDelete, setEmailToDelete] = useState<AccountEmail | null>(null);
+  const [emailToDelete, setEmailToDelete] = useState<BusinessEmail | null>(
+    null,
+  );
 
-  const canAddEmail = emails.length < MAX_EMAILS;
+  const activeEmailCount = emails.filter(
+    (email) => !email.replacesEmailId,
+  ).length;
 
-  const handleDeleteConfirm = () => {
-    if (emailToDelete) onDeleteEmail(emailToDelete.id);
-    setEmailToDelete(null);
+  const canAddEmail = activeEmailCount < MAX_EMAILS;
+
+  const handleDeleteConfirm = async () => {
+    if (emailToDelete && (await onDeleteEmail(emailToDelete.id))) {
+      setEmailToDelete(null);
+    }
   };
 
-  const handleAddEmail = (event: FormEvent<HTMLFormElement>) => {
+  const handleAddEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const address = newEmail.trim();
 
-    if (address) {
-      onAddEmail(address);
+    if (address && (await onAddEmail(address))) {
       setNewEmail('');
       setAddingEmail(false);
     }
   };
 
-  const handleUpdateEmail = (
+  const handleUpdateEmail = async (
     event: FormEvent<HTMLFormElement>,
     emailId: string,
   ) => {
     event.preventDefault();
     const address = emailDraft.trim();
 
-    if (address) {
-      onUpdateEmail(emailId, address);
+    if (address && (await onUpdateEmail(emailId, address))) {
       setEditingEmailId(null);
       setEmailDraft('');
     }
@@ -106,7 +111,7 @@ export function EmailAddressesCard({
                 >
                   <Input
                     type="email"
-                    label={`Update ${email.label.toLowerCase()}`}
+                    label={`Update ${email.isPrimary ? 'primary' : 'additional'} email`}
                     value={emailDraft}
                     onChange={(event) => setEmailDraft(event.target.value)}
                     containerClassName="min-w-0 flex-1"
@@ -130,28 +135,38 @@ export function EmailAddressesCard({
                 <>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-text-primary">
-                      {email.label}
+                      {email.replacesEmailId
+                        ? 'Replacement Email'
+                        : email.isPrimary
+                          ? 'Primary Email'
+                          : 'Additional Email'}
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <span className="text-sm break-all text-text-secondary">
-                        {email.address}
+                        {email.email}
                       </span>
                       <SmallBadge
-                        variant={
-                          email.status === 'verified' ? 'success' : 'warning'
-                        }
+                        variant={email.verifiedAt ? 'success' : 'warning'}
                         className="gap-1"
                       >
-                        {email.status === 'verified' ? (
+                        {email.verifiedAt ? (
                           <Check size={12} aria-hidden="true" />
                         ) : (
                           <AlertTriangle size={12} aria-hidden="true" />
                         )}
-                        {email.status === 'verified'
+                        {email.verifiedAt
                           ? 'Verified'
-                          : 'Unverified'}
+                          : email.replacesEmailId
+                            ? 'Pending Verification'
+                            : 'Unverified'}
                       </SmallBadge>
                     </div>
+                    {email.replacesEmailId && (
+                      <p className="mt-2 text-xs text-text-muted">
+                        Your current email remains active until this address is
+                        verified.
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap gap-2 sm:justify-end">
@@ -161,12 +176,12 @@ export function EmailAddressesCard({
                       size="sm"
                       onClick={() => {
                         setEditingEmailId(email.id);
-                        setEmailDraft(email.address);
+                        setEmailDraft(email.email);
                       }}
                     >
                       Change Email
                     </Button>
-                    {!email.isPrimary && (
+                    {!email.isPrimary && email.verifiedAt && (
                       <Button
                         type="button"
                         variant="outline"
@@ -176,7 +191,7 @@ export function EmailAddressesCard({
                         Set as Primary
                       </Button>
                     )}
-                    {email.status === 'unverified' && (
+                    {!email.verifiedAt && (
                       <Button
                         type="button"
                         variant="soft"
@@ -191,7 +206,7 @@ export function EmailAddressesCard({
                         type="button"
                         variant="danger-soft"
                         size="icon"
-                        aria-label={`Delete ${email.address}`}
+                        aria-label={`Delete ${email.email}`}
                         onClick={() => setEmailToDelete(email)}
                       >
                         <Trash2 size={15} aria-hidden="true" />
@@ -202,6 +217,11 @@ export function EmailAddressesCard({
               )}
             </li>
           ))}
+          {emails.length === 0 && (
+            <li className="py-4 text-sm text-text-muted">
+              No email addresses linked to this account.
+            </li>
+          )}
         </ul>
 
         {addingEmail ? (
@@ -248,7 +268,7 @@ export function EmailAddressesCard({
       </Card>
       <DeleteConfirmationModal
         open={emailToDelete !== null}
-        itemName={emailToDelete?.address ?? ''}
+        itemName={emailToDelete?.email ?? ''}
         itemType="email address"
         warningMessage="This will permanently remove this email address from your account."
         confirmLabel="Delete email"

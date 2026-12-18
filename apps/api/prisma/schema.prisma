@@ -29,14 +29,38 @@ enum ConversationMessageType {
 }
 
 model UserBusiness {
-  id           String    @id @default(cuid())
-  username     String?   @unique
-  passwordHash String?   @map("password_hash")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  sessions     Session[]
-  store        Store?
+  id             String          @id @default(cuid())
+  username       String?         @unique
+  passwordHash   String?         @map("password_hash")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  sessions       Session[]
+  store          Store?
+  businessEmails BusinessEmail[]
 
   @@map("user_business")
+}
+
+model BusinessEmail {
+  id                        String       @id @default(cuid())
+  userBusinessId            String       @map("user_business_id")
+  email                     String
+  normalizedEmail           String       @map("normalized_email")
+  isPrimary                 Boolean      @default(false) @map("is_primary")
+  verifiedAt                DateTime?    @map("verified_at")
+  verificationCodeHash      String?      @map("verification_code_hash")
+  verificationCodeExpiresAt DateTime?    @map("verification_code_expires_at")
+  verificationAttempts      Int          @default(0) @map("verification_attempts")
+  lastVerificationSentAt    DateTime?    @map("last_verification_sent_at")
+  replacesEmailId           String?      @unique(map: "business_email_replaces_email_id_key") @map("replaces_email_id")
+  replacesEmail             BusinessEmail? @relation("BusinessEmailReplacement", fields: [replacesEmailId], references: [id], onDelete: SetNull)
+  replacement               BusinessEmail? @relation("BusinessEmailReplacement")
+  createdAt                 DateTime     @default(now()) @map("created_at")
+  updatedAt                 DateTime     @updatedAt @map("updated_at")
+  userBusiness              UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+
+  @@unique([userBusinessId, normalizedEmail], map: "business_email_owner_normalized_email_key")
+  @@index([userBusinessId, createdAt], map: "business_email_user_business_id_created_at_idx")
+  @@map("business_email")
 }
 
 model Store {
@@ -50,7 +74,7 @@ model Store {
   knowledgeArticles      KnowledgeArticle[]
   botSettings            BotSetting[]
   botReplyConfigurations BotReplyConfiguration[]
-  conversations           Conversation[]
+  conversations          Conversation[]
 
   @@map("store")
 }
@@ -71,7 +95,7 @@ model Product {
   store                  Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
   knowledgeArticles      KnowledgeArticle[]
   botReplyConfigurations BotReplyConfiguration[]
-  conversations           Conversation[]
+  conversations          Conversation[]
 
   @@unique([storeId, sampleKey])
   @@index([storeId, createdAt])
@@ -160,20 +184,20 @@ model KnowledgeArticle {
 }
 
 model Conversation {
-  id                 String                    @id @default(cuid())
-  storeId            String                    @map("store_id")
-  productId          String?                   @map("product_id")
-  playgroundKey      String?                   @unique @map("playground_key")
-  status             ConversationStatus        @default(OPEN)
+  id                 String                @id @default(cuid())
+  storeId            String                @map("store_id")
+  productId          String?               @map("product_id")
+  playgroundKey      String?               @unique @map("playground_key")
+  status             ConversationStatus    @default(OPEN)
   subject            String?
-  customerName       String?                   @map("customer_name")
-  customerEmail      String?                   @map("customer_email")
-  customerExternalId String?                   @map("customer_external_id")
-  createdAt          DateTime                  @default(now()) @map("created_at")
-  updatedAt          DateTime                  @updatedAt @map("updated_at")
-  lastMessageAt      DateTime?                 @map("last_message_at")
-  store              Store                     @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  product            Product?                  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  customerName       String?               @map("customer_name")
+  customerEmail      String?               @map("customer_email")
+  customerExternalId String?               @map("customer_external_id")
+  createdAt          DateTime              @default(now()) @map("created_at")
+  updatedAt          DateTime              @updatedAt @map("updated_at")
+  lastMessageAt      DateTime?             @map("last_message_at")
+  store              Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product            Product?              @relation(fields: [productId], references: [id], onDelete: SetNull)
   messages           ConversationMessage[]
 
   @@index([storeId, lastMessageAt])
@@ -186,7 +210,7 @@ model ConversationMessage {
   id             String                  @id @default(cuid())
   conversationId String                  @map("conversation_id")
   senderType     ConversationSenderType  @map("sender_type")
-  messageType    ConversationMessageType  @map("message_type")
+  messageType    ConversationMessageType @map("message_type")
   content        String                  @db.Text
   metadata       Json?
   createdAt      DateTime                @default(now()) @map("created_at")

@@ -16,14 +16,22 @@ import { PhoneNumberForm } from '@/components/account/phone-number-form';
 import { StoreInformationForm } from '@/components/account/store-information-form';
 import { BusinessHeader } from '@/components/shared/business-header';
 import { logoutAllBusinessSessions } from '@/services/auth/logout-all-business';
+import {
+  addBusinessEmail,
+  deleteBusinessEmail,
+  getMyBusinessEmails,
+  setPrimaryBusinessEmail,
+  sendBusinessEmailVerificationCode,
+  updateBusinessEmail,
+  verifyBusinessEmail,
+} from '@/services/business-email/business-email-actions';
+import type { BusinessEmail } from '@/services/business-email/types';
 import { updateBusinessPassword } from '@/services/auth/update-business-password';
 import { getMyStore, updateMyStore } from '@/services/store/store-actions';
 import type { StoreInformation } from '@/services/store/types';
 import {
   accountCountryPrefix,
-  accountEmails,
   accountPhones,
-  type AccountEmail,
   type AccountPhone,
 } from '@/sample/account';
 
@@ -39,8 +47,9 @@ export default function AccountPage() {
     null,
   );
   const [isStoreLoading, setIsStoreLoading] = useState(true);
+  const [isEmailLoading, setIsEmailLoading] = useState(true);
   const [resetKey, setResetKey] = useState(0);
-  const [emails, setEmails] = useState(accountEmails);
+  const [emails, setEmails] = useState<BusinessEmail[]>([]);
   const [phones, setPhones] = useState(accountPhones);
   const [notice, setNotice] = useState<string | null>(null);
   const [isPasswordConfirmationOpen, setIsPasswordConfirmationOpen] =
@@ -48,6 +57,10 @@ export default function AccountPage() {
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
   const [verificationTarget, setVerificationTarget] =
     useState<VerificationTarget | null>(null);
+  const [verificationError, setVerificationError] = useState<string | null>(
+    null,
+  );
+  const [isVerificationLoading, setIsVerificationLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +92,35 @@ export default function AccountPage() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    getMyBusinessEmails()
+      .then((result) => {
+        if (!cancelled) {
+          setEmails(result);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setNotice(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load email addresses.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsEmailLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleUpdateStoreInformation = async (
     updatedStoreName: string,
     updatedDescription: string,
@@ -93,55 +135,109 @@ export default function AccountPage() {
     setNotice('Store information updated successfully.');
   };
 
-  const handleAddEmail = (address: string) => {
-    const email: AccountEmail = {
-      id: `email-${Date.now()}`,
-      label: 'Additional Email',
-      address,
-      isPrimary: false,
-      status: 'unverified',
-    };
-
-    setEmails((currentEmails) => [...currentEmails, email]);
-    setNotice('Email address added in this preview.');
+  const handleAddEmail = async (address: string): Promise<boolean> => {
+    try {
+      const email = await addBusinessEmail({ email: address });
+      setEmails((currentEmails) => [...currentEmails, email]);
+      setNotice('Email address added successfully.');
+      return true;
+    } catch (requestError: unknown) {
+      setNotice(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to add email address.',
+      );
+      return false;
+    }
   };
 
-  const handleUpdateEmail = (emailId: string, address: string) => {
-    setEmails((currentEmails) =>
-      currentEmails.map((email) =>
-        email.id === emailId
-          ? { ...email, address, status: 'unverified' }
-          : email,
-      ),
-    );
-    setNotice('Email address updated in this preview.');
+  const handleUpdateEmail = async (
+    emailId: string,
+    address: string,
+  ): Promise<boolean> => {
+    try {
+      const updatedEmail = await updateBusinessEmail(emailId, {
+        email: address,
+      });
+
+      setEmails(await getMyBusinessEmails());
+      setNotice(
+        updatedEmail.replacesEmailId
+          ? 'Replacement email saved. Verify the new address to replace the current one.'
+          : 'Email address updated successfully.',
+      );
+      return true;
+    } catch (requestError: unknown) {
+      setNotice(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to update email address.',
+      );
+      return false;
+    }
   };
 
-  const handleSetPrimaryEmail = (emailId: string) => {
-    setEmails((currentEmails) =>
-      currentEmails.map((email) => ({
-        ...email,
-        isPrimary: email.id === emailId,
-        label:
-          email.id === emailId
-            ? 'Primary Email'
-            : email.label === 'Primary Email'
-              ? 'Additional Email'
-              : email.label,
-      })),
-    );
-    setNotice('Primary email updated in this preview.');
+  const handleSetPrimaryEmail = async (emailId: string): Promise<boolean> => {
+    try {
+      const updatedEmail = await setPrimaryBusinessEmail(emailId);
+
+      setEmails((currentEmails) =>
+        currentEmails.map((email) => ({
+          ...email,
+          isPrimary: email.id === updatedEmail.id,
+        })),
+      );
+      setNotice('Primary email updated successfully.');
+      return true;
+    } catch (requestError: unknown) {
+      setNotice(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to update primary email.',
+      );
+      return false;
+    }
   };
 
-  const handleVerifyEmail = (emailId: string) => {
+  const handleDeleteEmail = async (emailId: string): Promise<boolean> => {
+    try {
+      await deleteBusinessEmail(emailId);
+      setEmails(await getMyBusinessEmails());
+      setNotice('Email address deleted successfully.');
+      return true;
+    } catch (requestError: unknown) {
+      setNotice(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to delete email address.',
+      );
+      return false;
+    }
+  };
+
+  const handleVerifyEmail = async (emailId: string) => {
     setVerificationTarget({ type: 'email', id: emailId });
-  };
+    setVerificationError(null);
+    setNotice(null);
+    setIsVerificationLoading(true);
 
-  const handleDeleteEmail = (emailId: string) => {
-    setEmails((currentEmails) =>
-      currentEmails.filter((email) => email.id !== emailId),
-    );
-    setNotice('Email address deleted in this preview.');
+    try {
+      const sent = await sendBusinessEmailVerificationCode(emailId);
+
+      if (!sent) {
+        throw new Error('Unable to generate verification code.');
+      }
+
+      setNotice('Verification code generated. Check the backend console.');
+    } catch (requestError: unknown) {
+      setVerificationError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to send verification code.',
+      );
+    } finally {
+      setIsVerificationLoading(false);
+    }
   };
 
   const handleAddPhoneNumber = (number: string) => {
@@ -172,21 +268,72 @@ export default function AccountPage() {
 
   const handleCloseVerification = () => {
     setVerificationTarget(null);
+    setVerificationError(null);
   };
 
-  const handleSubmitVerificationCode = () => {
-    const isEmail = verificationTarget?.type === 'email';
+  const handleSubmitVerificationCode = async (code: string) => {
+    if (!verificationTarget) return;
 
-    setVerificationTarget(null);
-    setNotice(
-      isEmail
-        ? 'Email verification is not connected yet. The address remains unverified.'
-        : 'SMS verification is not connected yet. The number remains unverified.',
-    );
+    if (verificationTarget.type === 'phone') {
+      setVerificationTarget(null);
+      setNotice(
+        'SMS verification is not connected yet. The number remains unverified.',
+      );
+      return;
+    }
+
+    setVerificationError(null);
+    setIsVerificationLoading(true);
+
+    try {
+      await verifyBusinessEmail(verificationTarget.id, code);
+      setEmails(await getMyBusinessEmails());
+
+      setNotice('Email address verified successfully.');
+      setVerificationTarget(null);
+    } catch (requestError: unknown) {
+      setVerificationError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to verify email address.',
+      );
+    } finally {
+      setIsVerificationLoading(false);
+    }
   };
 
-  const handleResendVerificationCode = () => {
-    setNotice('Resending verification codes is not connected yet.');
+  const handleResendVerificationCode = async () => {
+    if (!verificationTarget) return;
+
+    if (verificationTarget.type === 'phone') {
+      setNotice('Resending verification codes is not connected yet.');
+      return;
+    }
+
+    setVerificationError(null);
+    setIsVerificationLoading(true);
+
+    try {
+      const sent = await sendBusinessEmailVerificationCode(
+        verificationTarget.id,
+      );
+
+      if (!sent) {
+        throw new Error('Unable to generate verification code.');
+      }
+
+      setNotice(
+        'A new verification code was generated. Check the backend console.',
+      );
+    } catch (requestError: unknown) {
+      setVerificationError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to resend verification code.',
+      );
+    } finally {
+      setIsVerificationLoading(false);
+    }
   };
 
   const handleDeletePhoneNumber = (phoneId: string) => {
@@ -229,7 +376,6 @@ export default function AccountPage() {
 
   const handleCancel = () => {
     setStore(initialStore);
-    setEmails(accountEmails);
     setPhones(accountPhones);
     setNotice(null);
     setResetKey((currentKey) => currentKey + 1);
@@ -249,7 +395,7 @@ export default function AccountPage() {
       ? {
           title: 'Verify Email Address',
           icon: <Mail size={22} aria-hidden="true" />,
-          description: `Enter the 6-digit code sent to ${verifyingEmail?.address ?? 'your email'}`,
+          description: `Enter the 6-digit code sent to ${verifyingEmail?.email ?? 'your email'}`,
           changeLabel: 'Change email address',
         }
       : {
@@ -324,15 +470,23 @@ export default function AccountPage() {
               {notice ?? 'Unable to load store information.'}
             </Card>
           )}
-          <EmailAddressesCard
-            key={`email-${resetKey}`}
-            emails={emails}
-            onAddEmail={handleAddEmail}
-            onUpdateEmail={handleUpdateEmail}
-            onSetPrimaryEmail={handleSetPrimaryEmail}
-            onVerifyEmail={handleVerifyEmail}
-            onDeleteEmail={handleDeleteEmail}
-          />
+          {isEmailLoading ? (
+            <Card variant="panel" className="p-5 md:p-6">
+              <p className="text-sm text-text-muted">
+                Loading email addresses...
+              </p>
+            </Card>
+          ) : (
+            <EmailAddressesCard
+              key={`email-${resetKey}`}
+              emails={emails}
+              onAddEmail={handleAddEmail}
+              onUpdateEmail={handleUpdateEmail}
+              onSetPrimaryEmail={handleSetPrimaryEmail}
+              onVerifyEmail={handleVerifyEmail}
+              onDeleteEmail={handleDeleteEmail}
+            />
+          )}
           <PhoneNumberForm
             key={`phone-${resetKey}`}
             countryPrefix={accountCountryPrefix}
@@ -375,6 +529,8 @@ export default function AccountPage() {
         icon={verificationContent.icon}
         description={verificationContent.description}
         changeLabel={verificationContent.changeLabel}
+        error={verificationError ?? undefined}
+        isLoading={isVerificationLoading}
         onVerify={handleSubmitVerificationCode}
         onResend={handleResendVerificationCode}
         onChangeTarget={handleCloseVerification}
