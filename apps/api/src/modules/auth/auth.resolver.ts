@@ -5,7 +5,12 @@ import { AuthService } from './auth.service.js';
 import { RegisterInput } from './dto/register.input.js';
 import { UpdatePasswordInput } from './dto/update-password.input.js';
 import { LoginInput } from './dto/login.input.js';
+import { RequestPasswordResetInput } from './dto/request-password-reset.input.js';
+import { VerifyPasswordResetCodeInput } from './dto/verify-password-reset-code.input.js';
+import { ResetPasswordInput } from './dto/reset-password.input.js';
 import { LoginResult } from './models/login-result.model.js';
+import { PasswordResetRequestResult } from './models/password-reset-request-result.model.js';
+import { PasswordResetVerificationResult } from './models/password-reset-verification-result.model.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { getSessionToken, SESSION_COOKIE_NAME } from './session-cookie.js';
 import { getBusinessUser } from './business-session.js';
@@ -34,6 +39,31 @@ export class AuthResolver {
   @Mutation(() => AuthUser)
   register(@Args('input') input: RegisterInput): Promise<AuthUser> {
     return this.authService.register(input);
+  }
+
+  @Mutation(() => PasswordResetRequestResult)
+  requestPasswordReset(
+    @Args('input') input: RequestPasswordResetInput,
+  ): Promise<PasswordResetRequestResult> {
+    return this.authService.requestPasswordReset(input.email);
+  }
+
+  @Mutation(() => PasswordResetVerificationResult)
+  verifyPasswordResetCode(
+    @Args('input') input: VerifyPasswordResetCodeInput,
+  ): Promise<PasswordResetVerificationResult> {
+    return this.authService.verifyPasswordResetCode(
+      input.challengeId,
+      input.code,
+    );
+  }
+
+  @Mutation(() => Boolean)
+  async resetPassword(
+    @Args('input') input: ResetPasswordInput,
+  ): Promise<boolean> {
+    const result = await this.authService.resetPassword(input);
+    return result.success;
   }
 
   @Mutation(() => LoginResult)

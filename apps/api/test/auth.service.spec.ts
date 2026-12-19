@@ -6,13 +6,23 @@ import { describe, expect, it } from 'vitest';
 import { prisma } from './infrastructure/test-database.js';
 import { createBusinessFixture } from './infrastructure/test-fixtures.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
-import { PasswordService } from '../src/modules/auth/services/password.service.js';
+import { PasswordService } from '../src/modules/auth/password.service.js';
 import { SessionsService } from '../src/modules/sessions/sessions.service.js';
+import { StoreService } from '../src/modules/store/store.service.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
 
 describe('AuthService', () => {
   const passwordService = new PasswordService();
   const sessionsService = new SessionsService(prisma);
-  const service = new AuthService(prisma, sessionsService, passwordService);
+  const storeService = new StoreService(prisma);
+  const mailService = new MailService();
+  const service = new AuthService(
+    prisma,
+    sessionsService,
+    passwordService,
+    storeService,
+    mailService,
+  );
 
   describe('register', () => {
     it('should register a user, create a store, and hash the password', async () => {

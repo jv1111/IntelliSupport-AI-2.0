@@ -37,6 +37,8 @@ model UserBusiness {
   sessions       Session[]
   store          Store?
   businessEmails BusinessEmail[]
+  passwordResetChallenges PasswordResetChallenge[]
+  passwordResetTokens PasswordResetToken[]
 
   @@map("user_business")
 }
@@ -58,11 +60,43 @@ model BusinessEmail {
   createdAt                 DateTime     @default(now()) @map("created_at")
   updatedAt                 DateTime     @updatedAt @map("updated_at")
   userBusiness              UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  passwordResetChallenges  PasswordResetChallenge[]
 
   @@unique([userBusinessId, normalizedEmail], map: "business_email_owner_normalized_email_key")
   @@unique([normalizedEmail], where: { verifiedAt: { not: null } }, map: "business_email_verified_normalized_email_key")
   @@index([userBusinessId, createdAt], map: "business_email_user_business_id_created_at_idx")
   @@map("business_email")
+}
+
+
+model PasswordResetChallenge {
+  id             String       @id
+  userBusinessId String       @map("user_business_id")
+  businessEmailId String      @map("business_email_id")
+  codeHash       String       @map("code_hash")
+  expiresAt      DateTime     @map("expires_at")
+  attempts       Int          @default(0)
+  consumedAt     DateTime?    @map("consumed_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  userBusiness   UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  businessEmail  BusinessEmail @relation(fields: [businessEmailId], references: [id], onDelete: Cascade)
+
+  @@index([userBusinessId, createdAt], map: "password_reset_challenge_user_business_id_created_at_idx")
+  @@index([expiresAt], map: "password_reset_challenge_expires_at_idx")
+  @@map("password_reset_challenge")
+}
+
+model PasswordResetToken {
+  id             String       @id @default(cuid())
+  userBusinessId String       @map("user_business_id")
+  tokenHash      String       @unique @map("token_hash")
+  expiresAt      DateTime     @map("expires_at")
+  consumedAt     DateTime?    @map("consumed_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  userBusiness   UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+
+  @@index([userBusinessId, expiresAt], map: "password_reset_token_user_business_id_expires_at_idx")
+  @@map("password_reset_token")
 }
 
 model Store {

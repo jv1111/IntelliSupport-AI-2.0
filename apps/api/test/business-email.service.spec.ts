@@ -8,11 +8,12 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from './infrastructure/test-database.js';
 import { createBusinessFixture } from './infrastructure/test-fixtures.js';
+import type { SendEmailInput } from '../src/modules/mail/mail.service.js';
 import { BusinessEmailService } from '../src/modules/business-email/business-email.service.js';
 
 describe('BusinessEmailService', () => {
   const mailService = {
-    sendEmail: vi.fn(async () => {}),
+    sendEmail: vi.fn(async (_input: SendEmailInput) => {}),
   };
 
   const service = new BusinessEmailService(prisma, mailService);
@@ -658,6 +659,197 @@ describe('BusinessEmailService', () => {
       await expect(
         service.verifyCode(business.id, pendingEmail.id, '123456'),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('successful email flows', () => {
+    it('should send a verification code and verify the email address', async () => {
+      const business = await createBusinessFixture();
+      const email = await service.add(business.id, {
+        email: 'successful-verification@example.com',
+      });
+
+      enableVerificationSecret();
+
+      await expect(
+        service.sendVerificationCode(business.id, email.id),
+      ).resolves.toBe(true);
+
+      const payload = mailService.sendEmail.mock.calls[0]?.[0];
+
+      expect(payload).toMatchObject({
+        to: email.email,
+        subject: 'Your IntelliSupport AI verification code',
+      });
+
+      expect(payload?.html).toContain('Verify your email address');
+
+      const code = payload?.html.match(/>\s*(\d{6})\s*</)?.[1];
+
+      if (!code) {
+        throw new Error('Verification email did not contain a code');
+      }
+
+      const pendingEmail = await prisma.businessEmail.findUnique({
+        where: { id: email.id },
+      });
+
+      expect(pendingEmail).toMatchObject({
+        verificationAttempts: 0,
+      });
+      expect(pendingEmail?.verificationCodeHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(
+        pendingEmail?.verificationCodeExpiresAt?.getTime(),
+      ).toBeGreaterThan(Date.now());
+      expect(pendingEmail?.lastVerificationSentAt).toBeInstanceOf(Date);
+
+      const result = await service.verifyCode(business.id, email.id, code);
+
+      expect(result).toMatchObject({
+        id: email.id,
+        email: email.email,
+        isPrimary: true,
+      });
+      expect(result.verifiedAt).toBeInstanceOf(Date);
+
+      const savedEmail = await prisma.businessEmail.findUnique({
+        where: { id: email.id },
+      });
+
+      expect(savedEmail).toMatchObject({
+        isPrimary: true,
+        verificationCodeHash: null,
+        verificationCodeExpiresAt: null,
+        verificationAttempts: 0,
+      });
+      expect(savedEmail?.verifiedAt).toBeInstanceOf(Date);
+    });
+
+    it('should create and update an existing pending email replacement', async () => {
+      const business = await createBusinessFixture();
+
+      const original = await service.add(business.id, {
+        email: 'original-replacement@example.com',
+      });
+
+      const replacement = await service.update(business.id, original.id, {
+        email: 'replacement@example.com',
+      });
+
+      expect(replacement).toMatchObject({
+        email: 'replacement@example.com',
+        replacesEmailId: original.id,
+        isPrimary: false,
+        verifiedAt: null,
+      });
+
+      const updated = await service.update(business.id, original.id, {
+        email: 'updated-replacement@example.com',
+      });
+
+      expect(updated).toMatchObject({
+        id: replacement.id,
+        email: 'updated-replacement@example.com',
+        replacesEmailId: original.id,
+        verifiedAt: null,
+        isPrimary: false,
+      });
+
+      expect(
+        await prisma.businessEmail.count({
+          where: { userBusinessId: business.id },
+        }),
+      ).toBe(2);
+
+      expect(
+        await prisma.businessEmail.findUnique({
+          where: { id: original.id },
+        }),
+      ).not.toBeNull();
+    });
+
+    it('should promote a verified replacement and remove the previous primary email', async () => {
+      const business = await createBusinessFixture();
+
+      const original = await service.add(business.id, {
+        email: 'primary-original@example.com',
+      });
+
+      await prisma.businessEmail.update({
+        where: { id: original.id },
+        data: {
+          verifiedAt: new Date(),
+          isPrimary: true,
+        },
+      });
+
+      const replacement = await service.update(business.id, original.id, {
+        email: 'primary-replacement@example.com',
+      });
+
+      enableVerificationSecret();
+
+      await prisma.businessEmail.update({
+        where: { id: replacement.id },
+        data: {
+          verificationCodeHash: createHmac('sha256', verificationSecret)
+            .update('123456')
+            .digest('hex'),
+          verificationCodeExpiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+
+      const result = await service.verifyCode(
+        business.id,
+        replacement.id,
+        '123456',
+      );
+
+      expect(result).toMatchObject({
+        id: replacement.id,
+        email: 'primary-replacement@example.com',
+        isPrimary: true,
+      });
+      expect(result.verifiedAt).toBeInstanceOf(Date);
+
+      expect(
+        await prisma.businessEmail.findUnique({
+          where: { id: original.id },
+        }),
+      ).toBeNull();
+
+      const savedEmails = await prisma.businessEmail.findMany({
+        where: { userBusinessId: business.id },
+      });
+
+      expect(savedEmails).toHaveLength(1);
+      expect(savedEmails[0]).toMatchObject({
+        id: replacement.id,
+        isPrimary: true,
+      });
+    });
+
+    it('should return the remaining verification resend cooldown', async () => {
+      const business = await createBusinessFixture();
+
+      const email = await service.add(business.id, {
+        email: 'resend-seconds@example.com',
+      });
+
+      await prisma.businessEmail.update({
+        where: { id: email.id },
+        data: {
+          lastVerificationSentAt: new Date(Date.now() - 10_000),
+        },
+      });
+
+      const result = await service.getVerificationResendSeconds(
+        business.id,
+        email.id,
+      );
+
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeLessThanOrEqual(35);
     });
   });
 });

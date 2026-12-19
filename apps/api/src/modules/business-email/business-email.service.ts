@@ -1,13 +1,19 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  VERIFICATION_CODE_TTL_MS,
+  MAX_VERIFICATION_ATTEMPTS,
+  generateVerificationCode,
+  getRemainingVerificationResendSeconds,
+  hashVerificationCode,
+  isVerificationCodeMatch,
+} from '../../common/verification-code.js';
 import { MailService } from '../mail/mail.service.js';
 import { verificationCodeTemplate } from '../mail/templates/verification-code.template.js';
 import type { BusinessEmailModel } from './models/business-email.model.js';
@@ -15,38 +21,7 @@ import type { AddBusinessEmailInput } from './dto/add-business-email.input.js';
 import type { UpdateBusinessEmailInput } from './dto/update-business-email.input.js';
 
 const MAX_BUSINESS_EMAILS = 3;
-const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
-const VERIFICATION_RESEND_INTERVAL_MS = 45 * 1000;
-const MAX_VERIFICATION_ATTEMPTS = 5;
 const VERIFICATION_EMAIL_SUBJECT = 'Your IntelliSupport AI verification code';
-
-function hashVerificationCode(code: string): string {
-  const secret = process.env.BUSINESS_EMAIL_VERIFICATION_SECRET?.trim();
-
-  if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
-    throw new InternalServerErrorException(
-      'Email verification is not configured',
-    );
-  }
-
-  return createHmac('sha256', secret).update(code).digest('hex');
-}
-
-function getRemainingResendSeconds(
-  lastVerificationSentAt: Date | null,
-  now: Date,
-): number {
-  if (!lastVerificationSentAt) {
-    return 0;
-  }
-
-  const elapsed = now.getTime() - lastVerificationSentAt.getTime();
-
-  return Math.max(
-    0,
-    Math.ceil((VERIFICATION_RESEND_INTERVAL_MS - elapsed) / 1000),
-  );
-}
 
 const EMAIL_SELECT = {
   id: true,
@@ -437,7 +412,7 @@ export class BusinessEmailService {
 
     const now = new Date();
 
-    const remainingSeconds = getRemainingResendSeconds(
+    const remainingSeconds = getRemainingVerificationResendSeconds(
       email.lastVerificationSentAt,
       now,
     );
@@ -448,8 +423,8 @@ export class BusinessEmailService {
       );
     }
 
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const verificationCodeHash = hashVerificationCode(code);
+    const code = generateVerificationCode();
+    const verificationCodeHash = hashVerificationCode(code, 'business-email');
 
     const result = await this.prisma.businessEmail.updateMany({
       where: {
@@ -476,8 +451,14 @@ export class BusinessEmailService {
 
     try {
       const html = verificationCodeTemplate({
+        title: 'Verify your email address',
+        heading: 'Verify your email address',
+        description:
+          'Use the code below to verify this email address for your business account.',
         code,
         expiresInMinutes: VERIFICATION_CODE_TTL_MS / 60_000,
+        footerMessage:
+          'If you did not request this code, you can safely ignore this email.',
       });
 
       await this.mailService.sendEmail({
@@ -523,7 +504,10 @@ export class BusinessEmailService {
       throw new NotFoundException('Email address not found');
     }
 
-    return getRemainingResendSeconds(email.lastVerificationSentAt, new Date());
+    return getRemainingVerificationResendSeconds(
+      email.lastVerificationSentAt,
+      new Date(),
+    );
   }
 
   async verifyCode(
@@ -596,15 +580,12 @@ export class BusinessEmailService {
       );
     }
 
-    const expectedHash = Buffer.from(email.verificationCodeHash, 'hex');
-    const providedHash = Buffer.from(
-      hashVerificationCode(normalizedCode),
-      'hex',
-    );
-
     if (
-      expectedHash.length !== providedHash.length ||
-      !timingSafeEqual(expectedHash, providedHash)
+      !isVerificationCodeMatch(
+        email.verificationCodeHash,
+        normalizedCode,
+        'business-email',
+      )
     ) {
       const result = await this.prisma.businessEmail.updateMany({
         where: {

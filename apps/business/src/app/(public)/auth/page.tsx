@@ -136,7 +136,7 @@ export default function AuthPage() {
           errorMessage={errorMessage}
           forgotPasswordLink={
             <Link
-              href="/auth/forgot-password"
+              href="/auth/forgot-password?from=auth"
               className="text-xs font-medium text-brand-600 no-underline transition-colors duration-150 ease-in hover:text-brand-700 hover:underline"
             >
               Forgot password?

@@ -1,19 +1,196 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type SubmitEvent } from 'react';
-import { ArrowLeft, ArrowRight, Mail, Phone, Sparkles } from 'lucide-react';
-import { Brand, Button, Card, Input } from '@intellisupport/ui';
+import { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Sparkles } from 'lucide-react';
 
-type VerificationMethod = 'phone' | 'email';
+import { Brand, Card, VerificationCodeModal } from '@intellisupport/ui';
+
+import { ForgotPasswordEmailForm } from '@/components/auth/forgot-password-email-form';
+import {
+  requestPasswordReset,
+  verifyPasswordReset,
+} from '@/services/auth/password-recovery';
+
+const PASSWORD_RESET_FLOW_STORAGE_KEY = 'business-password-reset-flow';
+
+interface StoredPasswordResetFlow {
+  email: string;
+  challengeId: string;
+  resendSeconds: number;
+}
+
+const listeners = new Set<() => void>();
+
+function subscribeToPasswordResetFlow(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener('storage', listener);
+
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
+function getPasswordResetFlowSnapshot() {
+  return window.sessionStorage.getItem(PASSWORD_RESET_FLOW_STORAGE_KEY);
+}
+
+function getServerPasswordResetFlowSnapshot() {
+  return null;
+}
+
+function updatePasswordResetFlow(flow: StoredPasswordResetFlow | null) {
+  if (flow) {
+    window.sessionStorage.setItem(
+      PASSWORD_RESET_FLOW_STORAGE_KEY,
+      JSON.stringify(flow),
+    );
+  } else {
+    window.sessionStorage.removeItem(PASSWORD_RESET_FLOW_STORAGE_KEY);
+  }
+
+  listeners.forEach((listener) => listener());
+}
+
+function parsePasswordResetFlow(
+  snapshot: string | null,
+): StoredPasswordResetFlow | null {
+  if (!snapshot) return null;
+
+  try {
+    const parsed = JSON.parse(snapshot) as Partial<StoredPasswordResetFlow>;
+
+    if (
+      typeof parsed.email === 'string' &&
+      parsed.email.length > 0 &&
+      typeof parsed.challengeId === 'string' &&
+      parsed.challengeId.length > 0 &&
+      typeof parsed.resendSeconds === 'number' &&
+      Number.isFinite(parsed.resendSeconds) &&
+      parsed.resendSeconds >= 0
+    ) {
+      return {
+        email: parsed.email,
+        challengeId: parsed.challengeId,
+        resendSeconds: parsed.resendSeconds,
+      };
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
 
 export default function ForgotPasswordPage() {
-  const [method, setMethod] = useState<VerificationMethod>('email');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  return (
+    <Suspense fallback={null}>
+      <ForgotPasswordPageContent />
+    </Suspense>
+  );
+}
 
-  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+function ForgotPasswordPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const isFreshEntry = searchParams.get('from') === 'auth';
+
+  const storedFlowSnapshot = useSyncExternalStore(
+    subscribeToPasswordResetFlow,
+    getPasswordResetFlowSnapshot,
+    getServerPasswordResetFlowSnapshot,
+  );
+
+  const storedFlow = parsePasswordResetFlow(storedFlowSnapshot);
+  const currentFlow = isFreshEntry ? null : storedFlow;
+
+  const [verificationError, setVerificationError] = useState<string>();
+  const [isVerificationLoading, setIsVerificationLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isFreshEntry) return;
+
+    updatePasswordResetFlow(null);
+    router.replace('/auth/forgot-password');
+  }, [isFreshEntry, router]);
+
+  useEffect(() => {
+    if (storedFlowSnapshot && !storedFlow) {
+      updatePasswordResetFlow(null);
+    }
+  }, [storedFlowSnapshot, storedFlow]);
+
+  const handleRequestCode = async (value: string) => {
+    const result = await requestPasswordReset(value);
+
+    if (result.success) {
+      setVerificationError(undefined);
+
+      updatePasswordResetFlow({
+        email: value,
+        challengeId: result.data.challengeId,
+        resendSeconds: result.data.resendSeconds,
+      });
+    }
+
+    return result;
+  };
+
+  const handleVerifyCode = async (code: string) => {
+    if (!currentFlow) return;
+
+    setVerificationError(undefined);
+    setIsVerificationLoading(true);
+
+    try {
+      const result = await verifyPasswordReset(currentFlow.challengeId, code);
+
+      if (!result.success) {
+        setVerificationError(result.message);
+        return;
+      }
+
+      updatePasswordResetFlow(null);
+
+      router.push(`/reset-password/${encodeURIComponent(result.data.token)}`);
+    } catch {
+      setVerificationError('Unable to verify the code. Please try again.');
+    } finally {
+      setIsVerificationLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!currentFlow) return;
+
+    setVerificationError(undefined);
+    setIsVerificationLoading(true);
+
+    try {
+      const result = await requestPasswordReset(currentFlow.email);
+
+      if (!result.success) {
+        setVerificationError(result.message);
+        return;
+      }
+
+      updatePasswordResetFlow({
+        email: currentFlow.email,
+        challengeId: result.data.challengeId,
+        resendSeconds: result.data.resendSeconds,
+      });
+    } catch {
+      setVerificationError('Unable to resend the code. Please try again.');
+    } finally {
+      setIsVerificationLoading(false);
+    }
+  };
+
+  const handleReturnToEmail = () => {
+    updatePasswordResetFlow(null);
+    setVerificationError(undefined);
   };
 
   return (
@@ -35,88 +212,50 @@ export default function ForgotPasswordPage() {
           <h1 className="mb-2 bg-linear-to-r from-text-primary via-brand-800 to-brand-600 bg-clip-text text-auth-title leading-tight font-bold tracking-tight text-transparent">
             Forgot password
           </h1>
+        </div>
 
+        {!currentFlow ? (
+          <div className="flex flex-col gap-4">
+            <p className="text-sm leading-relaxed text-text-muted">
+              Enter the verified email address associated with your business
+              account. We will send a one-time verification code.
+            </p>
+
+            <ForgotPasswordEmailForm onSubmit={handleRequestCode} />
+          </div>
+        ) : (
           <p className="text-sm leading-relaxed text-text-muted">
-            Choose how you want to verify your account to reset your password.
+            Enter the verification code sent to{' '}
+            <strong>{currentFlow.email}</strong>.
           </p>
-        </div>
+        )}
 
-        <div
-          role="tablist"
-          aria-label="Verification method"
-          className="mb-6 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface-muted p-1.5"
-        >
-          <Button
-            variant="tab"
-            size="tab"
-            active={method === 'phone'}
-            role="tab"
-            aria-selected={method === 'phone'}
-            leftIcon={<Phone size={15} aria-hidden="true" />}
-            onClick={() => setMethod('phone')}
-          >
-            Verify with phone
-          </Button>
-
-          <Button
-            variant="tab"
-            size="tab"
-            active={method === 'email'}
-            role="tab"
-            aria-selected={method === 'email'}
-            leftIcon={<Mail size={15} aria-hidden="true" />}
-            onClick={() => setMethod('email')}
-          >
-            Verify with email
-          </Button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-          {method === 'email' ? (
-            <Input
-              id="forgot-password-email"
-              label="Email address"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email address"
-              autoComplete="email"
-              leadingIcon={<Mail size={16} className="text-text-subtle" />}
-            />
-          ) : (
-            <Input
-              id="forgot-password-phone"
-              label="Phone number"
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Enter your phone number"
-              autoComplete="tel"
-              leadingIcon={<Phone size={16} className="text-text-subtle" />}
-            />
-          )}
-
-          <Button
-            type="submit"
-            variant="primary"
-            fullWidth
-            className="mt-1"
-            rightIcon={<ArrowRight size={16} aria-hidden="true" />}
-          >
-            <span>Continue</span>
-          </Button>
-        </form>
-
-        <div className="mt-6 text-center">
-          <Link
-            href="/auth"
-            className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-brand-600 no-underline transition-colors duration-150 ease-in hover:text-brand-700 hover:underline"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span>Back to sign in</span>
-          </Link>
-        </div>
+        {!currentFlow ? (
+          <div className="mt-6 text-center">
+            <Link
+              href="/auth"
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-brand-600 no-underline transition-colors duration-150 ease-in hover:text-brand-700 hover:underline"
+            >
+              <span>Back to sign in</span>
+            </Link>
+          </div>
+        ) : null}
       </Card>
+
+      <VerificationCodeModal
+        open={Boolean(currentFlow)}
+        title="Verify password reset code"
+        description={`Enter the six-digit code sent to ${currentFlow?.email ?? ''}.`}
+        confirmLabel="Verify code"
+        changeLabel="Use a different email address"
+        resendSeconds={currentFlow?.resendSeconds ?? 0}
+        error={verificationError}
+        isLoading={isVerificationLoading}
+        onVerify={handleVerifyCode}
+        onResend={handleResendCode}
+        onChangeTarget={handleReturnToEmail}
+        onClose={handleReturnToEmail}
+      />
     </main>
   );
 }

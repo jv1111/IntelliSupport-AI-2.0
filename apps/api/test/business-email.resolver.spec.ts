@@ -5,6 +5,7 @@ import { prisma } from './infrastructure/test-database.js';
 import { createBusinessFixture } from './infrastructure/test-fixtures.js';
 import { SESSION_COOKIE_NAME } from '../src/modules/auth/session-cookie.js';
 import { SessionsService } from '../src/modules/sessions/sessions.service.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
 import { BusinessEmailResolver } from '../src/modules/business-email/business-email.resolver.js';
 import { BusinessEmailService } from '../src/modules/business-email/business-email.service.js';
 
@@ -21,7 +22,8 @@ function createContext(cookieHeader?: string): TestContext {
 }
 
 describe('BusinessEmailResolver', () => {
-  const businessEmailService = new BusinessEmailService(prisma);
+  const mailService = new MailService();
+  const businessEmailService = new BusinessEmailService(prisma, mailService);
   const sessionsService = new SessionsService(prisma);
   const resolver = new BusinessEmailResolver(
     businessEmailService,
