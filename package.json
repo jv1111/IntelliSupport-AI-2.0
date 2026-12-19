@@ -22,6 +22,7 @@
     "test:api:product": "pnpm --filter api exec vitest run --reporter=verbose test/products.service.spec.ts test/products.resolver.spec.ts",
     "test:api:product-image": "pnpm --filter api exec vitest run --reporter=verbose test/products.controller.spec.ts test/product-image-storage.service.spec.ts test/products.resolver.spec.ts test/products.service.spec.ts",
     "test:api:knowledge": "pnpm --filter api exec vitest run --reporter=verbose test/knowledge.service.spec.ts test/knowledge.resolver.spec.ts",
+    "test:api:email": "pnpm --filter api exec vitest run --reporter=verbose test/business-email.service.spec.ts test/business-email.resolver.spec.ts",
     "test:api:bot-manager": "pnpm --filter api exec vitest run --reporter=verbose test/bot-manager.service.spec.ts",
     "test:api:samples": "pnpm --filter api exec vitest run --reporter=verbose test/samples.service.spec.ts",
     "test:e2eb": "pnpm --filter business test:e2e",

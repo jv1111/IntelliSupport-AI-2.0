@@ -14,14 +14,18 @@ import type { BusinessEmail } from '@/services/business-email/types';
 
 export interface EmailAddressesCardProps {
   emails: BusinessEmail[];
-  onAddEmail: (address: string) => Promise<boolean>;
-  onUpdateEmail: (emailId: string, address: string) => Promise<boolean>;
-  onSetPrimaryEmail: (emailId: string) => Promise<boolean>;
+  onAddEmail: (address: string) => Promise<void>;
+  onUpdateEmail: (emailId: string, address: string) => Promise<void>;
+  onSetPrimaryEmail: (emailId: string) => Promise<void>;
   onVerifyEmail: (emailId: string) => void;
-  onDeleteEmail: (emailId: string) => Promise<boolean>;
+  onDeleteEmail: (emailId: string) => Promise<void>;
 }
 
 const MAX_EMAILS = 3;
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
 
 export function EmailAddressesCard({
   emails,
@@ -33,11 +37,15 @@ export function EmailAddressesCard({
 }: EmailAddressesCardProps) {
   const [addingEmail, setAddingEmail] = useState(false);
   const [newEmail, setNewEmail] = useState('');
+  const [addError, setAddError] = useState('');
   const [editingEmailId, setEditingEmailId] = useState<string | null>(null);
   const [emailDraft, setEmailDraft] = useState('');
+  const [editError, setEditError] = useState('');
+  const [primaryError, setPrimaryError] = useState('');
   const [emailToDelete, setEmailToDelete] = useState<BusinessEmail | null>(
     null,
   );
+  const [deleteError, setDeleteError] = useState('');
 
   const activeEmailCount = emails.filter(
     (email) => !email.replacesEmailId,
@@ -46,18 +54,37 @@ export function EmailAddressesCard({
   const canAddEmail = activeEmailCount < MAX_EMAILS;
 
   const handleDeleteConfirm = async () => {
-    if (emailToDelete && (await onDeleteEmail(emailToDelete.id))) {
+    if (!emailToDelete) return;
+
+    setDeleteError('');
+
+    try {
+      await onDeleteEmail(emailToDelete.id);
       setEmailToDelete(null);
+    } catch (error) {
+      setDeleteError(getErrorMessage(error, 'Unable to delete email address.'));
     }
+  };
+
+  const handleCloseDeleteModal = () => {
+    setEmailToDelete(null);
+    setDeleteError('');
   };
 
   const handleAddEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const address = newEmail.trim();
 
-    if (address && (await onAddEmail(address))) {
+    if (!address) return;
+
+    setAddError('');
+
+    try {
+      await onAddEmail(address);
       setNewEmail('');
       setAddingEmail(false);
+    } catch (error) {
+      setAddError(getErrorMessage(error, 'Unable to add email address.'));
     }
   };
 
@@ -68,9 +95,28 @@ export function EmailAddressesCard({
     event.preventDefault();
     const address = emailDraft.trim();
 
-    if (address && (await onUpdateEmail(emailId, address))) {
+    if (!address) return;
+
+    setEditError('');
+
+    try {
+      await onUpdateEmail(emailId, address);
       setEditingEmailId(null);
       setEmailDraft('');
+    } catch (error) {
+      setEditError(getErrorMessage(error, 'Unable to update email address.'));
+    }
+  };
+
+  const handleSetPrimaryEmail = async (emailId: string) => {
+    setPrimaryError('');
+
+    try {
+      await onSetPrimaryEmail(emailId);
+    } catch (error) {
+      setPrimaryError(
+        getErrorMessage(error, 'Unable to update primary email.'),
+      );
     }
   };
 
@@ -107,29 +153,45 @@ export function EmailAddressesCard({
               {editingEmailId === email.id ? (
                 <form
                   onSubmit={(event) => handleUpdateEmail(event, email.id)}
-                  className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-end"
+                  className="flex min-w-0 flex-1 flex-col gap-2"
                 >
-                  <Input
-                    type="email"
-                    label={`Update ${email.isPrimary ? 'primary' : 'additional'} email`}
-                    value={emailDraft}
-                    onChange={(event) => setEmailDraft(event.target.value)}
-                    containerClassName="min-w-0 flex-1"
-                    required
-                  />
-                  <div className="flex gap-2">
-                    <Button type="submit" size="sm">
-                      Save
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setEditingEmailId(null)}
-                    >
-                      Cancel
-                    </Button>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <Input
+                      type="email"
+                      label={`Update ${email.isPrimary ? 'primary' : 'additional'} email`}
+                      value={emailDraft}
+                      onChange={(event) => {
+                        setEmailDraft(event.target.value);
+                        setEditError('');
+                      }}
+                      containerClassName="min-w-0 flex-1"
+                      required
+                    />
+                    <div className="flex gap-2">
+                      <Button type="submit" size="sm">
+                        Save
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setEditingEmailId(null);
+                          setEditError('');
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
                   </div>
+                  {editError ? (
+                    <p
+                      role="alert"
+                      className="text-sm text-feedback-danger-strong"
+                    >
+                      {editError}
+                    </p>
+                  ) : null}
                 </form>
               ) : (
                 <>
@@ -177,6 +239,7 @@ export function EmailAddressesCard({
                       onClick={() => {
                         setEditingEmailId(email.id);
                         setEmailDraft(email.email);
+                        setEditError('');
                       }}
                     >
                       Change Email
@@ -186,7 +249,7 @@ export function EmailAddressesCard({
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => onSetPrimaryEmail(email.id)}
+                        onClick={() => handleSetPrimaryEmail(email.id)}
                       >
                         Set as Primary
                       </Button>
@@ -224,6 +287,12 @@ export function EmailAddressesCard({
           )}
         </ul>
 
+        {primaryError ? (
+          <p role="alert" className="mt-4 text-sm text-feedback-danger-strong">
+            {primaryError}
+          </p>
+        ) : null}
+
         {addingEmail ? (
           <form onSubmit={handleAddEmail} className="mt-5 flex flex-col gap-2">
             <Input
@@ -231,9 +300,17 @@ export function EmailAddressesCard({
               label="Email Address"
               placeholder="name@example.com"
               value={newEmail}
-              onChange={(event) => setNewEmail(event.target.value)}
+              onChange={(event) => {
+                setNewEmail(event.target.value);
+                setAddError('');
+              }}
               required
             />
+            {addError ? (
+              <p role="alert" className="text-sm text-feedback-danger-strong">
+                {addError}
+              </p>
+            ) : null}
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
@@ -242,6 +319,7 @@ export function EmailAddressesCard({
                 onClick={() => {
                   setAddingEmail(false);
                   setNewEmail('');
+                  setAddError('');
                 }}
               >
                 Cancel
@@ -272,8 +350,9 @@ export function EmailAddressesCard({
         itemType="email address"
         warningMessage="This will permanently remove this email address from your account."
         confirmLabel="Delete email"
+        errorMessage={deleteError}
         onConfirm={handleDeleteConfirm}
-        onClose={() => setEmailToDelete(null)}
+        onClose={handleCloseDeleteModal}
       />
     </>
   );

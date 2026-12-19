@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { MailService } from '../mail/mail.service.js';
+import { verificationCodeTemplate } from '../mail/templates/verification-code.template.js';
 import type { BusinessEmailModel } from './models/business-email.model.js';
 import type { AddBusinessEmailInput } from './dto/add-business-email.input.js';
 import type { UpdateBusinessEmailInput } from './dto/update-business-email.input.js';
@@ -16,6 +18,7 @@ const MAX_BUSINESS_EMAILS = 3;
 const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
 const VERIFICATION_RESEND_INTERVAL_MS = 45 * 1000;
 const MAX_VERIFICATION_ATTEMPTS = 5;
+const VERIFICATION_EMAIL_SUBJECT = 'Your IntelliSupport AI verification code';
 
 function hashVerificationCode(code: string): string {
   const secret = process.env.BUSINESS_EMAIL_VERIFICATION_SECRET?.trim();
@@ -27,6 +30,22 @@ function hashVerificationCode(code: string): string {
   }
 
   return createHmac('sha256', secret).update(code).digest('hex');
+}
+
+function getRemainingResendSeconds(
+  lastVerificationSentAt: Date | null,
+  now: Date,
+): number {
+  if (!lastVerificationSentAt) {
+    return 0;
+  }
+
+  const elapsed = now.getTime() - lastVerificationSentAt.getTime();
+
+  return Math.max(
+    0,
+    Math.ceil((VERIFICATION_RESEND_INTERVAL_MS - elapsed) / 1000),
+  );
 }
 
 const EMAIL_SELECT = {
@@ -41,7 +60,10 @@ const EMAIL_SELECT = {
 
 @Injectable()
 export class BusinessEmailService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async findByOwner(userBusinessId: string): Promise<BusinessEmailModel[]> {
     const emails = await this.prisma.businessEmail.findMany({
@@ -70,9 +92,34 @@ export class BusinessEmailService {
 
     const normalizedEmail = email.toLowerCase();
 
+    const existingEmail = await this.prisma.businessEmail.findFirst({
+      where: { userBusinessId, normalizedEmail },
+      select: { id: true },
+    });
+
+    if (existingEmail) {
+      throw new ConflictException(
+        'This email address has already been added to this account.',
+      );
+    }
+
     try {
       return await this.prisma.$transaction(
         async (transaction) => {
+          const verifiedEmail = await transaction.businessEmail.findFirst({
+            where: {
+              normalizedEmail,
+              verifiedAt: { not: null },
+              userBusinessId: { not: userBusinessId },
+            },
+            select: { id: true },
+          });
+
+          if (verifiedEmail) {
+            throw new ConflictException(
+              `The email address ${email} has already been verified by another business account.`,
+            );
+          }
           const count = await transaction.businessEmail.count({
             where: {
               userBusinessId,
@@ -101,12 +148,38 @@ export class BusinessEmailService {
       );
     } catch (error) {
       if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
         (error.code === 'P2002' || error.code === 'P2034')
       ) {
-        throw new ConflictException(
-          'The email address already exists or the account was updated concurrently',
-        );
+        const verifiedEmail = await this.prisma.businessEmail.findFirst({
+          where: {
+            normalizedEmail,
+            verifiedAt: { not: null },
+            userBusinessId: { not: userBusinessId },
+          },
+          select: { id: true },
+        });
+
+        if (verifiedEmail) {
+          throw new ConflictException(
+            `The email address ${email} has already been verified by another business account.`,
+          );
+        }
+      }
+      if (typeof error === 'object' && error !== null && 'code' in error) {
+        if (error.code === 'P2002') {
+          throw new ConflictException(
+            'This email address has already been added to this account.',
+          );
+        }
+
+        if (error.code === 'P2034') {
+          throw new ConflictException(
+            'The account was updated concurrently. Please try again.',
+          );
+        }
       }
 
       throw error;
@@ -143,6 +216,21 @@ export class BusinessEmailService {
 
           if (!current) {
             throw new NotFoundException('Email address not found');
+          }
+
+          const verifiedEmail = await transaction.businessEmail.findFirst({
+            where: {
+              normalizedEmail,
+              verifiedAt: { not: null },
+              userBusinessId: { not: userBusinessId },
+            },
+            select: { id: true },
+          });
+
+          if (verifiedEmail) {
+            throw new ConflictException(
+              `The email address ${email} has already been verified by another business account.`,
+            );
           }
 
           if (current.normalizedEmail === normalizedEmail) {
@@ -349,18 +437,15 @@ export class BusinessEmailService {
 
     const now = new Date();
 
-    if (email.lastVerificationSentAt) {
-      const elapsed = now.getTime() - email.lastVerificationSentAt.getTime();
+    const remainingSeconds = getRemainingResendSeconds(
+      email.lastVerificationSentAt,
+      now,
+    );
 
-      if (elapsed < VERIFICATION_RESEND_INTERVAL_MS) {
-        const remainingSeconds = Math.ceil(
-          (VERIFICATION_RESEND_INTERVAL_MS - elapsed) / 1000,
-        );
-
-        throw new BadRequestException(
-          `Please wait ${remainingSeconds} seconds before requesting another verification code`,
-        );
-      }
+    if (remainingSeconds > 0) {
+      throw new BadRequestException(
+        `Please wait ${remainingSeconds} seconds before requesting another verification code`,
+      );
     }
 
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -389,9 +474,56 @@ export class BusinessEmailService {
       );
     }
 
-    console.log(`[Business email verification] ${email.email}: ${code}`);
+    try {
+      const html = verificationCodeTemplate({
+        code,
+        expiresInMinutes: VERIFICATION_CODE_TTL_MS / 60_000,
+      });
+
+      await this.mailService.sendEmail({
+        to: email.email,
+        subject: VERIFICATION_EMAIL_SUBJECT,
+        html,
+      });
+    } catch (error) {
+      await this.prisma.businessEmail.updateMany({
+        where: {
+          id: emailId,
+          userBusinessId,
+          verificationCodeHash,
+        },
+        data: {
+          verificationCodeHash: null,
+          verificationCodeExpiresAt: null,
+          lastVerificationSentAt: email.lastVerificationSentAt,
+        },
+      });
+
+      throw error;
+    }
 
     return true;
+  }
+
+  async getVerificationResendSeconds(
+    userBusinessId: string,
+    emailId: string,
+  ): Promise<number> {
+    const email = await this.prisma.businessEmail.findFirst({
+      where: {
+        id: emailId,
+        userBusinessId,
+      },
+      select: {
+        lastVerificationSentAt: true,
+      },
+    });
+
+    if (!email) {
+      throw new NotFoundException('Email address not found');
+    }
+
+    return getRemainingResendSeconds(email.lastVerificationSentAt, new Date());
   }
 
   async verifyCode(
@@ -414,6 +546,8 @@ export class BusinessEmailService {
       },
       select: {
         id: true,
+        email: true,
+        normalizedEmail: true,
         verifiedAt: true,
         verificationCodeHash: true,
         verificationCodeExpiresAt: true,
@@ -511,6 +645,8 @@ export class BusinessEmailService {
             },
             select: {
               id: true,
+              email: true,
+              normalizedEmail: true,
               verifiedAt: true,
               verificationCodeHash: true,
               verificationCodeExpiresAt: true,
@@ -540,6 +676,22 @@ export class BusinessEmailService {
           if (current.verificationAttempts >= MAX_VERIFICATION_ATTEMPTS) {
             throw new BadRequestException(
               'Too many incorrect attempts. Request a new verification code.',
+            );
+          }
+
+          const verifiedByAnotherBusiness =
+            await transaction.businessEmail.findFirst({
+              where: {
+                normalizedEmail: current.normalizedEmail,
+                verifiedAt: { not: null },
+                userBusinessId: { not: userBusinessId },
+              },
+              select: { id: true },
+            });
+
+          if (verifiedByAnotherBusiness) {
+            throw new ConflictException(
+              `The email address ${current.email} has already been verified by another business account.`,
             );
           }
 
@@ -607,6 +759,14 @@ export class BusinessEmailService {
             );
           }
 
+          await transaction.businessEmail.deleteMany({
+            where: {
+              normalizedEmail: current.normalizedEmail,
+              userBusinessId: { not: userBusinessId },
+              verifiedAt: null,
+            },
+          });
+
           if (previousEmail) {
             await transaction.businessEmail.deleteMany({
               where: {
@@ -640,6 +800,22 @@ export class BusinessEmailService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         (error.code === 'P2002' || error.code === 'P2034')
       ) {
+        const verifiedByAnotherBusiness =
+          await this.prisma.businessEmail.findFirst({
+            where: {
+              normalizedEmail: email.normalizedEmail,
+              verifiedAt: { not: null },
+              userBusinessId: { not: userBusinessId },
+            },
+            select: { id: true },
+          });
+
+        if (verifiedByAnotherBusiness) {
+          throw new ConflictException(
+            `The email address ${email.email} has already been verified by another business account.`,
+          );
+        }
+
         throw new ConflictException(
           'Email verification conflicted with another account update. Please retry.',
         );

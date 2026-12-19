@@ -1,4 +1,4 @@
-import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, Context, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import type { Request } from 'express';
 import { getBusinessUser } from '../auth/business-session.js';
 import { SessionsService } from '../sessions/sessions.service.js';
@@ -25,6 +25,19 @@ export class BusinessEmailResolver {
     const user = await getBusinessUser(context.req, this.sessionsService);
 
     return this.businessEmailService.findByOwner(user.id);
+  }
+
+  @Query(() => Int)
+  async businessEmailResendSeconds(
+    @Context() context: BusinessEmailGraphQLContext,
+    @Args('emailId') emailId: string,
+  ): Promise<number> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    return this.businessEmailService.getVerificationResendSeconds(
+      user.id,
+      emailId,
+    );
   }
 
   @Mutation(() => BusinessEmailModel)

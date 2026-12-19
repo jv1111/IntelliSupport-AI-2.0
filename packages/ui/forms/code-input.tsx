@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useEffect,
   useRef,
   type ChangeEvent,
   type ClipboardEvent,
@@ -36,15 +37,27 @@ export function CodeInput({
   onChange,
 }: CodeInputProps) {
   const cellRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const valueRef = useRef(value);
   const cells = Array.from({ length }, (_, index) => value[index] ?? '');
   const state = invalid ? 'invalid' : 'default';
+
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
 
   const focusCell = (index: number) => {
     cellRefs.current[Math.min(Math.max(index, 0), length - 1)]?.focus();
   };
 
+  const commitValue = (nextValue: string) => {
+    valueRef.current = nextValue;
+    onChange(nextValue);
+  };
+
   const removeDigitAt = (index: number) => {
-    onChange(value.slice(0, index) + value.slice(index + 1));
+    const current = valueRef.current;
+
+    commitValue(current.slice(0, index) + current.slice(index + 1));
   };
 
   const handleChange = (
@@ -55,8 +68,13 @@ export function CodeInput({
 
     if (!digit) return;
 
-    onChange(
-      (value.slice(0, index) + digit + value.slice(index + 1)).slice(0, length),
+    const current = valueRef.current;
+
+    commitValue(
+      (current.slice(0, index) + digit + current.slice(index + 1)).slice(
+        0,
+        length,
+      ),
     );
     focusCell(index + 1);
   };
@@ -68,7 +86,7 @@ export function CodeInput({
     if (event.key === 'Backspace') {
       event.preventDefault();
 
-      if (cells[index]) {
+      if (valueRef.current[index]) {
         removeDigitAt(index);
       } else if (index > 0) {
         removeDigitAt(index - 1);
@@ -92,13 +110,13 @@ export function CodeInput({
 
     if (!pasted) return;
 
-    onChange(pasted);
+    commitValue(pasted);
     focusCell(pasted.length);
   };
 
   const handleFocus = (index: number, event: FocusEvent<HTMLInputElement>) => {
-    if (index > value.length) {
-      focusCell(value.length);
+    if (index > valueRef.current.length) {
+      focusCell(valueRef.current.length);
       return;
     }
 

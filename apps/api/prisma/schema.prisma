@@ -1,6 +1,7 @@
 generator client {
   provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -59,6 +60,7 @@ model BusinessEmail {
   userBusiness              UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
 
   @@unique([userBusinessId, normalizedEmail], map: "business_email_owner_normalized_email_key")
+  @@unique([normalizedEmail], where: { verifiedAt: { not: null } }, map: "business_email_verified_normalized_email_key")
   @@index([userBusinessId, createdAt], map: "business_email_user_business_id_created_at_idx")
   @@map("business_email")
 }

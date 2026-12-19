@@ -1,7 +1,11 @@
 'use server';
 
 import { requestBusinessGraphQL } from '../business-graphql';
-import type { BusinessEmail, BusinessEmailInput } from './types';
+import type {
+  BusinessEmail,
+  BusinessEmailActionResult,
+  BusinessEmailInput,
+} from './types';
 
 interface MyBusinessEmailsData {
   myBusinessEmails: BusinessEmail[];
@@ -23,6 +27,10 @@ interface SendBusinessEmailVerificationCodeData {
 
 interface VerifyBusinessEmailData {
   verifyBusinessEmail: BusinessEmail;
+}
+
+interface BusinessEmailResendSecondsData {
+  businessEmailResendSeconds: number;
 }
 
 const BUSINESS_EMAIL_FIELDS = `
@@ -57,7 +65,7 @@ export async function getMyBusinessEmails(): Promise<BusinessEmail[]> {
 
 export async function addBusinessEmail(
   input: BusinessEmailInput,
-): Promise<BusinessEmail> {
+): Promise<BusinessEmailActionResult> {
   const result = await requestBusinessGraphQL<
     BusinessEmailData,
     { input: BusinessEmailInput }
@@ -71,10 +79,10 @@ export async function addBusinessEmail(
   );
 
   if (!result.success) {
-    throw new Error(result.message);
+    return { success: false, message: result.message };
   }
 
-  return result.data.addBusinessEmail;
+  return { success: true, data: result.data.addBusinessEmail };
 }
 
 export async function updateBusinessEmail(
@@ -143,6 +151,26 @@ export async function sendBusinessEmailVerificationCode(
   }
 
   return result.data.sendBusinessEmailVerificationCode;
+}
+
+export async function getBusinessEmailResendSeconds(
+  emailId: string,
+): Promise<number> {
+  const result = await requestBusinessGraphQL<
+    BusinessEmailResendSecondsData,
+    { emailId: string }
+  >(
+    `query BusinessEmailResendSeconds($emailId: String!) {
+      businessEmailResendSeconds(emailId: $emailId)
+    }`,
+    { emailId },
+  );
+
+  if (!result.success) {
+    throw new Error(result.message);
+  }
+
+  return result.data.businessEmailResendSeconds;
 }
 
 export async function verifyBusinessEmail(

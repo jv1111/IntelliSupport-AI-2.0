@@ -19,6 +19,7 @@ import { logoutAllBusinessSessions } from '@/services/auth/logout-all-business';
 import {
   addBusinessEmail,
   deleteBusinessEmail,
+  getBusinessEmailResendSeconds,
   getMyBusinessEmails,
   setPrimaryBusinessEmail,
   sendBusinessEmailVerificationCode,
@@ -38,6 +39,7 @@ import {
 interface VerificationTarget {
   type: 'email' | 'phone';
   id: string;
+  resendSeconds?: number;
 }
 
 export default function AccountPage() {
@@ -135,84 +137,69 @@ export default function AccountPage() {
     setNotice('Store information updated successfully.');
   };
 
-  const handleAddEmail = async (address: string): Promise<boolean> => {
-    try {
-      const email = await addBusinessEmail({ email: address });
-      setEmails((currentEmails) => [...currentEmails, email]);
-      setNotice('Email address added successfully.');
-      return true;
-    } catch (requestError: unknown) {
-      setNotice(
-        requestError instanceof Error
-          ? requestError.message
-          : 'Unable to add email address.',
-      );
-      return false;
+  const handleAddEmail = async (address: string): Promise<void> => {
+    setNotice(null);
+
+    const result = await addBusinessEmail({ email: address });
+
+    if (!result.success) {
+      throw new Error(result.message);
     }
+
+    setEmails((currentEmails) => [...currentEmails, result.data]);
+    setNotice('Email address added successfully.');
   };
 
   const handleUpdateEmail = async (
     emailId: string,
     address: string,
-  ): Promise<boolean> => {
-    try {
-      const updatedEmail = await updateBusinessEmail(emailId, {
-        email: address,
-      });
+  ): Promise<void> => {
+    setNotice(null);
 
-      setEmails(await getMyBusinessEmails());
-      setNotice(
-        updatedEmail.replacesEmailId
-          ? 'Replacement email saved. Verify the new address to replace the current one.'
-          : 'Email address updated successfully.',
-      );
-      return true;
-    } catch (requestError: unknown) {
-      setNotice(
-        requestError instanceof Error
-          ? requestError.message
-          : 'Unable to update email address.',
-      );
-      return false;
-    }
+    const updatedEmail = await updateBusinessEmail(emailId, {
+      email: address,
+    });
+
+    setEmails(await getMyBusinessEmails());
+    setNotice(
+      updatedEmail.replacesEmailId
+        ? 'Replacement email saved. Verify the new address to replace the current one.'
+        : 'Email address updated successfully.',
+    );
   };
 
-  const handleSetPrimaryEmail = async (emailId: string): Promise<boolean> => {
-    try {
-      const updatedEmail = await setPrimaryBusinessEmail(emailId);
+  const handleSetPrimaryEmail = async (emailId: string): Promise<void> => {
+    setNotice(null);
 
-      setEmails((currentEmails) =>
-        currentEmails.map((email) => ({
-          ...email,
-          isPrimary: email.id === updatedEmail.id,
-        })),
-      );
-      setNotice('Primary email updated successfully.');
-      return true;
-    } catch (requestError: unknown) {
-      setNotice(
-        requestError instanceof Error
-          ? requestError.message
-          : 'Unable to update primary email.',
-      );
-      return false;
-    }
+    const updatedEmail = await setPrimaryBusinessEmail(emailId);
+
+    setEmails((currentEmails) =>
+      currentEmails.map((email) => ({
+        ...email,
+        isPrimary: email.id === updatedEmail.id,
+      })),
+    );
+    setNotice('Primary email updated successfully.');
   };
 
-  const handleDeleteEmail = async (emailId: string): Promise<boolean> => {
-    try {
-      await deleteBusinessEmail(emailId);
-      setEmails(await getMyBusinessEmails());
-      setNotice('Email address deleted successfully.');
-      return true;
-    } catch (requestError: unknown) {
-      setNotice(
-        requestError instanceof Error
-          ? requestError.message
-          : 'Unable to delete email address.',
-      );
-      return false;
-    }
+  const handleDeleteEmail = async (emailId: string): Promise<void> => {
+    setNotice(null);
+
+    await deleteBusinessEmail(emailId);
+    setEmails(await getMyBusinessEmails());
+    setNotice('Email address deleted successfully.');
+  };
+
+  const refreshResendSeconds = async (emailId: string) => {
+    const resendSeconds = await getBusinessEmailResendSeconds(emailId).catch(
+      () => undefined,
+    );
+
+    setVerificationTarget((current) =>
+      current?.type === 'email' && current.id === emailId
+        ? { ...current, resendSeconds }
+        : current,
+    );
   };
 
   const handleVerifyEmail = async (emailId: string) => {
@@ -228,7 +215,7 @@ export default function AccountPage() {
         throw new Error('Unable to generate verification code.');
       }
 
-      setNotice('Verification code generated. Check the backend console.');
+      setNotice('Verification code sent. Check your email inbox.');
     } catch (requestError: unknown) {
       setVerificationError(
         requestError instanceof Error
@@ -236,6 +223,7 @@ export default function AccountPage() {
           : 'Unable to send verification code.',
       );
     } finally {
+      await refreshResendSeconds(emailId);
       setIsVerificationLoading(false);
     }
   };
@@ -322,9 +310,7 @@ export default function AccountPage() {
         throw new Error('Unable to generate verification code.');
       }
 
-      setNotice(
-        'A new verification code was generated. Check the backend console.',
-      );
+      setNotice('A new verification code was sent. Check your email inbox.');
     } catch (requestError: unknown) {
       setVerificationError(
         requestError instanceof Error
@@ -332,6 +318,7 @@ export default function AccountPage() {
           : 'Unable to resend verification code.',
       );
     } finally {
+      await refreshResendSeconds(verificationTarget.id);
       setIsVerificationLoading(false);
     }
   };
@@ -529,6 +516,7 @@ export default function AccountPage() {
         icon={verificationContent.icon}
         description={verificationContent.description}
         changeLabel={verificationContent.changeLabel}
+        resendSeconds={verificationTarget?.resendSeconds}
         error={verificationError ?? undefined}
         isLoading={isVerificationLoading}
         onVerify={handleSubmitVerificationCode}

@@ -55,22 +55,9 @@ function VerificationCodeDialog({
   onClose,
 }: Omit<VerificationCodeModalProps, 'open'>) {
   const [code, setCode] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState(resendSeconds);
-
-  useEffect(() => {
-    if (secondsLeft <= 0) return;
-
-    const timer = window.setTimeout(
-      () => setSecondsLeft((current) => current - 1),
-      1000,
-    );
-
-    return () => window.clearTimeout(timer);
-  }, [secondsLeft]);
 
   const handleResend = () => {
     setCode('');
-    setSecondsLeft(resendSeconds);
     onResend();
   };
 
@@ -113,24 +100,12 @@ function VerificationCodeDialog({
         </div>
 
         <div className="flex flex-col items-center gap-1">
-          {secondsLeft > 0 ? (
-            <p className="text-sm text-text-muted">
-              Didn&apos;t get the code? Resend in{' '}
-              <span className="font-medium text-text-primary tabular-nums">
-                {formatCountdown(secondsLeft)}
-              </span>
-            </p>
-          ) : (
-            <Button
-              type="button"
-              variant="text"
-              size="sm"
-              disabled={isLoading}
-              onClick={handleResend}
-            >
-              Resend code
-            </Button>
-          )}
+          <ResendControl
+            key={resendSeconds}
+            seconds={resendSeconds}
+            isLoading={isLoading}
+            onResend={handleResend}
+          />
 
           {onChangeTarget && changeLabel && (
             <Button
@@ -146,5 +121,54 @@ function VerificationCodeDialog({
         </div>
       </div>
     </ConfirmationModal>
+  );
+}
+
+interface ResendControlProps {
+  seconds: number;
+  isLoading: boolean;
+  onResend: () => void;
+}
+
+function ResendControl({ seconds, isLoading, onResend }: ResendControlProps) {
+  const [secondsLeft, setSecondsLeft] = useState(seconds);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+
+    const timer = window.setTimeout(
+      () => setSecondsLeft((current) => current - 1),
+      1000,
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [secondsLeft]);
+
+  const handleResend = () => {
+    setSecondsLeft(seconds);
+    onResend();
+  };
+
+  if (secondsLeft > 0) {
+    return (
+      <p className="text-sm text-text-muted">
+        Didn&apos;t get the code? Resend in{' '}
+        <span className="font-medium text-text-primary tabular-nums">
+          {formatCountdown(secondsLeft)}
+        </span>
+      </p>
+    );
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="text"
+      size="sm"
+      disabled={isLoading}
+      onClick={handleResend}
+    >
+      Resend code
+    </Button>
   );
 }

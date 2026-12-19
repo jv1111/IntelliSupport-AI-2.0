@@ -11,3 +11,6 @@ export interface BusinessEmail {
 export interface BusinessEmailInput {
   email: string;
 }
+
+export type BusinessEmailActionResult =
+  { success: true; data: BusinessEmail } | { success: false; message: string };

@@ -1,15 +1,60 @@
+import { createHmac } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from './infrastructure/test-database.js';
 import { createBusinessFixture } from './infrastructure/test-fixtures.js';
 import { BusinessEmailService } from '../src/modules/business-email/business-email.service.js';
 
 describe('BusinessEmailService', () => {
-  const service = new BusinessEmailService(prisma);
+  const mailService = {
+    sendEmail: vi.fn(async () => {}),
+  };
+
+  const service = new BusinessEmailService(prisma, mailService);
+  const verificationSecret = 'business-email-test-verification-secret-32-bytes';
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    mailService.sendEmail.mockClear();
+  });
+
+  function enableVerificationSecret() {
+    vi.stubEnv('BUSINESS_EMAIL_VERIFICATION_SECRET', verificationSecret);
+  }
+
+  async function createEmailWithVerificationCode(
+    userBusinessId: string,
+    options: {
+      email?: string;
+      code?: string;
+      expiresAt?: Date;
+      attempts?: number;
+    } = {},
+  ) {
+    const code = options.code ?? '123456';
+    const email = await service.add(userBusinessId, {
+      email: options.email ?? 'verification@example.com',
+    });
+
+    await prisma.businessEmail.update({
+      where: { id: email.id },
+      data: {
+        verificationCodeHash: createHmac('sha256', verificationSecret)
+          .update(code)
+          .digest('hex'),
+        verificationCodeExpiresAt:
+          options.expiresAt ?? new Date(Date.now() + 60_000),
+        verificationAttempts: options.attempts ?? 0,
+      },
+    });
+
+    return email;
+  }
 
   describe('add', () => {
     it('should create a pending email for the authenticated business', async () => {
@@ -269,6 +314,350 @@ describe('BusinessEmailService', () => {
       await expect(
         service.delete(business.id, email.id),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('update', () => {
+    it('should reject an invalid or excessively long email address', async () => {
+      const business = await createBusinessFixture();
+      const email = await service.add(business.id, {
+        email: 'current@example.com',
+      });
+
+      const invalidEmails = ['invalid-email', `${'a'.repeat(245)}@example.com`];
+
+      for (const invalidEmail of invalidEmails) {
+        await expect(
+          service.update(business.id, email.id, {
+            email: invalidEmail,
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+    });
+
+    it('should reject updating an email belonging to another business', async () => {
+      const business = await createBusinessFixture();
+      const anotherBusiness = await createBusinessFixture();
+      const email = await service.add(anotherBusiness.id, {
+        email: 'another@example.com',
+      });
+
+      await expect(
+        service.update(business.id, email.id, {
+          email: 'updated@example.com',
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('should reject an email already verified by another business', async () => {
+      const business = await createBusinessFixture();
+      const anotherBusiness = await createBusinessFixture();
+
+      const currentEmail = await service.add(business.id, {
+        email: 'current@example.com',
+      });
+
+      const claimedEmail = await service.add(anotherBusiness.id, {
+        email: 'claimed@example.com',
+      });
+
+      await prisma.businessEmail.update({
+        where: { id: claimedEmail.id },
+        data: { verifiedAt: new Date() },
+      });
+
+      await expect(
+        service.update(business.id, currentEmail.id, {
+          email: 'claimed@example.com',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('should reject updating an email when its existing replacement is already verified', async () => {
+      const business = await createBusinessFixture();
+      const originalEmail = await service.add(business.id, {
+        email: 'original@example.com',
+      });
+
+      await prisma.businessEmail.create({
+        data: {
+          userBusinessId: business.id,
+          email: 'replacement@example.com',
+          normalizedEmail: 'replacement@example.com',
+          replacesEmailId: originalEmail.id,
+          verifiedAt: new Date(),
+        },
+      });
+
+      await expect(
+        service.update(business.id, originalEmail.id, {
+          email: 'updated@example.com',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('sendVerificationCode', () => {
+    it('should reject an email belonging to another business', async () => {
+      const business = await createBusinessFixture();
+      const anotherBusiness = await createBusinessFixture();
+      const email = await service.add(anotherBusiness.id, {
+        email: 'another@example.com',
+      });
+
+      await expect(
+        service.sendVerificationCode(business.id, email.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('should reject sending a code to an already verified email', async () => {
+      const business = await createBusinessFixture();
+      const email = await service.add(business.id, {
+        email: 'verified@example.com',
+      });
+
+      await prisma.businessEmail.update({
+        where: { id: email.id },
+        data: { verifiedAt: new Date() },
+      });
+
+      await expect(
+        service.sendVerificationCode(business.id, email.id),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should reject requesting another code during the resend cooldown', async () => {
+      const business = await createBusinessFixture();
+      const email = await service.add(business.id, {
+        email: 'cooldown@example.com',
+      });
+
+      await prisma.businessEmail.update({
+        where: { id: email.id },
+        data: { lastVerificationSentAt: new Date() },
+      });
+
+      await expect(
+        service.sendVerificationCode(business.id, email.id),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(mailService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('should reject sending a code when verification is not configured', async () => {
+      const business = await createBusinessFixture();
+      const email = await service.add(business.id, {
+        email: 'configuration@example.com',
+      });
+
+      vi.stubEnv('BUSINESS_EMAIL_VERIFICATION_SECRET', 'short-secret');
+
+      await expect(
+        service.sendVerificationCode(business.id, email.id),
+      ).rejects.toBeInstanceOf(InternalServerErrorException);
+
+      const savedEmail = await prisma.businessEmail.findUnique({
+        where: { id: email.id },
+      });
+
+      expect(savedEmail?.verificationCodeHash).toBeNull();
+      expect(savedEmail?.verificationCodeExpiresAt).toBeNull();
+      expect(mailService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('should clear the verification code when email delivery fails', async () => {
+      const business = await createBusinessFixture();
+      const email = await service.add(business.id, {
+        email: 'delivery@example.com',
+      });
+
+      enableVerificationSecret();
+      mailService.sendEmail.mockRejectedValueOnce(
+        new Error('Mail delivery failed'),
+      );
+
+      await expect(
+        service.sendVerificationCode(business.id, email.id),
+      ).rejects.toThrow('Mail delivery failed');
+
+      const savedEmail = await prisma.businessEmail.findUnique({
+        where: { id: email.id },
+      });
+
+      expect(savedEmail).toMatchObject({
+        verificationCodeHash: null,
+        verificationCodeExpiresAt: null,
+        lastVerificationSentAt: null,
+      });
+    });
+  });
+
+  describe('getVerificationResendSeconds', () => {
+    it('should reject an email belonging to another business', async () => {
+      const business = await createBusinessFixture();
+      const anotherBusiness = await createBusinessFixture();
+      const email = await service.add(anotherBusiness.id, {
+        email: 'another@example.com',
+      });
+
+      await expect(
+        service.getVerificationResendSeconds(business.id, email.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('verification restrictions', () => {
+    it('should reject a verification code that is not exactly six digits', async () => {
+      await expect(
+        service.verifyCode('business-id', 'email-id', '12345'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      await expect(
+        service.verifyCode('business-id', 'email-id', 'abcdef'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should reject an email belonging to another business', async () => {
+      const business = await createBusinessFixture();
+      const anotherBusiness = await createBusinessFixture();
+      const email = await service.add(anotherBusiness.id, {
+        email: 'another@example.com',
+      });
+
+      await expect(
+        service.verifyCode(business.id, email.id, '123456'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('should reject verifying an already verified email', async () => {
+      const business = await createBusinessFixture();
+      const email = await service.add(business.id, {
+        email: 'verified@example.com',
+      });
+
+      await prisma.businessEmail.update({
+        where: { id: email.id },
+        data: { verifiedAt: new Date() },
+      });
+
+      await expect(
+        service.verifyCode(business.id, email.id, '123456'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should reject verification when no active code exists', async () => {
+      const business = await createBusinessFixture();
+      const email = await service.add(business.id, {
+        email: 'inactive@example.com',
+      });
+
+      await expect(
+        service.verifyCode(business.id, email.id, '123456'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should reject an expired verification code and clear its state', async () => {
+      const business = await createBusinessFixture();
+      const email = await createEmailWithVerificationCode(business.id, {
+        email: 'expired@example.com',
+        expiresAt: new Date(Date.now() - 1000),
+        attempts: 2,
+      });
+
+      await expect(
+        service.verifyCode(business.id, email.id, '123456'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const savedEmail = await prisma.businessEmail.findUnique({
+        where: { id: email.id },
+      });
+
+      expect(savedEmail).toMatchObject({
+        verificationCodeHash: null,
+        verificationCodeExpiresAt: null,
+        verificationAttempts: 0,
+      });
+    });
+
+    it('should reject verification after the maximum attempts have been reached', async () => {
+      const business = await createBusinessFixture();
+      const email = await createEmailWithVerificationCode(business.id, {
+        email: 'attempts@example.com',
+        attempts: 5,
+      });
+
+      await expect(
+        service.verifyCode(business.id, email.id, '123456'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const savedEmail = await prisma.businessEmail.findUnique({
+        where: { id: email.id },
+      });
+
+      expect(savedEmail?.verificationAttempts).toBe(5);
+    });
+
+    it('should reject an incorrect code and increment verification attempts', async () => {
+      const business = await createBusinessFixture();
+      const email = await createEmailWithVerificationCode(business.id, {
+        email: 'incorrect@example.com',
+      });
+
+      enableVerificationSecret();
+
+      await expect(
+        service.verifyCode(business.id, email.id, '654321'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const savedEmail = await prisma.businessEmail.findUnique({
+        where: { id: email.id },
+      });
+
+      expect(savedEmail?.verificationAttempts).toBe(1);
+    });
+
+    it('should reject the incorrect code that reaches the maximum attempts', async () => {
+      const business = await createBusinessFixture();
+      const email = await createEmailWithVerificationCode(business.id, {
+        email: 'maximum@example.com',
+        attempts: 4,
+      });
+
+      enableVerificationSecret();
+
+      await expect(
+        service.verifyCode(business.id, email.id, '654321'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const savedEmail = await prisma.businessEmail.findUnique({
+        where: { id: email.id },
+      });
+
+      expect(savedEmail?.verificationAttempts).toBe(5);
+    });
+
+    it('should reject an email already verified by another business', async () => {
+      const business = await createBusinessFixture();
+      const anotherBusiness = await createBusinessFixture();
+
+      const pendingEmail = await createEmailWithVerificationCode(business.id, {
+        email: 'shared@example.com',
+      });
+
+      const verifiedEmail = await service.add(anotherBusiness.id, {
+        email: 'shared@example.com',
+      });
+
+      await prisma.businessEmail.update({
+        where: { id: verifiedEmail.id },
+        data: { verifiedAt: new Date() },
+      });
+
+      enableVerificationSecret();
+
+      await expect(
+        service.verifyCode(business.id, pendingEmail.id, '123456'),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 });
