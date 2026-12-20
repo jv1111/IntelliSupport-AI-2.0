@@ -15,7 +15,6 @@ import type {
   BusinessKnowledgeArticle,
   KnowledgeArticleGroup,
 } from '@/services/knowledge/types';
-import { deleteBusinessKnowledgeArticle } from '@/services/knowledge/knowledge-actions';
 import { KnowledgeHeader } from '@/components/knowledge/knowledge-header';
 import {
   ArticleGroupTable,
@@ -32,9 +31,15 @@ const KNOWLEDGE_FILTERS = [
 
 interface KnowledgeArticleListProps {
   articles: BusinessKnowledgeArticle[];
+  onDeleteArticle: (
+    id: string,
+  ) => Promise<{ success: true } | { success: false; message: string }>;
 }
 
-export function KnowledgeArticleList({ articles }: KnowledgeArticleListProps) {
+export function KnowledgeArticleList({
+  articles,
+  onDeleteArticle,
+}: KnowledgeArticleListProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<KnowledgeFilter>('all');
@@ -116,7 +121,7 @@ export function KnowledgeArticleList({ articles }: KnowledgeArticleListProps) {
     setDeleteError('');
 
     try {
-      const result = await deleteBusinessKnowledgeArticle(articleToDelete.id);
+      const result = await onDeleteArticle(articleToDelete.id);
 
       if (!result.success) {
         setDeleteError(result.message);

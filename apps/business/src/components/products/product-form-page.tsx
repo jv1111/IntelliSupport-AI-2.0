@@ -11,7 +11,6 @@ import {
   type ProductFormValues,
 } from '@/components/products/product-form';
 import { ProductHeader } from '@/components/products/product-header';
-import { deleteBusinessProduct } from '@/services/products/product-actions';
 import type {
   BusinessProduct,
   BusinessProductInput,
@@ -27,6 +26,9 @@ export interface ProductFormPageProps {
   onSubmitProduct: (
     input: BusinessProductInput,
   ) => Promise<ProductFormSubmitResult>;
+  onDeleteProduct: (
+    id: string,
+  ) => Promise<{ success: true } | { success: false; message: string }>;
 }
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -50,6 +52,7 @@ export function ProductFormPage({
   mode,
   initialValues,
   onSubmitProduct,
+  onDeleteProduct,
 }: ProductFormPageProps) {
   const router = useRouter();
   const isEdit = mode === 'edit';
@@ -119,7 +122,7 @@ export function ProductFormPage({
           }
         } catch (error) {
           if (!isEdit) {
-            const rollback = await deleteBusinessProduct(result.product.id);
+            const rollback = await onDeleteProduct(result.product.id);
 
             if (!rollback.success) {
               setSubmitError(

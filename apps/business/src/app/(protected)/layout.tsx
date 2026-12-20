@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { BusinessSidebar } from '@/components/business-sidebar';
 import { getBusinessSession } from '@/services/auth/get-business-session';
+import { logoutBusinessAccount } from '@/services/auth/logout-business';
 
 export const instant = false;
 
@@ -19,7 +20,10 @@ export default async function ProtectedLayout({
 
   return (
     <div className="flex h-screen w-full text-text-primary">
-      <BusinessSidebar username={user.username} />
+      <BusinessSidebar
+        username={user.username}
+        onLogout={logoutBusinessAccount}
+      />
       <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
     </div>
   );

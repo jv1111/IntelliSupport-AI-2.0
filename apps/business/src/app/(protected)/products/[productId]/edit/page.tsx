@@ -2,7 +2,10 @@ import { notFound, redirect } from 'next/navigation';
 
 import { ProductFormPage } from '@/components/products/product-form-page';
 import { getBusinessProduct } from '@/services/products/get-business-products';
-import { updateBusinessProduct } from '@/services/products/product-actions';
+import {
+  deleteBusinessProduct,
+  updateBusinessProduct,
+} from '@/services/products/product-actions';
 
 export default async function EditProductPage({
   params,
@@ -34,6 +37,7 @@ export default async function EditProductPage({
         imageSrc: product.imageUrl ?? '',
       }}
       onSubmitProduct={updateProduct}
+      onDeleteProduct={deleteBusinessProduct}
     />
   );
 }

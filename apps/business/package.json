@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "test:e2e": "playwright test"
+    "start": "next start"
   },
   "dependencies": {
     "@intellisupport/ui": "workspace:*",
@@ -20,7 +19,6 @@
   "devDependencies": {
     "@intellisupport/config": "workspace:*",
     "@intellisupport/design-tokens": "workspace:*",
-    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "catalog:",
     "@types/node": "^20",
     "@types/react": "^19",

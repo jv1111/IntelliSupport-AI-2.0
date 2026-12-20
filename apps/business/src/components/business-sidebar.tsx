@@ -30,7 +30,6 @@ import {
   type BusinessSidebarNavKey,
 } from '@/hooks/use-business-sidebar';
 import { useBusinessSidebarProfileMenu } from '@/hooks/use-business-sidebar-profile-menu';
-import { logoutBusinessAccount } from '@/services/auth/logout-business';
 
 interface BusinessSidebarNavItem {
   key: BusinessSidebarNavKey;
@@ -40,6 +39,9 @@ interface BusinessSidebarNavItem {
 
 export interface BusinessSidebarProps {
   username: string;
+  onLogout: () => Promise<
+    { success: true } | { success: false; message: string }
+  >;
 }
 
 const PRIMARY_NAV_ITEMS: BusinessSidebarNavItem[] = [
@@ -99,7 +101,7 @@ const NAV_ICONS: Record<BusinessSidebarNavKey, ReactNode> = {
   samples: <FlaskConical size={18} aria-hidden="true" />,
 };
 
-export function BusinessSidebar({ username }: BusinessSidebarProps) {
+export function BusinessSidebar({ username, onLogout }: BusinessSidebarProps) {
   const router = useRouter();
   const activeKey = useBusinessSidebar();
 
@@ -115,7 +117,7 @@ export function BusinessSidebar({ username }: BusinessSidebarProps) {
     setLogoutError(null);
 
     try {
-      const result = await logoutBusinessAccount();
+      const result = await onLogout();
 
       if (!result.success) {
         setLogoutError(result.message);
