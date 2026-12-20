@@ -10,6 +10,7 @@
     "build:client": "pnpm --filter @intellisupport/validations build && pnpm --filter client build",
     "build:business": "pnpm --filter @intellisupport/validations build && pnpm --filter business build",
     "build:api": "pnpm --filter @intellisupport/validations build && pnpm --filter api build",
+    "test:auth": "pnpm build:api && node --enable-source-maps --test --test-reporter=spec --test-reporter-destination=stdout apps/api/test/auth/*.test.mjs",
     "lint": "eslint apps/business apps/client packages && pnpm --filter api lint",
     "lint:fix": "eslint apps/business apps/client packages --fix",
     "format": "prettier --write .",
