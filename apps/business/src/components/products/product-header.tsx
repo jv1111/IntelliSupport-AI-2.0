@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import type { SelectOption } from '@intellisupport/ui';
@@ -16,6 +16,7 @@ export type ProductHeaderVariant = 'products' | 'create' | 'edit';
 export interface ProductHeaderProps {
   variant: ProductHeaderVariant;
   productName?: string;
+  search?: string;
 }
 
 const PRODUCT_CATEGORY_OPTIONS: SelectOption[] = [
@@ -35,14 +36,39 @@ const PRODUCT_SORT_OPTIONS: SelectOption[] = [
   { value: 'oldest', label: 'Sort: Oldest' },
 ];
 
-export function ProductHeader({ variant, productName }: ProductHeaderProps) {
+export function ProductHeader({
+  variant,
+  productName,
+  search: initialSearch = '',
+}: ProductHeaderProps) {
   const router = useRouter();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState('all');
   const [inquiryVolume, setInquiryVolume] = useState('high-to-low');
   const [sort, setSort] = useState('newest');
   const isProductsPage = variant === 'products';
   const isEditPage = variant === 'edit';
+
+  useEffect(() => {
+    setSearch(initialSearch);
+  }, [initialSearch]);
+
+  useEffect(() => {
+    if (!isProductsPage || search.trim() === initialSearch) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      const query = search.trim();
+
+      router.replace(
+        query ? `/products?search=${encodeURIComponent(query)}` : '/products',
+        { scroll: false },
+      );
+    }, 300);
+
+    return () => window.clearTimeout(timeout);
+  }, [initialSearch, isProductsPage, router, search]);
 
   const breadcrumbs: BusinessHeaderBreadcrumb[] = isProductsPage
     ? [

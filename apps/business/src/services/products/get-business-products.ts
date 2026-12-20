@@ -10,11 +10,16 @@ interface ProductData {
   product: BusinessProduct;
 }
 
-export async function getBusinessProducts(): Promise<BusinessProduct[]> {
+export async function getBusinessProducts(
+  search?: string,
+): Promise<BusinessProduct[]> {
   const result = await requestBusinessGraphQL<
     ProductsData,
-    Record<string, never>
-  >(`query BusinessProducts { products { ${businessProductFields} } }`, {});
+    { search: string | null }
+  >(
+    `query BusinessProducts($search: String) { products(search: $search) { ${businessProductFields} } }`,
+    { search: search?.trim() || null },
+  );
 
   if (!result.success) {
     throw new Error(result.message);

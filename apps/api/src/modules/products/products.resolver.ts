@@ -31,9 +31,10 @@ export class ProductsResolver {
   @Query(() => [ProductModel])
   async products(
     @Context() context: ProductGraphQLContext,
+    @Args('search', { type: () => String, nullable: true }) search?: string,
   ): Promise<ProductModel[]> {
     const user = await getBusinessUser(context.req, this.sessionsService);
-    return this.productsService.findAll(user.id);
+    return this.productsService.findAll(user.id, search);
   }
 
   @Query(() => ProductModel)

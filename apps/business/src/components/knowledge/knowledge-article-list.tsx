@@ -16,6 +16,7 @@ import type {
   KnowledgeArticleGroup,
 } from '@/services/knowledge/types';
 import { KnowledgeHeader } from '@/components/knowledge/knowledge-header';
+import { matchesSearchQuery } from '@/lib/search';
 import {
   ArticleGroupTable,
   type ArticleGroup,
@@ -52,22 +53,14 @@ export function KnowledgeArticleList({
   const [deleteError, setDeleteError] = useState('');
 
   const filteredArticles = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-
     return articles.filter((article) => {
       const group = article.productId === null ? 'generic' : 'specific';
       const matchesFilter = filter === 'all' || group === filter;
-
-      const matchesQuery =
-        query.length === 0 ||
-        [
-          article.title,
-          article.productName ?? 'Generic / Store Policy',
-          article.topic,
-        ]
-          .join(' ')
-          .toLocaleLowerCase()
-          .includes(query);
+      const matchesQuery = matchesSearchQuery(search, [
+        article.title,
+        article.productName ?? 'Generic / Store Policy',
+        article.topic,
+      ]);
 
       return matchesFilter && matchesQuery;
     });

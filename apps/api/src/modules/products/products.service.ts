@@ -13,11 +13,47 @@ import type { ProductModel } from './models/product.model.js';
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(userBusinessId: string): Promise<ProductModel[]> {
+  async findAll(
+    userBusinessId: string,
+    search?: string,
+  ): Promise<ProductModel[]> {
     const storeId = await this.getStoreId(userBusinessId);
+    const normalizedSearch = search?.trim();
 
     const products = await this.prisma.product.findMany({
-      where: { storeId },
+      where: {
+        storeId,
+        ...(normalizedSearch
+          ? {
+              OR: [
+                {
+                  name: {
+                    contains: normalizedSearch,
+                    mode: 'insensitive',
+                  },
+                },
+                {
+                  description: {
+                    contains: normalizedSearch,
+                    mode: 'insensitive',
+                  },
+                },
+                {
+                  sku: {
+                    contains: normalizedSearch,
+                    mode: 'insensitive',
+                  },
+                },
+                {
+                  organization: {
+                    contains: normalizedSearch,
+                    mode: 'insensitive',
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
       orderBy: { createdAt: 'desc' },
     });
 

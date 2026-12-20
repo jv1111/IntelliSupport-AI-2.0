@@ -13,6 +13,7 @@ import {
 } from '@intellisupport/ui';
 
 import { BusinessHeader } from '@/components/shared/business-header';
+import { matchesSearchQuery } from '@/lib/search';
 import { getPlaygroundProducts } from '@/services/playground/playground-actions';
 import { getMyStore } from '@/services/store/store-actions';
 import type { StoreInformation } from '@/services/store/types';
@@ -84,23 +85,18 @@ export default function PlaygroundPage() {
     };
   }, []);
 
-  const visibleProducts = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-
-    return products.filter((product) => {
-      if (query.length === 0) return true;
-
-      return [
-        product.name,
-        product.description,
-        product.organization ?? '',
-        product.sku ?? '',
-      ]
-        .join(' ')
-        .toLocaleLowerCase()
-        .includes(query);
-    });
-  }, [products, search]);
+  const visibleProducts = useMemo(
+    () =>
+      products.filter((product) =>
+        matchesSearchQuery(search, [
+          product.name,
+          product.description,
+          product.organization,
+          product.sku,
+        ]),
+      ),
+    [products, search],
+  );
 
   return (
     <div className="flex h-full flex-col">
