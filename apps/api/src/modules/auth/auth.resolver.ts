@@ -1,6 +1,9 @@
 import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthUser } from './models/auth-user.model.js';
+import { CompleteGoogleOnboardingInput } from './dto/complete-google-onboarding.input.js';
+import { GoogleAuthResult } from './models/google-auth-result.model.js';
 import { AuthService } from './auth.service.js';
 import { RegisterInput } from './dto/register.input.js';
 import { UpdatePasswordInput } from './dto/update-password.input.js';
@@ -13,7 +16,10 @@ import { PasswordResetRequestResult } from './models/password-reset-request-resu
 import { PasswordResetVerificationResult } from './models/password-reset-verification-result.model.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { getSessionToken, SESSION_COOKIE_NAME } from './session-cookie.js';
-import { getBusinessUser } from './business-session.js';
+import {
+  getBusinessUser,
+  getOnboardingBusinessUser,
+} from './business-session.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -39,6 +45,76 @@ export class AuthResolver {
   @Mutation(() => AuthUser)
   register(@Args('input') input: RegisterInput): Promise<AuthUser> {
     return this.authService.register(input);
+  }
+
+  @Mutation(() => GoogleAuthResult)
+  async googleLogin(
+    @Args('code', { type: () => String }) code: string,
+    @Context() context: AuthGraphQLContext,
+  ): Promise<GoogleAuthResult> {
+    if (context.req.headers['x-requested-with'] !== 'XmlHttpRequest') {
+      throw new UnauthorizedException('Invalid Google authentication request');
+    }
+
+    const origin = context.req.headers.origin;
+
+    if (typeof origin !== 'string') {
+      throw new UnauthorizedException(
+        'Google authentication origin is required',
+      );
+    }
+
+    const result = await this.authService.googleLogin(code, origin);
+
+    context.res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
+      ...SESSION_COOKIE_OPTIONS,
+      expires: result.expiresAt,
+    });
+
+    return {
+      requiresOnboarding: result.requiresOnboarding,
+      expiresAt: result.expiresAt,
+    };
+  }
+
+  @Query(() => Boolean)
+  async myGoogleOnboarding(
+    @Context() context: AuthGraphQLContext,
+  ): Promise<boolean> {
+    await getOnboardingBusinessUser(context.req, this.sessionsService);
+    return true;
+  }
+
+  @Mutation(() => LoginResult)
+  async completeGoogleOnboarding(
+    @Args('input') input: CompleteGoogleOnboardingInput,
+    @Context() context: AuthGraphQLContext,
+  ): Promise<LoginResult> {
+    const user = await getOnboardingBusinessUser(
+      context.req,
+      this.sessionsService,
+    );
+    const onboardingToken = getSessionToken(context.req);
+
+    if (!onboardingToken) {
+      throw new UnauthorizedException('Onboarding authentication required');
+    }
+
+    const result = await this.authService.completeGoogleOnboarding(
+      user.id,
+      onboardingToken,
+      input,
+    );
+
+    context.res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
+      ...SESSION_COOKIE_OPTIONS,
+      expires: result.expiresAt,
+    });
+
+    return {
+      user: result.user,
+      expiresAt: result.expiresAt,
+    };
   }
 
   @Mutation(() => PasswordResetRequestResult)

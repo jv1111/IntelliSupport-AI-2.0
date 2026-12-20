@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Script from 'next/script';
 import { useRouter } from 'next/navigation';
 import { useState, type SubmitEvent } from 'react';
 import { BookOpen, Package, Sparkles } from 'lucide-react';
@@ -13,8 +14,39 @@ import {
 import { Badge, Brand, Feature, FeatureList } from '@intellisupport/ui';
 import { registerBusinessAccount } from '@/services/auth/register-business';
 import { loginBusinessAccount } from '@/services/auth/login-business';
+import { googleLoginBusinessAccount } from '@/services/auth/google-login';
 
 type SignUpValues = Parameters<NonNullable<AuthFormProps['onSignUpSubmit']>>[0];
+
+interface GoogleCodeResponse {
+  code?: string;
+  error?: string;
+}
+
+interface GoogleCodeClient {
+  requestCode: () => void;
+}
+
+interface GoogleCodeClientConfig {
+  client_id: string;
+  scope: string;
+  ux_mode: 'popup';
+  prompt?: 'none' | 'consent' | 'select_account';
+  callback: (response: GoogleCodeResponse) => void;
+  error_callback: (error: { type: string }) => void;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        oauth2?: {
+          initCodeClient: (config: GoogleCodeClientConfig) => GoogleCodeClient;
+        };
+      };
+    };
+  }
+}
 
 export default function AuthPage() {
   const router = useRouter();
@@ -22,6 +54,8 @@ export default function AuthPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
+  const [googleErrorMessage, setGoogleErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -45,9 +79,74 @@ export default function AuthPage() {
     }
   };
 
+  const handleGoogleAuth = () => {
+    setGoogleErrorMessage('');
+
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    const googleOAuth = window.google?.accounts?.oauth2;
+
+    if (!clientId || !googleOAuth) {
+      setGoogleErrorMessage(
+        'Google sign-in is unavailable. Please try again later.',
+      );
+      return;
+    }
+
+    setIsGoogleSigningIn(true);
+
+    try {
+      const client = googleOAuth.initCodeClient({
+        client_id: clientId,
+        scope: 'openid email profile',
+        ux_mode: 'popup',
+        prompt: 'select_account',
+        callback: async (response) => {
+          if (!response.code) {
+            setGoogleErrorMessage(
+              'Google sign-in could not be completed. Please try again.',
+            );
+            setIsGoogleSigningIn(false);
+            return;
+          }
+
+          try {
+            const result = await googleLoginBusinessAccount(response.code);
+
+            if (!result.success) {
+              setGoogleErrorMessage(result.message);
+              return;
+            }
+
+            router.replace(
+              result.requiresOnboarding ? '/auth/onboarding' : '/',
+            );
+          } catch {
+            setGoogleErrorMessage(
+              'Unable to complete Google sign-in. Please try again.',
+            );
+          } finally {
+            setIsGoogleSigningIn(false);
+          }
+        },
+        error_callback: () => {
+          setGoogleErrorMessage(
+            'Google sign-in was cancelled or could not be completed.',
+          );
+          setIsGoogleSigningIn(false);
+        },
+      });
+
+      client.requestCode();
+    } catch {
+      setGoogleErrorMessage('Unable to open Google sign-in. Please try again.');
+      setIsGoogleSigningIn(false);
+    }
+  };
+
   const handleModeChange = (nextMode: AuthMode) => {
     setSuccessMessage('');
     setErrorMessage('');
+    setGoogleErrorMessage('');
     setMode(nextMode);
   };
 
@@ -66,6 +165,11 @@ export default function AuthPage() {
 
   return (
     <div className="relative grid min-h-screen w-full grid-cols-[repeat(auto-fit,minmax(360px,1fr))] overflow-hidden font-sans text-text-primary">
+      <Script
+        src="https://accounts.google.com/gsi/client"
+        strategy="afterInteractive"
+      />
+
       <section
         aria-label="Platform overview"
         className="relative flex min-h-screen flex-col justify-between gap-12 overflow-hidden bg-hero bg-[radial-gradient(circle_at_20%_25%,var(--color-hero-glow),transparent_48%),radial-gradient(circle_at_80%_75%,var(--color-hero-glow-secondary),transparent_52%)] px-14 pt-12 pb-10 text-hero-foreground max-sm:px-6 max-sm:py-8"
@@ -132,6 +236,9 @@ export default function AuthPage() {
           onSignInSubmit={handleSignInSubmit}
           isSigningIn={isSigningIn}
           onSignUpSubmit={handleSignUpSubmit}
+          onGoogleAuth={handleGoogleAuth}
+          isGoogleAuthLoading={isGoogleSigningIn}
+          googleErrorMessage={googleErrorMessage}
           successMessage={successMessage}
           errorMessage={errorMessage}
           forgotPasswordLink={

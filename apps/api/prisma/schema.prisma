@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client"
+  provider        = "prisma-client"
   output          = "../src/generated/prisma"
   previewFeatures = ["partialIndexes"]
 }
@@ -30,56 +30,71 @@ enum ConversationMessageType {
 }
 
 model UserBusiness {
-  id             String          @id @default(cuid())
-  username       String?         @unique
-  passwordHash   String?         @map("password_hash")
-  createdAt      DateTime        @default(now()) @map("created_at")
-  sessions       Session[]
-  store          Store?
-  businessEmails BusinessEmail[]
+  id                      String                   @id @default(cuid())
+  username                String?                  @unique
+  passwordHash            String?                  @map("password_hash")
+  createdAt               DateTime                 @default(now()) @map("created_at")
+  sessions                Session[]
+  store                   Store?
+  businessEmails          BusinessEmail[]
   passwordResetChallenges PasswordResetChallenge[]
-  passwordResetTokens PasswordResetToken[]
+  passwordResetTokens     PasswordResetToken[]
+  oauthAccounts           OAuthAccount[]
 
   @@map("user_business")
 }
 
+model OAuthAccount {
+  id              String       @id @default(cuid())
+  userBusinessId  String       @map("user_business_id")
+  provider        String
+  providerSubject String       @map("provider_subject")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+  userBusiness    UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject], map: "oauth_account_provider_provider_subject_key")
+  @@index([userBusinessId])
+  @@map("oauth_account")
+}
+
 model BusinessEmail {
-  id                        String       @id @default(cuid())
-  userBusinessId            String       @map("user_business_id")
+  id                        String                   @id @default(cuid())
+  userBusinessId            String                   @map("user_business_id")
   email                     String
-  normalizedEmail           String       @map("normalized_email")
-  isPrimary                 Boolean      @default(false) @map("is_primary")
-  verifiedAt                DateTime?    @map("verified_at")
-  verificationCodeHash      String?      @map("verification_code_hash")
-  verificationCodeExpiresAt DateTime?    @map("verification_code_expires_at")
-  verificationAttempts      Int          @default(0) @map("verification_attempts")
-  lastVerificationSentAt    DateTime?    @map("last_verification_sent_at")
-  replacesEmailId           String?      @unique(map: "business_email_replaces_email_id_key") @map("replaces_email_id")
-  replacesEmail             BusinessEmail? @relation("BusinessEmailReplacement", fields: [replacesEmailId], references: [id], onDelete: SetNull)
-  replacement               BusinessEmail? @relation("BusinessEmailReplacement")
-  createdAt                 DateTime     @default(now()) @map("created_at")
-  updatedAt                 DateTime     @updatedAt @map("updated_at")
-  userBusiness              UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
-  passwordResetChallenges  PasswordResetChallenge[]
+  normalizedEmail           String                   @map("normalized_email")
+  isPrimary                 Boolean                  @default(false) @map("is_primary")
+  verifiedAt                DateTime?                @map("verified_at")
+  verificationCodeHash      String?                  @map("verification_code_hash")
+  verificationCodeExpiresAt DateTime?                @map("verification_code_expires_at")
+  verificationAttempts      Int                      @default(0) @map("verification_attempts")
+  lastVerificationSentAt    DateTime?                @map("last_verification_sent_at")
+  replacesEmailId           String?                  @unique(map: "business_email_replaces_email_id_key") @map("replaces_email_id")
+  replacesEmail             BusinessEmail?           @relation("BusinessEmailReplacement", fields: [replacesEmailId], references: [id], onDelete: SetNull)
+  replacement               BusinessEmail?           @relation("BusinessEmailReplacement")
+  createdAt                 DateTime                 @default(now()) @map("created_at")
+  updatedAt                 DateTime                 @updatedAt @map("updated_at")
+  userBusiness              UserBusiness             @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  passwordResetChallenges   PasswordResetChallenge[]
 
   @@unique([userBusinessId, normalizedEmail], map: "business_email_owner_normalized_email_key")
   @@unique([normalizedEmail], where: { verifiedAt: { not: null } }, map: "business_email_verified_normalized_email_key")
+  @@unique([userBusinessId], where: { isPrimary: true }, map: "business_email_one_primary_per_owner_idx")
   @@index([userBusinessId, createdAt], map: "business_email_user_business_id_created_at_idx")
   @@map("business_email")
 }
 
-
 model PasswordResetChallenge {
-  id             String       @id
-  userBusinessId String       @map("user_business_id")
-  businessEmailId String      @map("business_email_id")
-  codeHash       String       @map("code_hash")
-  expiresAt      DateTime     @map("expires_at")
-  attempts       Int          @default(0)
-  consumedAt     DateTime?    @map("consumed_at")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  userBusiness   UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
-  businessEmail  BusinessEmail @relation(fields: [businessEmailId], references: [id], onDelete: Cascade)
+  id              String        @id
+  userBusinessId  String        @map("user_business_id")
+  businessEmailId String        @map("business_email_id")
+  codeHash        String        @map("code_hash")
+  expiresAt       DateTime      @map("expires_at")
+  attempts        Int           @default(0)
+  consumedAt      DateTime?     @map("consumed_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  userBusiness    UserBusiness  @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  businessEmail   BusinessEmail @relation(fields: [businessEmailId], references: [id], onDelete: Cascade)
 
   @@index([userBusinessId, createdAt], map: "password_reset_challenge_user_business_id_created_at_idx")
   @@index([expiresAt], map: "password_reset_challenge_expires_at_idx")
@@ -261,6 +276,7 @@ model Session {
   tokenHash      String        @unique @map("token_hash")
   userBusinessId String?       @map("user_business_id")
   userClientId   String?       @map("user_client_id")
+  isOnboarding   Boolean       @default(false) @map("is_onboarding")
   expiresAt      DateTime      @map("expires_at")
   createdAt      DateTime      @default(now()) @map("created_at")
   userBusiness   UserBusiness? @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)

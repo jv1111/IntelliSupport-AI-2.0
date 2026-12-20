@@ -38,6 +38,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
+    "google-auth-library": "^11.4.0",
     "graphql": "^16.15.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

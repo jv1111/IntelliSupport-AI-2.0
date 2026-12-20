@@ -10,6 +10,7 @@ export interface GraphQLPayload<TData> {
 interface GraphQLRequestOptions<TVariables> {
   variables?: TVariables;
   cookie?: string;
+  headers?: Record<string, string>;
 }
 
 export type GraphQLRequestResult<TData> =
@@ -38,6 +39,7 @@ export async function requestGraphQL<TData, TVariables = undefined>(
       headers: {
         'Content-Type': 'application/json',
         ...(options.cookie ? { Cookie: options.cookie } : {}),
+        ...options.headers,
       },
       body: JSON.stringify({
         query,

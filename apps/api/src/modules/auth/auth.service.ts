@@ -31,12 +31,15 @@ import { SessionsService } from '../sessions/sessions.service.js';
 import { StoreService } from '../store/store.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { verificationCodeTemplate } from '../mail/templates/verification-code.template.js';
+import type { CompleteGoogleOnboardingInput } from './dto/complete-google-onboarding.input.js';
+import { GoogleAuthService } from './google-auth.service.js';
 
 const PASSWORD_RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
 const PASSWORD_RESET_EMAIL_SUBJECT =
   'Your IntelliSupport AI password reset code';
 const PASSWORD_RESET_MESSAGE =
   'If the email address is associated with a verified business account, a verification code will be sent.';
+
 const INVALID_PASSWORD_RESET_CODE = 'Invalid or expired verification code.';
 const INVALID_PASSWORD_RESET_TOKEN =
   'This password reset link is invalid or has expired.';
@@ -51,6 +54,12 @@ export interface AuthenticatedLogin {
   expiresAt: Date;
 }
 
+export interface AuthenticatedGoogleLogin {
+  requiresOnboarding: boolean;
+  sessionToken: string;
+  expiresAt: Date;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -59,6 +68,7 @@ export class AuthService {
     private readonly passwordService: PasswordService,
     private readonly storeService: StoreService,
     private readonly mailService: MailService,
+    private readonly googleAuthService: GoogleAuthService,
   ) {}
 
   async register(input: RegisterInput): Promise<AuthUser> {
@@ -158,6 +168,218 @@ export class AuthService {
       sessionToken,
       expiresAt,
     };
+  }
+
+  async googleLogin(
+    code: string,
+    origin: string,
+  ): Promise<AuthenticatedGoogleLogin> {
+    const identity = await this.googleAuthService.verifyAuthorizationCode(
+      code,
+      origin,
+    );
+
+    const linkedAccount = await this.prisma.oAuthAccount.findUnique({
+      where: {
+        provider_providerSubject: {
+          provider: 'google',
+          providerSubject: identity.subject,
+        },
+      },
+      select: { userBusinessId: true },
+    });
+
+    if (linkedAccount) {
+      return this.createGoogleSession(linkedAccount.userBusinessId);
+    }
+
+    const verifiedEmail = await this.prisma.businessEmail.findFirst({
+      where: {
+        normalizedEmail: identity.email,
+        verifiedAt: { not: null },
+      },
+      select: { userBusinessId: true },
+    });
+
+    if (verifiedEmail) {
+      return this.linkGoogleAccount(
+        verifiedEmail.userBusinessId,
+        identity.subject,
+      );
+    }
+
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        await transaction.businessEmail.deleteMany({
+          where: {
+            normalizedEmail: identity.email,
+            verifiedAt: null,
+          },
+        });
+
+        const user = await transaction.userBusiness.create({
+          data: {},
+        });
+
+        await transaction.businessEmail.create({
+          data: {
+            userBusinessId: user.id,
+            email: identity.email,
+            normalizedEmail: identity.email,
+            isPrimary: true,
+            verifiedAt: new Date(),
+          },
+        });
+
+        await transaction.oAuthAccount.create({
+          data: {
+            userBusinessId: user.id,
+            provider: 'google',
+            providerSubject: identity.subject,
+          },
+        });
+
+        const session = await this.sessionsService.createOnboarding(
+          user.id,
+          transaction,
+        );
+
+        return {
+          requiresOnboarding: true,
+          ...session,
+        };
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const duplicateAccount = await this.prisma.oAuthAccount.findUnique({
+          where: {
+            provider_providerSubject: {
+              provider: 'google',
+              providerSubject: identity.subject,
+            },
+          },
+          select: { userBusinessId: true },
+        });
+
+        if (duplicateAccount) {
+          return this.createGoogleSession(duplicateAccount.userBusinessId);
+        }
+
+        const duplicateVerifiedEmail =
+          await this.prisma.businessEmail.findFirst({
+            where: {
+              normalizedEmail: identity.email,
+              verifiedAt: { not: null },
+            },
+            select: { userBusinessId: true },
+          });
+
+        if (duplicateVerifiedEmail) {
+          return this.linkGoogleAccount(
+            duplicateVerifiedEmail.userBusinessId,
+            identity.subject,
+          );
+        }
+
+        throw new ConflictException(
+          'This Google account is already registered.',
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  async completeGoogleOnboarding(
+    userBusinessId: string,
+    onboardingToken: string,
+    input: CompleteGoogleOnboardingInput,
+  ): Promise<AuthenticatedLogin> {
+    const validation = signUpSchema
+      .pick({ username: true, storeName: true })
+      .safeParse(input);
+
+    if (!validation.success) {
+      throw new BadRequestException(
+        validation.error.issues.map((issue) => issue.message),
+      );
+    }
+
+    const { username, storeName } = validation.data;
+
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        const account = await transaction.userBusiness.findUnique({
+          where: { id: userBusinessId },
+          select: {
+            username: true,
+            store: { select: { id: true } },
+          },
+        });
+
+        if (!account || account.username || account.store) {
+          throw new ConflictException(
+            'This business account has already completed onboarding.',
+          );
+        }
+
+        const updated = await transaction.userBusiness.updateMany({
+          where: {
+            id: userBusinessId,
+            username: null,
+          },
+          data: { username },
+        });
+
+        if (updated.count !== 1) {
+          throw new ConflictException(
+            'This business account has already completed onboarding.',
+          );
+        }
+
+        await this.storeService.createForBusiness(
+          userBusinessId,
+          storeName,
+          transaction,
+        );
+
+        const session = await this.sessionsService.rotateOnboarding(
+          userBusinessId,
+          onboardingToken,
+          transaction,
+        );
+
+        return {
+          user: { id: userBusinessId, username },
+          ...session,
+        };
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const target = error.meta?.target;
+        const targets = Array.isArray(target) ? target : [target];
+        const isStoreNameConflict = targets.some((field) => {
+          const value = String(field).toLowerCase();
+          return (
+            value === 'name' || value === 'slug' || value.includes('store_name')
+          );
+        });
+
+        throw new ConflictException(
+          isStoreNameConflict
+            ? 'Store name already exists'
+            : 'Username already exists',
+        );
+      }
+
+      throw error;
+    }
   }
 
   async updatePassword(
@@ -535,5 +757,85 @@ export class AuthService {
     });
 
     return { success: true };
+  }
+
+  private async linkGoogleAccount(
+    userBusinessId: string,
+    providerSubject: string,
+  ): Promise<AuthenticatedGoogleLogin> {
+    try {
+      await this.prisma.oAuthAccount.create({
+        data: {
+          userBusinessId,
+          provider: 'google',
+          providerSubject,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const linkedAccount = await this.prisma.oAuthAccount.findUnique({
+          where: {
+            provider_providerSubject: {
+              provider: 'google',
+              providerSubject,
+            },
+          },
+          select: { userBusinessId: true },
+        });
+
+        if (linkedAccount) {
+          return this.createGoogleSession(linkedAccount.userBusinessId);
+        }
+      }
+
+      throw error;
+    }
+
+    return this.createGoogleSession(userBusinessId);
+  }
+
+  private async createGoogleSession(
+    userBusinessId: string,
+  ): Promise<AuthenticatedGoogleLogin> {
+    const account = await this.prisma.userBusiness.findUnique({
+      where: { id: userBusinessId },
+      select: {
+        username: true,
+        store: { select: { id: true } },
+      },
+    });
+
+    if (!account) {
+      throw new UnauthorizedException('Google account is not available');
+    }
+
+    if (!account.username && !account.store) {
+      const session =
+        await this.sessionsService.createOnboarding(userBusinessId);
+
+      return {
+        requiresOnboarding: true,
+        ...session,
+      };
+    }
+
+    if (account.username && account.store) {
+      const session = await this.sessionsService.create({
+        type: 'business',
+        userId: userBusinessId,
+      });
+
+      return {
+        requiresOnboarding: false,
+        ...session,
+      };
+    }
+
+    throw new ConflictException(
+      'This business account requires administrative assistance.',
+    );
   }
 }

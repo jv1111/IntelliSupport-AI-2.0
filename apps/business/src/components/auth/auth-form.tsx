@@ -22,6 +22,8 @@ export interface AuthFormProps {
   isSigningIn?: boolean;
   onSignUpSubmit?: (values: SignUpValues) => void | Promise<void>;
   onGoogleAuth?: () => void;
+  isGoogleAuthLoading?: boolean;
+  googleErrorMessage?: string;
   forgotPasswordLink?: ReactNode;
   successMessage?: string;
   errorMessage?: string;
@@ -38,6 +40,8 @@ export function AuthForm({
   isSigningIn = false,
   onSignUpSubmit,
   onGoogleAuth,
+  isGoogleAuthLoading = false,
+  googleErrorMessage,
   forgotPasswordLink,
   successMessage,
   errorMessage,
@@ -93,6 +97,7 @@ export function AuthForm({
           variant="outline"
           fullWidth
           onClick={onGoogleAuth}
+          disabled={isGoogleAuthLoading}
           leftIcon={
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -116,6 +121,15 @@ export function AuthForm({
         >
           Continue with Google
         </Button>
+
+        {googleErrorMessage ? (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-feedback-danger/30 bg-feedback-danger/10 px-3 py-2 text-sm text-feedback-danger-strong"
+          >
+            {googleErrorMessage}
+          </p>
+        ) : null}
 
         <div className="my-6 flex items-center gap-3.5 text-xs text-text-subtle">
           <Divider className="flex-1" />
