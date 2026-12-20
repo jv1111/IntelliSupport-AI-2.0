@@ -7,9 +7,16 @@ import { SessionsModule } from '../sessions/sessions.module.js';
 import { StoreModule } from '../store/store.module.js';
 import { MailModule } from '../mail/mail.module.js';
 import { GoogleAuthService } from './google-auth.service.js';
+import { PasswordRecoveryService } from './password-recovery.service.js';
 
 @Module({
   imports: [PrismaModule, SessionsModule, StoreModule, MailModule],
-  providers: [AuthResolver, AuthService, PasswordService, GoogleAuthService],
+  providers: [
+    AuthResolver,
+    AuthService,
+    PasswordService,
+    GoogleAuthService,
+    PasswordRecoveryService,
+  ],
 })
 export class AuthModule {}

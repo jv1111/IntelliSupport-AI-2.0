@@ -82,6 +82,13 @@ export { Pagination } from './navigation/pagination';
 export type { PaginationProps } from './navigation/pagination';
 
 export { NotFoundPage } from './display/not-found-page';
+export { ErrorMessage } from './display/error-message';
+export type {
+  ErrorMessageProps,
+  ErrorMessageVariant,
+} from './display/error-message';
+export { SuccessMessage } from './display/success-message';
+export type { SuccessMessageProps } from './display/success-message';
 export type { NotFoundPageProps } from './display/not-found-page';
 
 export { ChatBox, formatChatTime } from './chat/chat-box';

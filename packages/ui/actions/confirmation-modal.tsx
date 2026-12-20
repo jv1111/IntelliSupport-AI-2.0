@@ -3,6 +3,7 @@
 import { useEffect, useId, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './button';
+import { ErrorMessage } from '../display/error-message';
 
 export type ConfirmationModalVariant = 'default' | 'danger';
 export type ConfirmationModalLayout =
@@ -12,6 +13,7 @@ export interface ConfirmationModalProps {
   open: boolean;
   title: string;
   description?: string;
+  errorMessage?: ReactNode;
   icon?: ReactNode;
   children?: ReactNode;
   footerStart?: ReactNode;
@@ -41,6 +43,7 @@ export function ConfirmationModal({
   open,
   title,
   description,
+  errorMessage,
   icon,
   children,
   footerStart,
@@ -165,6 +168,13 @@ export function ConfirmationModal({
                 .join(' ')}
             >
               {children}
+              {errorMessage ? (
+                <ErrorMessage
+                  message={errorMessage}
+                  variant="inline"
+                  className="mt-3"
+                />
+              ) : null}
             </div>
 
             <div className="ui-divider-border-t flex items-center justify-end gap-2.5 px-6 py-4">
@@ -186,6 +196,13 @@ export function ConfirmationModal({
               {heading}
             </div>
             {children && <div className="mt-4">{children}</div>}
+            {errorMessage ? (
+              <ErrorMessage
+                message={errorMessage}
+                variant="inline"
+                className={children ? 'mt-3' : 'mt-4'}
+              />
+            ) : null}
             <div
               className={[
                 'mt-6 gap-2.5',

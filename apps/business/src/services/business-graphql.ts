@@ -1,7 +1,8 @@
-import { cookies } from 'next/headers';
-
-import { BUSINESS_SESSION_COOKIE_NAME } from '@/lib/auth/session-cookie';
-import { requestGraphQL } from '@/lib/graphql';
+import {
+  BUSINESS_SESSION_COOKIE_NAME,
+  getBusinessSessionToken,
+} from '@/lib/auth/session-cookie';
+import { getGraphQLErrorMessage, requestGraphQL } from '@/lib/graphql';
 
 export type BusinessGraphQLResult<TData> =
   { success: true; data: TData } | { success: false; message: string };
@@ -10,8 +11,7 @@ export async function requestBusinessGraphQL<TData, TVariables>(
   query: string,
   variables: TVariables,
 ): Promise<BusinessGraphQLResult<TData>> {
-  const cookieStore = await cookies();
-  const sessionToken = cookieStore.get(BUSINESS_SESSION_COOKIE_NAME)?.value;
+  const sessionToken = await getBusinessSessionToken();
 
   if (!sessionToken) {
     return { success: false, message: 'Authentication required.' };
@@ -32,14 +32,10 @@ export async function requestBusinessGraphQL<TData, TVariables>(
     };
   }
 
-  const errors = (
-    Array.isArray(result.payload.errors) ? result.payload.errors : []
-  )
-    .map((error) => error.message)
-    .filter((message): message is string => Boolean(message));
+  const errorMessage = getGraphQLErrorMessage(result.payload.errors);
 
-  if (errors.length) {
-    return { success: false, message: errors.join(' ') };
+  if (errorMessage) {
+    return { success: false, message: errorMessage };
   }
 
   if (!result.response.ok || !result.payload.data) {

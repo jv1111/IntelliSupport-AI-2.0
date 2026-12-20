@@ -27,6 +27,16 @@ export type GraphQLRequestResult<TData> =
 const GRAPHQL_API_URL =
   process.env.GRAPHQL_API_URL ?? 'http://localhost:3002/graphql';
 
+export function getGraphQLErrorMessage(
+  errors: GraphQLError[] | undefined,
+): string | undefined {
+  const messages = (Array.isArray(errors) ? errors : [])
+    .map((error) => error.message)
+    .filter((message): message is string => Boolean(message));
+
+  return messages.length ? messages.join(' ') : undefined;
+}
+
 export async function requestGraphQL<TData, TVariables = undefined>(
   query: string,
   options: GraphQLRequestOptions<TVariables> = {},

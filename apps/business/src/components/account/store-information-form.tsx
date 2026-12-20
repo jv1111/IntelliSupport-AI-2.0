@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Store } from 'lucide-react';
 
-import { Button, Card, Input } from '@intellisupport/ui';
+import { Button, Card, ErrorMessage, Input } from '@intellisupport/ui';
 import { Textarea } from '@/components/textarea';
 
 export interface StoreInformationFormProps {
@@ -116,11 +116,7 @@ export function StoreInformationForm({
           />
         </div>
 
-        {error ? (
-          <p role="alert" className="text-sm text-feedback-danger-strong">
-            {error}
-          </p>
-        ) : null}
+        <ErrorMessage message={error} variant="inline" />
 
         <div className="flex justify-end">
           <Button type="submit" size="sm" disabled={isSaving}>

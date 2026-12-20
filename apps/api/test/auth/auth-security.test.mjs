@@ -50,8 +50,7 @@ const [
 
 const { getBusinessUser, getOnboardingBusinessUser } = businessSessionModule;
 const { SESSION_COOKIE_NAME, getSessionToken } = cookieModule;
-const { hashVerificationCode, MAX_VERIFICATION_ATTEMPTS } =
-  verificationModule;
+const { hashVerificationCode, MAX_VERIFICATION_ATTEMPTS } = verificationModule;
 
 function createAuthService({
   prisma = {},
@@ -249,10 +248,7 @@ test('AUTH SECURITY: Google authentication rejects an empty authorization code',
       const service = new GoogleAuthService();
 
       await assert.rejects(
-        service.verifyAuthorizationCode(
-          '   ',
-          'http://localhost:3000',
-        ),
+        service.verifyAuthorizationCode('   ', 'http://localhost:3000'),
         UnauthorizedException,
       );
     },
@@ -895,10 +891,7 @@ test('AUTH SECURITY: onboarding session validation rejects regular business sess
     },
   });
 
-  assert.equal(
-    await service.validateOnboarding('regular-session'),
-    null,
-  );
+  assert.equal(await service.validateOnboarding('regular-session'), null);
 });
 
 test('AUTH SECURITY: session validation hashes tokens before database lookup', async () => {

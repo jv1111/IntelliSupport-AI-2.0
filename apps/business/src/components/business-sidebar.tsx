@@ -267,10 +267,8 @@ export function BusinessSidebar({ username, onLogout }: BusinessSidebarProps) {
         open={logoutModalOpen}
         variant="danger"
         title="Log out of your account?"
-        description={
-          logoutError ??
-          'You will need to sign in again to access your business workspace.'
-        }
+        description="You will need to sign in again to access your business workspace."
+        errorMessage={logoutError ?? undefined}
         confirmLabel={logoutLoading ? 'Logging out...' : 'Logout'}
         cancelLabel="Cancel"
         isLoading={logoutLoading}

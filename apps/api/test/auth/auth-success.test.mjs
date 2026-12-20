@@ -23,14 +23,19 @@ async function loadModule(modulePath) {
   return import(pathToFileURL(file).href);
 }
 
-const [{ AuthService }, { AuthResolver }, { PasswordService }, cookieModule, verificationModule] =
-  await Promise.all([
-    loadModule('modules/auth/auth.service.js'),
-    loadModule('modules/auth/auth.resolver.js'),
-    loadModule('modules/auth/password.service.js'),
-    loadModule('modules/auth/session-cookie.js'),
-    loadModule('common/verification-code.js'),
-  ]);
+const [
+  { AuthService },
+  { AuthResolver },
+  { PasswordService },
+  cookieModule,
+  verificationModule,
+] = await Promise.all([
+  loadModule('modules/auth/auth.service.js'),
+  loadModule('modules/auth/auth.resolver.js'),
+  loadModule('modules/auth/password.service.js'),
+  loadModule('modules/auth/session-cookie.js'),
+  loadModule('common/verification-code.js'),
+]);
 
 const { SESSION_COOKIE_NAME } = cookieModule;
 const { hashVerificationCode } = verificationModule;
@@ -484,9 +489,7 @@ test('AUTH SUCCESS: password reset request creates a challenge and sends a verif
       },
     });
 
-    const result = await service.requestPasswordReset(
-      ' OWNER@EXAMPLE.COM ',
-    );
+    const result = await service.requestPasswordReset(' OWNER@EXAMPLE.COM ');
 
     assert.match(result.challengeId, /^[a-f0-9]{64}$/);
     assert.equal(result.resendSeconds, 45);
@@ -578,10 +581,7 @@ test('AUTH SUCCESS: password service hashes passwords and verifies them', async 
   const passwordHash = await service.hashPassword('Password123');
 
   assert.notEqual(passwordHash, 'Password123');
-  assert.equal(
-    await service.verifyPassword('Password123', passwordHash),
-    true,
-  );
+  assert.equal(await service.verifyPassword('Password123', passwordHash), true);
   assert.equal(
     await service.verifyPassword('WrongPassword123', passwordHash),
     false,

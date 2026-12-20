@@ -5,6 +5,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { ErrorMessage } from '../display/error-message';
+
 export type InputSize = 'sm' | 'md' | 'lg';
 
 export interface InputProps extends Omit<
@@ -41,11 +43,6 @@ const sizeClasses: Record<InputSize, string> = {
 const stateClasses = {
   default: 'border-border focus-within:border-brand-500',
   error: 'border-feedback-danger focus-within:border-feedback-danger',
-};
-
-const messageStateClasses = {
-  default: 'text-text-muted',
-  error: 'text-feedback-danger-strong',
 };
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
@@ -131,17 +128,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         )}
       </div>
 
-      {message && (
-        <p
-          id={messageId}
-          role={error ? 'alert' : undefined}
-          className={[messageBaseClassName, messageStateClasses[state]].join(
-            ' ',
-          )}
-        >
-          {message}
+      {error ? (
+        <ErrorMessage id={messageId} message={error} variant="field" />
+      ) : helperText ? (
+        <p id={messageId} className={`${messageBaseClassName} text-text-muted`}>
+          {helperText}
         </p>
-      )}
+      ) : null}
     </div>
   );
 });

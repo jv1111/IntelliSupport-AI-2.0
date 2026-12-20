@@ -4,7 +4,13 @@ import type { ReactNode, SubmitEventHandler } from 'react';
 
 import type { SignUpValues } from '@intellisupport/validations/auth';
 
-import { Button, Card, Divider } from '@intellisupport/ui';
+import {
+  Button,
+  Card,
+  Divider,
+  ErrorMessage,
+  SuccessMessage,
+} from '@intellisupport/ui';
 
 import { SignInForm } from './sign-in-form';
 import { SignUpForm } from './sign-up-form';
@@ -122,14 +128,11 @@ export function AuthForm({
           Continue with Google
         </Button>
 
-        {googleErrorMessage ? (
-          <p
-            role="alert"
-            className="mt-3 rounded-lg border border-feedback-danger/30 bg-feedback-danger/10 px-3 py-2 text-sm text-feedback-danger-strong"
-          >
-            {googleErrorMessage}
-          </p>
-        ) : null}
+        <ErrorMessage
+          message={googleErrorMessage}
+          variant="banner"
+          className="mt-3"
+        />
 
         <div className="my-6 flex items-center gap-3.5 text-xs text-text-subtle">
           <Divider className="flex-1" />
@@ -137,14 +140,9 @@ export function AuthForm({
           <Divider className="flex-1" />
         </div>
 
-        {mode === 'signin' && successMessage ? (
-          <p
-            role="status"
-            className="mb-5 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-700"
-          >
-            {successMessage}
-          </p>
-        ) : null}
+        {mode === 'signin' && (
+          <SuccessMessage message={successMessage} className="mb-5" />
+        )}
 
         {mode === 'signin' ? (
           <SignInForm

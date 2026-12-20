@@ -8,6 +8,8 @@ import {
   Button,
   Card,
   ConfirmationModal,
+  ErrorMessage,
+  SuccessMessage,
   VerificationCodeModal,
 } from '@intellisupport/ui';
 import { ChangePasswordForm } from '@/components/account/change-password-form';
@@ -54,6 +56,9 @@ export default function AccountPage() {
   const [emails, setEmails] = useState<BusinessEmail[]>([]);
   const [phones, setPhones] = useState(accountPhones);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeType, setNoticeType] = useState<'success' | 'info' | 'error'>(
+    'success',
+  );
   const [isPasswordConfirmationOpen, setIsPasswordConfirmationOpen] =
     useState(false);
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
@@ -63,6 +68,21 @@ export default function AccountPage() {
     null,
   );
   const [isVerificationLoading, setIsVerificationLoading] = useState(false);
+
+  const showNotice = (message: string | null) => {
+    setNotice(message);
+    setNoticeType('success');
+  };
+
+  const showInfoNotice = (message: string) => {
+    setNotice(message);
+    setNoticeType('info');
+  };
+
+  const showErrorNotice = (message: string) => {
+    setNotice(message);
+    setNoticeType('error');
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -76,7 +96,7 @@ export default function AccountPage() {
       })
       .catch((loadError: unknown) => {
         if (!cancelled) {
-          setNotice(
+          showErrorNotice(
             loadError instanceof Error
               ? loadError.message
               : 'Unable to load store information.',
@@ -105,7 +125,7 @@ export default function AccountPage() {
       })
       .catch((loadError: unknown) => {
         if (!cancelled) {
-          setNotice(
+          showErrorNotice(
             loadError instanceof Error
               ? loadError.message
               : 'Unable to load email addresses.',
@@ -134,11 +154,11 @@ export default function AccountPage() {
 
     setStore(updatedStore);
     setInitialStore(updatedStore);
-    setNotice('Store information updated successfully.');
+    showNotice('Store information updated successfully.');
   };
 
   const handleAddEmail = async (address: string): Promise<void> => {
-    setNotice(null);
+    showNotice(null);
 
     const result = await addBusinessEmail({ email: address });
 
@@ -147,21 +167,21 @@ export default function AccountPage() {
     }
 
     setEmails((currentEmails) => [...currentEmails, result.data]);
-    setNotice('Email address added successfully.');
+    showNotice('Email address added successfully.');
   };
 
   const handleUpdateEmail = async (
     emailId: string,
     address: string,
   ): Promise<void> => {
-    setNotice(null);
+    showNotice(null);
 
     const updatedEmail = await updateBusinessEmail(emailId, {
       email: address,
     });
 
     setEmails(await getMyBusinessEmails());
-    setNotice(
+    showNotice(
       updatedEmail.replacesEmailId
         ? 'Replacement email saved. Verify the new address to replace the current one.'
         : 'Email address updated successfully.',
@@ -169,7 +189,7 @@ export default function AccountPage() {
   };
 
   const handleSetPrimaryEmail = async (emailId: string): Promise<void> => {
-    setNotice(null);
+    showNotice(null);
 
     const updatedEmail = await setPrimaryBusinessEmail(emailId);
 
@@ -179,15 +199,15 @@ export default function AccountPage() {
         isPrimary: email.id === updatedEmail.id,
       })),
     );
-    setNotice('Primary email updated successfully.');
+    showNotice('Primary email updated successfully.');
   };
 
   const handleDeleteEmail = async (emailId: string): Promise<void> => {
-    setNotice(null);
+    showNotice(null);
 
     await deleteBusinessEmail(emailId);
     setEmails(await getMyBusinessEmails());
-    setNotice('Email address deleted successfully.');
+    showNotice('Email address deleted successfully.');
   };
 
   const refreshResendSeconds = async (emailId: string) => {
@@ -205,7 +225,7 @@ export default function AccountPage() {
   const handleVerifyEmail = async (emailId: string) => {
     setVerificationTarget({ type: 'email', id: emailId });
     setVerificationError(null);
-    setNotice(null);
+    showNotice(null);
     setIsVerificationLoading(true);
 
     try {
@@ -215,7 +235,7 @@ export default function AccountPage() {
         throw new Error('Unable to generate verification code.');
       }
 
-      setNotice('Verification code sent. Check your email inbox.');
+      showNotice('Verification code sent. Check your email inbox.');
     } catch (requestError: unknown) {
       setVerificationError(
         requestError instanceof Error
@@ -236,7 +256,7 @@ export default function AccountPage() {
     };
 
     setPhones((currentPhones) => [...currentPhones, phone]);
-    setNotice('Phone number added in this preview.');
+    showNotice('Phone number added in this preview.');
   };
 
   const handleUpdatePhoneNumber = (phoneId: string, number: string) => {
@@ -247,7 +267,7 @@ export default function AccountPage() {
           : phone,
       ),
     );
-    setNotice('Phone number updated in this preview.');
+    showNotice('Phone number updated in this preview.');
   };
 
   const handleVerifyPhoneNumber = (phoneId: string) => {
@@ -264,7 +284,7 @@ export default function AccountPage() {
 
     if (verificationTarget.type === 'phone') {
       setVerificationTarget(null);
-      setNotice(
+      showInfoNotice(
         'SMS verification is not connected yet. The number remains unverified.',
       );
       return;
@@ -277,7 +297,7 @@ export default function AccountPage() {
       await verifyBusinessEmail(verificationTarget.id, code);
       setEmails(await getMyBusinessEmails());
 
-      setNotice('Email address verified successfully.');
+      showNotice('Email address verified successfully.');
       setVerificationTarget(null);
     } catch (requestError: unknown) {
       setVerificationError(
@@ -294,7 +314,7 @@ export default function AccountPage() {
     if (!verificationTarget) return;
 
     if (verificationTarget.type === 'phone') {
-      setNotice('Resending verification codes is not connected yet.');
+      showInfoNotice('Resending verification codes is not connected yet.');
       return;
     }
 
@@ -310,7 +330,7 @@ export default function AccountPage() {
         throw new Error('Unable to generate verification code.');
       }
 
-      setNotice('A new verification code was sent. Check your email inbox.');
+      showNotice('A new verification code was sent. Check your email inbox.');
     } catch (requestError: unknown) {
       setVerificationError(
         requestError instanceof Error
@@ -327,7 +347,7 @@ export default function AccountPage() {
     setPhones((currentPhones) =>
       currentPhones.filter((phone) => phone.id !== phoneId),
     );
-    setNotice('Phone number deleted in this preview.');
+    showNotice('Phone number deleted in this preview.');
   };
 
   const handleUpdatePassword = async (
@@ -335,7 +355,7 @@ export default function AccountPage() {
     newPassword: string,
   ): Promise<void> => {
     await updateBusinessPassword(currentPassword, newPassword);
-    setNotice('Password updated successfully.');
+    showNotice('Password updated successfully.');
     setIsPasswordConfirmationOpen(true);
   };
 
@@ -347,7 +367,7 @@ export default function AccountPage() {
       setIsPasswordConfirmationOpen(false);
       router.replace('/auth');
     } catch (error) {
-      setNotice(
+      showErrorNotice(
         error instanceof Error
           ? error.message
           : 'Unable to log out of all devices. Please try again.',
@@ -358,13 +378,13 @@ export default function AccountPage() {
   };
 
   const handleSaveAll = () => {
-    setNotice('All changes are saved in this preview.');
+    showNotice('All changes are saved in this preview.');
   };
 
   const handleCancel = () => {
     setStore(initialStore);
     setPhones(accountPhones);
-    setNotice(null);
+    showNotice(null);
     setResetKey((currentKey) => currentKey + 1);
   };
 
@@ -413,16 +433,25 @@ export default function AccountPage() {
             Manage your store settings, account credentials, and contact
             verification.
           </p>
-          {notice && (
-            <Card
-              variant="info"
-              className="mt-4 p-3 text-sm text-blue-800"
-              role="status"
-              aria-live="polite"
-            >
-              {notice}
-            </Card>
-          )}
+          {notice &&
+            (noticeType === 'error' ? (
+              <ErrorMessage
+                message={notice}
+                variant="banner"
+                className="mt-4"
+              />
+            ) : noticeType === 'success' ? (
+              <SuccessMessage message={notice} className="mt-4" />
+            ) : (
+              <Card
+                variant="info"
+                className="mt-4 p-3 text-sm text-blue-800"
+                role="status"
+                aria-live="polite"
+              >
+                {notice}
+              </Card>
+            ))}
         </div>
 
         <div className="flex flex-col gap-4">
@@ -449,12 +478,10 @@ export default function AccountPage() {
               onUpdateStoreInformation={handleUpdateStoreInformation}
             />
           ) : (
-            <Card
-              variant="info"
-              className="p-5 text-sm text-feedback-danger-strong"
-              role="alert"
-            >
-              {notice ?? 'Unable to load store information.'}
+            <Card variant="panel" className="p-5 md:p-6">
+              <p className="text-sm text-text-muted">
+                Store information is unavailable.
+              </p>
             </Card>
           )}
           {isEmailLoading ? (

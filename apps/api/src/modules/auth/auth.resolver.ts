@@ -5,6 +5,7 @@ import { AuthUser } from './models/auth-user.model.js';
 import { CompleteGoogleOnboardingInput } from './dto/complete-google-onboarding.input.js';
 import { GoogleAuthResult } from './models/google-auth-result.model.js';
 import { AuthService } from './auth.service.js';
+import { PasswordRecoveryService } from './password-recovery.service.js';
 import { RegisterInput } from './dto/register.input.js';
 import { UpdatePasswordInput } from './dto/update-password.input.js';
 import { LoginInput } from './dto/login.input.js';
@@ -15,20 +16,15 @@ import { LoginResult } from './models/login-result.model.js';
 import { PasswordResetRequestResult } from './models/password-reset-request-result.model.js';
 import { PasswordResetVerificationResult } from './models/password-reset-verification-result.model.js';
 import { SessionsService } from '../sessions/sessions.service.js';
-import { getSessionToken, SESSION_COOKIE_NAME } from './session-cookie.js';
+import {
+  clearSessionCookie,
+  getSessionToken,
+  setSessionCookie,
+} from './session-cookie.js';
 import {
   getBusinessUser,
   getOnboardingBusinessUser,
 } from './business-session.js';
-
-const isProduction = process.env.NODE_ENV === 'production';
-
-const SESSION_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: 'lax' as const,
-  path: '/',
-};
 
 interface AuthGraphQLContext {
   req: Request;
@@ -39,6 +35,7 @@ interface AuthGraphQLContext {
 export class AuthResolver {
   constructor(
     private readonly authService: AuthService,
+    private readonly passwordRecoveryService: PasswordRecoveryService,
     private readonly sessionsService: SessionsService,
   ) {}
 
@@ -66,10 +63,7 @@ export class AuthResolver {
 
     const result = await this.authService.googleLogin(code, origin);
 
-    context.res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
-      ...SESSION_COOKIE_OPTIONS,
-      expires: result.expiresAt,
-    });
+    setSessionCookie(context.res, result.sessionToken, result.expiresAt);
 
     return {
       requiresOnboarding: result.requiresOnboarding,
@@ -106,10 +100,7 @@ export class AuthResolver {
       input,
     );
 
-    context.res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
-      ...SESSION_COOKIE_OPTIONS,
-      expires: result.expiresAt,
-    });
+    setSessionCookie(context.res, result.sessionToken, result.expiresAt);
 
     return {
       user: result.user,
@@ -121,14 +112,14 @@ export class AuthResolver {
   requestPasswordReset(
     @Args('input') input: RequestPasswordResetInput,
   ): Promise<PasswordResetRequestResult> {
-    return this.authService.requestPasswordReset(input.email);
+    return this.passwordRecoveryService.requestPasswordReset(input.email);
   }
 
   @Mutation(() => PasswordResetVerificationResult)
   verifyPasswordResetCode(
     @Args('input') input: VerifyPasswordResetCodeInput,
   ): Promise<PasswordResetVerificationResult> {
-    return this.authService.verifyPasswordResetCode(
+    return this.passwordRecoveryService.verifyPasswordResetCode(
       input.challengeId,
       input.code,
     );
@@ -138,7 +129,7 @@ export class AuthResolver {
   async resetPassword(
     @Args('input') input: ResetPasswordInput,
   ): Promise<boolean> {
-    const result = await this.authService.resetPassword(input);
+    const result = await this.passwordRecoveryService.resetPassword(input);
     return result.success;
   }
 
@@ -150,10 +141,7 @@ export class AuthResolver {
     const { user, sessionToken, expiresAt } =
       await this.authService.login(input);
 
-    context.res.cookie(SESSION_COOKIE_NAME, sessionToken, {
-      ...SESSION_COOKIE_OPTIONS,
-      expires: expiresAt,
-    });
+    setSessionCookie(context.res, sessionToken, expiresAt);
 
     return {
       user,
@@ -172,7 +160,7 @@ export class AuthResolver {
     const user = await this.sessionsService.validate(sessionToken);
 
     if (!user) {
-      context.res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+      clearSessionCookie(context.res);
     }
 
     return user;
@@ -193,7 +181,7 @@ export class AuthResolver {
 
     await this.sessionsService.revokeAllForBusiness(user.id);
 
-    context.res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+    clearSessionCookie(context.res);
 
     return true;
   }
@@ -206,7 +194,7 @@ export class AuthResolver {
       await this.sessionsService.revoke(sessionToken);
     }
 
-    context.res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+    clearSessionCookie(context.res);
 
     return true;
   }

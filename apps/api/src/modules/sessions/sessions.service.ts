@@ -66,11 +66,7 @@ export class SessionsService {
       return null;
     }
 
-    if (session.expiresAt.getTime() <= Date.now()) {
-      await this.prisma.session.deleteMany({
-        where: { id: session.id },
-      });
-
+    if (await this.deleteIfExpired(session.id, session.expiresAt)) {
       return null;
     }
 
@@ -115,11 +111,7 @@ export class SessionsService {
       return null;
     }
 
-    if (session.expiresAt.getTime() <= Date.now()) {
-      await this.prisma.session.deleteMany({
-        where: { id: session.id },
-      });
-
+    if (await this.deleteIfExpired(session.id, session.expiresAt)) {
       return null;
     }
 
@@ -204,6 +196,21 @@ export class SessionsService {
       sessionToken,
       expiresAt,
     };
+  }
+
+  private async deleteIfExpired(
+    sessionId: string,
+    expiresAt: Date,
+  ): Promise<boolean> {
+    if (expiresAt.getTime() > Date.now()) {
+      return false;
+    }
+
+    await this.prisma.session.deleteMany({
+      where: { id: sessionId },
+    });
+
+    return true;
   }
 
   private hashToken(sessionToken: string): string {

@@ -8,7 +8,7 @@ import {
   type ChangePasswordValues,
 } from '@intellisupport/validations/auth';
 
-import { Button, Card, FormikInput } from '@intellisupport/ui';
+import { Button, Card, ErrorMessage, FormikInput } from '@intellisupport/ui';
 
 export interface ChangePasswordFormProps {
   onUpdatePassword: (
@@ -130,11 +130,7 @@ export function ChangePasswordForm({
               hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
             />
 
-            {typeof status === 'string' && status ? (
-              <p role="alert" className="text-xs text-feedback-danger-strong">
-                {status}
-              </p>
-            ) : null}
+            <ErrorMessage message={status} variant="inline" />
 
             <div className="flex justify-end">
               <Button type="submit" size="sm" disabled={isSubmitting}>

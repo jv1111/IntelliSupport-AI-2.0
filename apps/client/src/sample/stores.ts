@@ -14,13 +14,6 @@ export const visitStatus = {
 export const fallbackStoreDescription =
   'Express check-in and storefront directions are ready for this store.';
 
-export const popularStores = [
-  'Whole Foods Market',
-  'Apple Fifth Avenue',
-  'Blue Bottle Coffee',
-  'Target Flagship',
-];
-
 export const featuredStores: FeaturedStore[] = [
   {
     id: 'whole-foods-market',

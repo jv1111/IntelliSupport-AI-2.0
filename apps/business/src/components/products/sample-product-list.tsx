@@ -5,7 +5,12 @@ import Image from 'next/image';
 import { Check } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
-import { Button, ProductRowCard, SmallBadge } from '@intellisupport/ui';
+import {
+  Button,
+  ErrorMessage,
+  ProductRowCard,
+  SmallBadge,
+} from '@intellisupport/ui';
 import type {
   BusinessSampleActionResult,
   BusinessSampleProduct,
@@ -120,11 +125,7 @@ export function SampleProductList({
         </div>
       </div>
 
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-feedback-danger-strong">
-          {error}
-        </p>
-      )}
+      <ErrorMessage message={error} variant="banner" className="mt-4" />
 
       <section
         aria-label="Sample products"

@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from './button';
+import { ErrorMessage } from '../display/error-message';
 
 export interface DeleteConfirmationModalProps {
   open: boolean;
@@ -153,14 +154,11 @@ function DeleteConfirmationDialog({
             disabled={isLoading}
             className="mt-1.5 h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary transition-[border-color,box-shadow] outline-none placeholder:text-text-subtle focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:opacity-60"
           />
-          {errorMessage && (
-            <p
-              role="alert"
-              className="mt-3 text-xs text-feedback-danger-strong"
-            >
-              {errorMessage}
-            </p>
-          )}
+          <ErrorMessage
+            message={errorMessage}
+            variant="inline"
+            className="mt-3"
+          />
         </div>
 
         <div className="flex items-center justify-end gap-2.5 border-t border-border-subtle px-5 py-4 sm:px-6">

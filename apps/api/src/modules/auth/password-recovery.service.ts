@@ -1,0 +1,374 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { resetPasswordSchema } from '@intellisupport/validations/auth';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { PasswordService } from './password.service.js';
+import { MailService } from '../mail/mail.service.js';
+import { verificationCodeTemplate } from '../mail/templates/verification-code.template.js';
+import {
+  VERIFICATION_CODE_TTL_MS,
+  VERIFICATION_RESEND_INTERVAL_MS,
+  MAX_VERIFICATION_ATTEMPTS,
+  assertVerificationCodeConfigured,
+  generateVerificationCode,
+  getRemainingVerificationResendSeconds,
+  hashVerificationCode,
+  isVerificationCodeMatch,
+} from '../../common/verification-code.js';
+
+const PASSWORD_RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+const PASSWORD_RESET_EMAIL_SUBJECT =
+  'Your IntelliSupport AI password reset code';
+const PASSWORD_RESET_MESSAGE =
+  'If the email address is associated with a verified business account, a verification code will be sent.';
+
+const INVALID_PASSWORD_RESET_CODE = 'Invalid or expired verification code.';
+const INVALID_PASSWORD_RESET_TOKEN =
+  'This password reset link is invalid or has expired.';
+
+function hashPasswordResetToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+@Injectable()
+export class PasswordRecoveryService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly passwordService: PasswordService,
+    private readonly mailService: MailService,
+  ) {}
+
+  async requestPasswordReset(
+    emailInput: string,
+  ): Promise<{ challengeId: string; message: string; resendSeconds: number }> {
+    const email =
+      typeof emailInput === 'string' ? emailInput.trim().toLowerCase() : '';
+
+    if (
+      !email ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      throw new BadRequestException('Enter a valid email address');
+    }
+
+    assertVerificationCodeConfigured('password-reset');
+
+    const businessEmail = await this.prisma.businessEmail.findFirst({
+      where: {
+        normalizedEmail: email,
+        verifiedAt: { not: null },
+      },
+      select: {
+        id: true,
+        email: true,
+        userBusinessId: true,
+      },
+    });
+
+    if (!businessEmail) {
+      const existingBusinessEmail = await this.prisma.businessEmail.findFirst({
+        where: { normalizedEmail: email },
+        select: { id: true },
+      });
+
+      if (existingBusinessEmail) {
+        throw new BadRequestException(
+          'This email address has not been verified. Verify it in your business account before requesting a password reset.',
+        );
+      }
+
+      throw new BadRequestException(
+        'This email address is not associated with a business account.',
+      );
+    }
+
+    const now = new Date();
+    const recentChallenge = await this.prisma.passwordResetChallenge.findFirst({
+      where: {
+        userBusinessId: businessEmail.userBusinessId,
+        businessEmailId: businessEmail.id,
+        createdAt: {
+          gt: new Date(now.getTime() - VERIFICATION_RESEND_INTERVAL_MS),
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        attempts: true,
+        expiresAt: true,
+        consumedAt: true,
+        createdAt: true,
+      },
+    });
+
+    if (recentChallenge) {
+      const canVerify =
+        !recentChallenge.consumedAt &&
+        recentChallenge.expiresAt > now &&
+        recentChallenge.attempts < MAX_VERIFICATION_ATTEMPTS;
+
+      return {
+        challengeId: canVerify
+          ? recentChallenge.id
+          : randomBytes(32).toString('hex'),
+        message: PASSWORD_RESET_MESSAGE,
+        resendSeconds: getRemainingVerificationResendSeconds(
+          recentChallenge.createdAt,
+          now,
+        ),
+      };
+    }
+
+    const challengeId = randomBytes(32).toString('hex');
+    const code = generateVerificationCode();
+    const codeHash = hashVerificationCode(code, 'password-reset');
+
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.passwordResetChallenge.updateMany({
+        where: {
+          userBusinessId: businessEmail.userBusinessId,
+          businessEmailId: businessEmail.id,
+          consumedAt: null,
+        },
+        data: { consumedAt: now },
+      });
+
+      await transaction.passwordResetChallenge.create({
+        data: {
+          id: challengeId,
+          userBusinessId: businessEmail.userBusinessId,
+          businessEmailId: businessEmail.id,
+          codeHash,
+          expiresAt: new Date(now.getTime() + VERIFICATION_CODE_TTL_MS),
+        },
+      });
+    });
+
+    try {
+      await this.mailService.sendEmail({
+        to: businessEmail.email,
+        subject: PASSWORD_RESET_EMAIL_SUBJECT,
+        html: verificationCodeTemplate({
+          title: 'Password reset code',
+          heading: 'Reset your password',
+          description:
+            'Use the verification code below to continue resetting your business account password.',
+          code,
+          expiresInMinutes: VERIFICATION_CODE_TTL_MS / 60_000,
+          footerMessage:
+            'If you did not request a password reset, you can safely ignore this email.',
+        }),
+      });
+    } catch {
+      await this.prisma.passwordResetChallenge.deleteMany({
+        where: { id: challengeId, codeHash },
+      });
+
+      return {
+        challengeId: randomBytes(32).toString('hex'),
+        message: PASSWORD_RESET_MESSAGE,
+        resendSeconds: 0,
+      };
+    }
+
+    return {
+      challengeId,
+      message: PASSWORD_RESET_MESSAGE,
+      resendSeconds: getRemainingVerificationResendSeconds(now, now),
+    };
+  }
+
+  async verifyPasswordResetCode(
+    challengeIdInput: string,
+    codeInput: string,
+  ): Promise<{ token: string; expiresAt: Date }> {
+    const challengeId =
+      typeof challengeIdInput === 'string' ? challengeIdInput.trim() : '';
+    const code = typeof codeInput === 'string' ? codeInput.trim() : '';
+
+    if (!/^[a-f0-9]{64}$/.test(challengeId) || !/^\d{6}$/.test(code)) {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_CODE);
+    }
+
+    const challenge = await this.prisma.passwordResetChallenge.findUnique({
+      where: { id: challengeId },
+      select: {
+        id: true,
+        userBusinessId: true,
+        codeHash: true,
+        expiresAt: true,
+        attempts: true,
+        consumedAt: true,
+      },
+    });
+
+    if (!challenge || challenge.consumedAt) {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_CODE);
+    }
+
+    const now = new Date();
+
+    if (challenge.expiresAt <= now) {
+      await this.prisma.passwordResetChallenge.updateMany({
+        where: {
+          id: challenge.id,
+          consumedAt: null,
+        },
+        data: { consumedAt: now },
+      });
+
+      throw new BadRequestException(INVALID_PASSWORD_RESET_CODE);
+    }
+
+    if (challenge.attempts >= MAX_VERIFICATION_ATTEMPTS) {
+      throw new BadRequestException(
+        'Maximum verification attempts reached. Request a new code.',
+      );
+    }
+
+    if (!isVerificationCodeMatch(challenge.codeHash, code, 'password-reset')) {
+      const result = await this.prisma.passwordResetChallenge.updateMany({
+        where: {
+          id: challenge.id,
+          codeHash: challenge.codeHash,
+          consumedAt: null,
+          expiresAt: { gt: now },
+          attempts: challenge.attempts,
+        },
+        data: {
+          attempts: { increment: 1 },
+        },
+      });
+
+      if (!result.count) {
+        throw new BadRequestException(INVALID_PASSWORD_RESET_CODE);
+      }
+
+      if (challenge.attempts + 1 >= MAX_VERIFICATION_ATTEMPTS) {
+        throw new BadRequestException(
+          'Maximum verification attempts reached. Request a new code.',
+        );
+      }
+
+      throw new BadRequestException(INVALID_PASSWORD_RESET_CODE);
+    }
+
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = hashPasswordResetToken(token);
+    const expiresAt = new Date(now.getTime() + PASSWORD_RESET_TOKEN_TTL_MS);
+
+    await this.prisma.$transaction(async (transaction) => {
+      const consumed = await transaction.passwordResetChallenge.updateMany({
+        where: {
+          id: challenge.id,
+          codeHash: challenge.codeHash,
+          consumedAt: null,
+          expiresAt: { gt: now },
+          attempts: challenge.attempts,
+        },
+        data: { consumedAt: now },
+      });
+
+      if (!consumed.count) {
+        throw new BadRequestException(INVALID_PASSWORD_RESET_CODE);
+      }
+
+      await transaction.passwordResetToken.updateMany({
+        where: {
+          userBusinessId: challenge.userBusinessId,
+          consumedAt: null,
+        },
+        data: { consumedAt: now },
+      });
+
+      await transaction.passwordResetToken.create({
+        data: {
+          userBusinessId: challenge.userBusinessId,
+          tokenHash,
+          expiresAt,
+        },
+      });
+    });
+
+    return { token, expiresAt };
+  }
+
+  async resetPassword(input: {
+    token: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Promise<{ success: true }> {
+    const validation = resetPasswordSchema.safeParse({
+      newPassword: input?.newPassword,
+      confirmPassword: input?.confirmPassword,
+    });
+
+    if (!validation.success) {
+      throw new BadRequestException(
+        validation.error.issues.map((issue) => issue.message),
+      );
+    }
+
+    const token = typeof input?.token === 'string' ? input.token.trim() : '';
+
+    if (!token) {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_TOKEN);
+    }
+
+    const tokenHash = hashPasswordResetToken(token);
+    const resetToken = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      select: {
+        id: true,
+        userBusinessId: true,
+        expiresAt: true,
+        consumedAt: true,
+      },
+    });
+
+    if (!resetToken || resetToken.consumedAt) {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_TOKEN);
+    }
+
+    const now = new Date();
+
+    if (resetToken.expiresAt <= now) {
+      await this.prisma.passwordResetToken.updateMany({
+        where: {
+          id: resetToken.id,
+          consumedAt: null,
+        },
+        data: { consumedAt: now },
+      });
+
+      throw new BadRequestException(INVALID_PASSWORD_RESET_TOKEN);
+    }
+
+    const passwordHash = await this.passwordService.hashPassword(
+      validation.data.newPassword,
+    );
+
+    await this.prisma.$transaction(async (transaction) => {
+      const consumed = await transaction.passwordResetToken.updateMany({
+        where: {
+          id: resetToken.id,
+          consumedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { consumedAt: now },
+      });
+
+      if (!consumed.count) {
+        throw new BadRequestException(INVALID_PASSWORD_RESET_TOKEN);
+      }
+
+      await transaction.userBusiness.update({
+        where: { id: resetToken.userBusinessId },
+        data: { passwordHash },
+      });
+    });
+
+    return { success: true };
+  }
+}

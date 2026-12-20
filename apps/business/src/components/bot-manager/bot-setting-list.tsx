@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { ToggleButton } from '@intellisupport/ui';
+import { ErrorMessage, ToggleButton } from '@intellisupport/ui';
 
 import type {
   BusinessBotManagerSetting,
@@ -51,11 +51,7 @@ export function BotSettingList({ settings, onToggle }: BotSettingListProps) {
 
   return (
     <>
-      {error && (
-        <p role="alert" className="mb-3 text-sm text-feedback-danger-strong">
-          {error}
-        </p>
-      )}
+      <ErrorMessage message={error} variant="inline" className="mb-3" />
 
       <div className="overflow-hidden rounded-xl border border-border bg-surface">
         {settings.map((setting, index) => (

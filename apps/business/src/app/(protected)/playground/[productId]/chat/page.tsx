@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   ChatBox,
+  ErrorMessage,
   ChatMessageInput,
   formatChatTime,
   useAutoScroll,
@@ -388,9 +389,7 @@ function PlaygroundChat({
               Unable to Load Product
             </h1>
 
-            <p role="alert" className="mt-2 text-sm text-text-secondary">
-              {error}
-            </p>
+            <ErrorMessage message={error} variant="inline" className="mt-2" />
 
             <Button
               variant="outline"
@@ -470,9 +469,10 @@ function PlaygroundChat({
                   (!isBusy && quickQuestions.length === 0)) && (
                   <div className="px-4 pb-3 text-center text-xs text-text-secondary sm:px-5">
                     {interactionError ? (
-                      <p role="alert" className="text-feedback-danger-strong">
-                        {interactionError}
-                      </p>
+                      <ErrorMessage
+                        message={interactionError}
+                        variant="inline"
+                      />
                     ) : (
                       <p>No more suggested questions are available.</p>
                     )}

@@ -3,7 +3,7 @@
 import { Form, Formik, type FormikErrors } from 'formik';
 import { Mail } from 'lucide-react';
 
-import { Button, FormikInput } from '@intellisupport/ui';
+import { Button, ErrorMessage, FormikInput } from '@intellisupport/ui';
 
 interface EmailValues {
   email: string;
@@ -75,14 +75,7 @@ export function ForgotPasswordEmailForm({
             leadingIcon={<Mail size={16} className="text-text-subtle" />}
           />
 
-          {typeof status === 'string' && status ? (
-            <p
-              role="alert"
-              className="rounded-lg border border-feedback-danger/30 bg-feedback-danger/10 px-3 py-2 text-sm text-feedback-danger-strong"
-            >
-              {status}
-            </p>
-          ) : null}
+          <ErrorMessage message={status} variant="banner" />
 
           <Button
             type="submit"

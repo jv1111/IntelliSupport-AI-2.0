@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 
-import { Button, Card } from '@intellisupport/ui';
+import { Button, Card, ErrorMessage } from '@intellisupport/ui';
 
 import { BotManagerHeader } from '@/components/bot-manager/bot-manager-header';
 import {
@@ -208,14 +208,7 @@ export function InstantChatReplyEditorPage({
               />
             )}
 
-            {error && (
-              <p
-                role="alert"
-                className="mt-4 text-sm text-feedback-danger-strong"
-              >
-                {error}
-              </p>
-            )}
+            <ErrorMessage message={error} variant="inline" className="mt-4" />
 
             {isSubmitting && (
               <p className="mt-3 text-xs text-text-muted">Saving...</p>

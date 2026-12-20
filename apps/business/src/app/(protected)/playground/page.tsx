@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 
 import {
   Badge,
+  ErrorMessage,
   ImagePlaceholder,
   ProductCard,
   SearchInput,
@@ -143,9 +144,15 @@ export default function PlaygroundPage() {
               {store?.description ||
                 (isStoreLoading
                   ? 'Loading store description...'
-                  : storeError || 'Store description unavailable.')}
+                  : 'Store description unavailable.')}
             </p>
           </section>
+
+          <ErrorMessage
+            message={storeError}
+            variant="inline"
+            className="mt-3"
+          />
 
           <div className="mt-5 flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-text-primary">
@@ -162,12 +169,7 @@ export default function PlaygroundPage() {
               Loading products...
             </div>
           ) : error ? (
-            <div
-              role="alert"
-              className="mt-4 rounded-xl border border-border bg-surface px-5 py-10 text-center text-sm text-feedback-danger-strong"
-            >
-              {error}
-            </div>
+            <ErrorMessage message={error} variant="banner" className="mt-4" />
           ) : visibleProducts.length > 0 ? (
             <section
               aria-label="Playground products and services"

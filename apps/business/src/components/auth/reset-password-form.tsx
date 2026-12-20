@@ -8,7 +8,7 @@ import {
   resetPasswordSchema,
   type ResetPasswordValues,
 } from '@intellisupport/validations/auth';
-import { Button, FormikInput } from '@intellisupport/ui';
+import { Button, ErrorMessage, FormikInput } from '@intellisupport/ui';
 
 interface ResetPasswordFormProps {
   token: string;
@@ -109,11 +109,7 @@ export function ResetPasswordForm({
             letter and one number.
           </p>
 
-          {typeof status === 'string' && status ? (
-            <p role="alert" className="text-sm text-feedback-danger-strong">
-              {status}
-            </p>
-          ) : null}
+          <ErrorMessage message={status} variant="banner" />
 
           <Button
             type="submit"

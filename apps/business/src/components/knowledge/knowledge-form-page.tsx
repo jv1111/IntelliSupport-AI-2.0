@@ -4,7 +4,7 @@ import { useState, type SubmitEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 
-import { Button, Card } from '@intellisupport/ui';
+import { Button, Card, ErrorMessage } from '@intellisupport/ui';
 
 import {
   KnowledgeForm,
@@ -128,14 +128,11 @@ export function KnowledgeFormPage({
               isSubmitting={isSubmitting}
             />
 
-            {submitError && (
-              <p
-                role="alert"
-                className="mt-4 text-sm text-feedback-danger-strong"
-              >
-                {submitError}
-              </p>
-            )}
+            <ErrorMessage
+              message={submitError}
+              variant="inline"
+              className="mt-4"
+            />
           </Card>
         </section>
       </main>

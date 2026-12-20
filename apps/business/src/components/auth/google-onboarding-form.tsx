@@ -9,7 +9,7 @@ import {
   type SignUpValues,
 } from '@intellisupport/validations/auth';
 
-import { Button, Card, FormikInput } from '@intellisupport/ui';
+import { Button, Card, ErrorMessage, FormikInput } from '@intellisupport/ui';
 
 type GoogleOnboardingValues = Pick<SignUpValues, 'username' | 'storeName'>;
 
@@ -121,14 +121,7 @@ export function GoogleOnboardingForm({ onSubmit }: GoogleOnboardingFormProps) {
               leadingIcon={<User size={16} className="text-text-subtle" />}
             />
 
-            {typeof status === 'string' && status ? (
-              <p
-                role="alert"
-                className="rounded-lg border border-feedback-danger/30 bg-feedback-danger/10 px-3 py-2 text-sm text-feedback-danger-strong"
-              >
-                {status}
-              </p>
-            ) : null}
+            <ErrorMessage message={status} variant="banner" />
 
             <Button
               type="submit"

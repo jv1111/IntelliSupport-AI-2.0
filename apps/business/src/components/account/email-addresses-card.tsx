@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   DeleteConfirmationModal,
+  ErrorMessage,
   Input,
   SmallBadge,
 } from '@intellisupport/ui';
@@ -184,14 +185,7 @@ export function EmailAddressesCard({
                       </Button>
                     </div>
                   </div>
-                  {editError ? (
-                    <p
-                      role="alert"
-                      className="text-sm text-feedback-danger-strong"
-                    >
-                      {editError}
-                    </p>
-                  ) : null}
+                  <ErrorMessage message={editError} variant="inline" />
                 </form>
               ) : (
                 <>
@@ -287,11 +281,11 @@ export function EmailAddressesCard({
           )}
         </ul>
 
-        {primaryError ? (
-          <p role="alert" className="mt-4 text-sm text-feedback-danger-strong">
-            {primaryError}
-          </p>
-        ) : null}
+        <ErrorMessage
+          message={primaryError}
+          variant="inline"
+          className="mt-4"
+        />
 
         {addingEmail ? (
           <form onSubmit={handleAddEmail} className="mt-5 flex flex-col gap-2">
@@ -306,11 +300,7 @@ export function EmailAddressesCard({
               }}
               required
             />
-            {addError ? (
-              <p role="alert" className="text-sm text-feedback-danger-strong">
-                {addError}
-              </p>
-            ) : null}
+            <ErrorMessage message={addError} variant="inline" />
             <div className="flex justify-end gap-2">
               <Button
                 type="button"

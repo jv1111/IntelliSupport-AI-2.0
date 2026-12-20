@@ -16,7 +16,6 @@ import { Badge, Button, Card, Input, SmallBadge } from '@intellisupport/ui';
 import {
   fallbackStoreDescription,
   featuredStores,
-  popularStores,
   visitStatus,
   type StoreCategory,
 } from '@/sample/stores';
@@ -95,13 +94,6 @@ export default function Home() {
     inputRef.current?.focus();
   };
 
-  const handlePopularSelect = (name: string) => {
-    setQuery(name);
-    setSelectedStore(null);
-    setError('');
-    inputRef.current?.focus();
-  };
-
   return (
     <main className="flex-1">
       <section className="mx-auto flex max-w-3xl flex-col items-center px-6 pt-16 pb-20 text-center sm:pt-20">
@@ -167,25 +159,6 @@ export default function Home() {
               </Button>
             </div>
           </form>
-
-          <div className="ui-divider-border-t mt-8 flex flex-wrap items-center gap-2.5 pt-6">
-            <span className="text-xs font-semibold text-text-subtle">
-              Popular right now:
-            </span>
-
-            {popularStores.map((name) => (
-              <Button
-                key={name}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handlePopularSelect(name)}
-                className="rounded-full bg-surface-muted text-text-label hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-              >
-                {name}
-              </Button>
-            ))}
-          </div>
 
           {selectedStore && (
             <div

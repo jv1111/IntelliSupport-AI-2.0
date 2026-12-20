@@ -3,7 +3,7 @@
 import type { ReactNode, SubmitEventHandler } from 'react';
 import { Eye, EyeOff, Lock, User } from 'lucide-react';
 
-import { Button, Input, PasswordInput } from '@intellisupport/ui';
+import { Button, ErrorMessage, Input, PasswordInput } from '@intellisupport/ui';
 
 export interface SignInFormProps {
   username: string;
@@ -52,14 +52,7 @@ export function SignInForm({
         hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
       />
 
-      {errorMessage ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-feedback-danger/30 bg-feedback-danger/10 px-3 py-2 text-sm text-feedback-danger-strong"
-        >
-          {errorMessage}
-        </p>
-      ) : null}
+      <ErrorMessage message={errorMessage} variant="banner" />
 
       <Button
         type="submit"
