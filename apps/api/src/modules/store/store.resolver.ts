@@ -4,6 +4,7 @@ import { getBusinessUser } from '../auth/business-session.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { UpdateStoreInput } from './dto/update-store.input.js';
 import { StoreModel } from './models/store.model.js';
+import { StoreSearchResultModel } from './models/store-search-result.model.js';
 import { StoreService } from './store.service.js';
 
 interface StoreGraphQLContext {
@@ -16,6 +17,13 @@ export class StoreResolver {
     private readonly storeService: StoreService,
     private readonly sessionsService: SessionsService,
   ) {}
+
+  @Query(() => [StoreSearchResultModel])
+  async searchStores(
+    @Args('query', { type: () => String }) query: string,
+  ): Promise<StoreSearchResultModel[]> {
+    return this.storeService.searchStores(query);
+  }
 
   @Query(() => StoreModel)
   async myStore(@Context() context: StoreGraphQLContext): Promise<StoreModel> {

@@ -3,7 +3,7 @@
 import type { ReactNode, SubmitEventHandler } from 'react';
 import { Eye, EyeOff, Lock, User } from 'lucide-react';
 
-import { Button, Input, PasswordInput } from '@intellisupport/ui';
+import { Button, ErrorMessage, Input, PasswordInput } from '@intellisupport/ui';
 
 interface SignInFormProps {
   username: string;
@@ -12,6 +12,7 @@ interface SignInFormProps {
   onPasswordChange: (value: string) => void;
   onSignInSubmit: SubmitEventHandler<HTMLFormElement>;
   forgotPasswordLink?: ReactNode;
+  errorMessage?: string;
 }
 
 export function SignInForm({
@@ -21,6 +22,7 @@ export function SignInForm({
   onPasswordChange,
   onSignInSubmit,
   forgotPasswordLink,
+  errorMessage,
 }: SignInFormProps) {
   return (
     <form onSubmit={onSignInSubmit} className="flex flex-col gap-5">
@@ -51,6 +53,8 @@ export function SignInForm({
         showPasswordIcon={<Eye size={16} aria-hidden="true" />}
         hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
       />
+
+      <ErrorMessage message={errorMessage} variant="banner" />
 
       <Button type="submit" variant="primary" fullWidth className="mt-2">
         Sign In

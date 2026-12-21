@@ -6,30 +6,118 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 
 import { Brand, Button, Card, Divider } from '@intellisupport/ui';
+import type {
+  ClientAuthActionResult,
+  ClientAuthInput,
+} from '@/services/auth/types';
 
 import { SignInForm } from './sign-in-form';
 import { SignUpForm } from './sign-up-form';
 
 type AuthMode = 'signin' | 'signup';
 
-export function AuthForm() {
+function getAuthDestination(
+  returnTo: string | null,
+  fromSlug?: string,
+): string {
+  if (fromSlug && fromSlug !== '.' && fromSlug !== '..') {
+    return `/store/${encodeURIComponent(fromSlug)}`;
+  }
+
+  if (
+    !returnTo ||
+    !returnTo.startsWith('/') ||
+    returnTo.startsWith('//') ||
+    returnTo.includes('\\')
+  ) {
+    return '/';
+  }
+
+  const isAllowed =
+    returnTo.startsWith('/store/') ||
+    ['/conversations', '/tickets', '/saved-products-services'].some(
+      (path) =>
+        returnTo === path ||
+        returnTo.startsWith(`${path}/`) ||
+        returnTo.startsWith(`${path}?`),
+    );
+
+  return isAllowed ? returnTo : '/';
+}
+
+
+interface AuthFormProps {
+  fromSlug?: string;
+  onLogin: (input: ClientAuthInput) => Promise<ClientAuthActionResult>;
+  onRegister: (input: ClientAuthInput) => Promise<ClientAuthActionResult>;
+}
+
+export function AuthForm({
+  fromSlug,
+  onLogin,
+  onRegister,
+}: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
   const mode: AuthMode =
     searchParams.get('mode') === 'signup' ? 'signup' : 'signin';
 
   const handleModeChange = (nextMode: AuthMode) => {
+    setErrorMessage('');
+
     const params = new URLSearchParams(searchParams.toString());
     params.set('mode', nextMode);
-    router.replace(`/auth?${params.toString()}`, { scroll: false });
+
+    const authPath = fromSlug
+      ? `/${encodeURIComponent(fromSlug)}/auth`
+      : '/auth';
+
+    router.replace(`${authPath}?${params.toString()}`, { scroll: false });
   };
 
-  const handleSignInSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
+  const handleSignUpSubmit = async (values: ClientAuthInput) => {
+    const registerResult = await onRegister(values);
+
+    if (!registerResult.success) {
+      throw new Error(registerResult.message);
+    }
+
+    const loginResult = await onLogin(values);
+
+    if (!loginResult.success) {
+      throw new Error(loginResult.message);
+    }
+
+    const destination = getAuthDestination(searchParams.get('returnTo'), fromSlug);
+
+    window.location.replace(destination);
+  };
+
+  const handleSignInSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault();
+    setErrorMessage('');
+
+    try {
+      const result = await onLogin({ username, password });
+
+      if (!result.success) {
+        setErrorMessage(result.message);
+        return;
+      }
+
+      setPassword('');
+
+      const destination = getAuthDestination(searchParams.get('returnTo'), fromSlug);
+
+      window.location.replace(destination);
+    } catch {
+      setErrorMessage('Unable to complete login. Please try again.');
+    }
   };
 
   const isSignIn = mode === 'signin';
@@ -135,6 +223,7 @@ export function AuthForm() {
               onUsernameChange={setUsername}
               onPasswordChange={setPassword}
               onSignInSubmit={handleSignInSubmit}
+              errorMessage={errorMessage}
               forgotPasswordLink={
                 <Link
                   href="/auth/forgot-password"
@@ -145,7 +234,7 @@ export function AuthForm() {
               }
             />
           ) : (
-            <SignUpForm />
+            <SignUpForm onSubmit={handleSignUpSubmit} />
           )}
         </Card>
       </div>

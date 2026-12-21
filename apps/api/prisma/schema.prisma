@@ -44,6 +44,16 @@ model UserBusiness {
   @@map("user_business")
 }
 
+model UserClient {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  sessions     Session[]
+
+  @@map("user_client")
+}
+
 model OAuthAccount {
   id              String       @id @default(cuid())
   userBusinessId  String       @map("user_business_id")
@@ -280,6 +290,7 @@ model Session {
   expiresAt      DateTime      @map("expires_at")
   createdAt      DateTime      @default(now()) @map("created_at")
   userBusiness   UserBusiness? @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  userClient     UserClient?   @relation(fields: [userClientId], references: [id], onDelete: Cascade)
 
   @@index([userBusinessId])
   @@index([userClientId])

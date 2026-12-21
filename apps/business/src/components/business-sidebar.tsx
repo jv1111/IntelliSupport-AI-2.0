@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Bot,
-  ChevronDown,
   FlaskConical,
   LayoutDashboard,
   LifeBuoy,
@@ -19,17 +18,17 @@ import {
 } from 'lucide-react';
 
 import {
-  ActionMenu,
   Brand,
-  ConfirmationModal,
+  LogoutConfirmationModal,
   NavigationItem,
+  ProfileMenu,
   type ActionMenuItem,
+  type LogoutConfirmationModalProps,
 } from '@intellisupport/ui';
 import {
   useBusinessSidebar,
   type BusinessSidebarNavKey,
 } from '@/hooks/use-business-sidebar';
-import { useBusinessSidebarProfileMenu } from '@/hooks/use-business-sidebar-profile-menu';
 
 interface BusinessSidebarNavItem {
   key: BusinessSidebarNavKey;
@@ -39,9 +38,7 @@ interface BusinessSidebarNavItem {
 
 export interface BusinessSidebarProps {
   username: string;
-  onLogout: () => Promise<
-    { success: true } | { success: false; message: string }
-  >;
+  onLogout: LogoutConfirmationModalProps['onLogout'];
 }
 
 const PRIMARY_NAV_ITEMS: BusinessSidebarNavItem[] = [
@@ -90,6 +87,12 @@ const PROFILE_MENU_ITEMS: ActionMenuItem[] = [
   },
 ];
 
+const PROFILE_MENU_ROUTES: Record<string, string> = {
+  'my-account': '/account',
+  'linked-store': '/linked-store',
+  bills: '/bills',
+};
+
 const NAV_ICONS: Record<BusinessSidebarNavKey, ReactNode> = {
   dashboard: <LayoutDashboard size={18} aria-hidden="true" />,
   conversations: <MessageSquare size={18} aria-hidden="true" />,
@@ -105,53 +108,18 @@ export function BusinessSidebar({ username, onLogout }: BusinessSidebarProps) {
   const router = useRouter();
   const activeKey = useBusinessSidebar();
 
-  const { profileOpen, setProfileOpen, dropdownRef } =
-    useBusinessSidebarProfileMenu();
-
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-  const [logoutLoading, setLogoutLoading] = useState(false);
-  const [logoutError, setLogoutError] = useState<string | null>(null);
-
-  const handleLogoutConfirm = async () => {
-    setLogoutLoading(true);
-    setLogoutError(null);
-
-    try {
-      const result = await onLogout();
-
-      if (!result.success) {
-        setLogoutError(result.message);
-        return;
-      }
-
-      setLogoutModalOpen(false);
-      router.replace('/auth');
-    } catch {
-      setLogoutError('Unable to log out. Please try again.');
-    } finally {
-      setLogoutLoading(false);
-    }
-  };
 
   const handleProfileMenuItemClick = (item: ActionMenuItem) => {
-    setProfileOpen(false);
+    if (item.key === 'logout') {
+      setLogoutModalOpen(true);
+      return;
+    }
 
-    switch (item.key) {
-      case 'my-account':
-        router.push('/account');
-        break;
-      case 'linked-store':
-        router.push('/linked-store');
-        break;
-      case 'logout':
-        setLogoutError(null);
-        setLogoutModalOpen(true);
-        break;
-      case 'bills':
-        router.push('/bills');
-        break;
-      default:
-        break;
+    const route = PROFILE_MENU_ROUTES[item.key];
+
+    if (route) {
+      router.push(route);
     }
   };
 
@@ -218,65 +186,21 @@ export function BusinessSidebar({ username, onLogout }: BusinessSidebarProps) {
           </nav>
         </div>
 
-        <div
-          ref={dropdownRef}
-          className="ui-divider-border-t relative bg-surface p-2.5"
-        >
-          {profileOpen && (
-            <ActionMenu
-              ariaLabel="Profile menu"
-              items={PROFILE_MENU_ITEMS}
-              onItemClick={handleProfileMenuItemClick}
-            />
-          )}
-
-          <button
-            type="button"
-            aria-expanded={profileOpen}
-            aria-haspopup="menu"
-            onClick={() => setProfileOpen((previous) => !previous)}
-            className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-transparent px-2.5 py-2 text-left transition-colors duration-150 hover:border-border hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
-          >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted text-text-secondary">
-                <User size={15} aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-text-primary">
-                  {username}
-                </span>
-                <span className="block truncate text-xs text-text-muted">
-                  Business Workspace
-                </span>
-              </span>
-            </span>
-
-            <ChevronDown
-              size={15}
-              aria-hidden="true"
-              className={[
-                'shrink-0 text-text-subtle transition-transform duration-150',
-                profileOpen ? 'rotate-180' : '',
-              ].join(' ')}
-            />
-          </button>
-        </div>
+        <ProfileMenu
+          username={username}
+          subtitle="Business Workspace"
+          items={PROFILE_MENU_ITEMS}
+          onItemClick={handleProfileMenuItemClick}
+          className="ui-divider-border-t bg-surface p-2.5"
+        />
       </aside>
 
-      <ConfirmationModal
+      <LogoutConfirmationModal
         open={logoutModalOpen}
-        variant="danger"
-        title="Log out of your account?"
         description="You will need to sign in again to access your business workspace."
-        errorMessage={logoutError ?? undefined}
-        confirmLabel={logoutLoading ? 'Logging out...' : 'Logout'}
-        cancelLabel="Cancel"
-        isLoading={logoutLoading}
-        onConfirm={handleLogoutConfirm}
-        onClose={() => {
-          setLogoutModalOpen(false);
-          setLogoutError(null);
-        }}
+        onLogout={onLogout}
+        onSuccess={() => router.replace('/auth')}
+        onClose={() => setLogoutModalOpen(false)}
       />
     </>
   );

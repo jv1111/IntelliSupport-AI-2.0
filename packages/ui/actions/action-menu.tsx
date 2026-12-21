@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Card } from '../display/card';
 
 export type ActionMenuItemVariant = 'default' | 'danger';
+export type ActionMenuPlacement = 'top' | 'bottom';
 
 export interface ActionMenuItem {
   key: string;
@@ -17,10 +18,15 @@ export interface ActionMenuProps {
   onItemClick: (item: ActionMenuItem) => void;
   ariaLabel?: string;
   className?: string;
+  placement?: ActionMenuPlacement;
 }
 
-const containerClassName =
-  'absolute right-2.5 bottom-full mb-1.5 left-2.5 z-20 p-1';
+const containerClassName = 'absolute z-20 p-1';
+
+const placementClasses: Record<ActionMenuPlacement, string> = {
+  top: 'right-2.5 bottom-full left-2.5 mb-1.5',
+  bottom: 'top-full right-0 left-0 mt-1.5',
+};
 
 const actionClassName =
   'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none';
@@ -36,13 +42,16 @@ export function ActionMenu({
   onItemClick,
   ariaLabel = 'Actions',
   className,
+  placement = 'top',
 }: ActionMenuProps) {
   return (
     <Card
       variant="panel"
       role="menu"
       aria-label={ariaLabel}
-      className={[containerClassName, className].filter(Boolean).join(' ')}
+      className={[containerClassName, placementClasses[placement], className]
+        .filter(Boolean)
+        .join(' ')}
     >
       {items.map((item, index) => {
         const variant = item.variant ?? 'default';

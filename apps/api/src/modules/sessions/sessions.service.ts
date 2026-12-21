@@ -80,6 +80,48 @@ export class SessionsService {
     };
   }
 
+  async validateClient(
+    sessionToken: string,
+  ): Promise<SessionUser | null> {
+    if (!sessionToken) {
+      return null;
+    }
+
+    const session = await this.prisma.session.findUnique({
+      where: {
+        tokenHash: this.hashToken(sessionToken),
+      },
+      select: {
+        id: true,
+        expiresAt: true,
+        isOnboarding: true,
+        userClient: {
+          select: {
+            id: true,
+            username: true,
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      return null;
+    }
+
+    if (await this.deleteIfExpired(session.id, session.expiresAt)) {
+      return null;
+    }
+
+    if (session.isOnboarding || !session.userClient?.username) {
+      return null;
+    }
+
+    return {
+      id: session.userClient.id,
+      username: session.userClient.username,
+    };
+  }
+
   async validateOnboarding(
     sessionToken: string,
   ): Promise<OnboardingSessionUser | null> {

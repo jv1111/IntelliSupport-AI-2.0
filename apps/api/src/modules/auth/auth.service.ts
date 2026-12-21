@@ -14,7 +14,7 @@ import type { AuthUser } from './models/auth-user.model.js';
 import type { RegisterInput } from './dto/register.input.js';
 import type { UpdatePasswordInput } from './dto/update-password.input.js';
 import type { LoginInput } from './dto/login.input.js';
-import { PasswordService } from './password.service.js';
+import { PasswordService } from '../security/password.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { StoreService } from '../store/store.service.js';
 import type { CompleteGoogleOnboardingInput } from './dto/complete-google-onboarding.input.js';

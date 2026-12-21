@@ -9,6 +9,7 @@ export { ActionMenu } from './actions/action-menu';
 export type {
   ActionMenuItem,
   ActionMenuItemVariant,
+  ActionMenuPlacement,
   ActionMenuProps,
 } from './actions/action-menu';
 export { ConfirmationModal } from './actions/confirmation-modal';
@@ -21,6 +22,8 @@ export { DeleteConfirmationModal } from './actions/delete-confirmation-modal';
 export type { DeleteConfirmationModalProps } from './actions/delete-confirmation-modal';
 export { VerificationCodeModal } from './actions/verification-code-modal';
 export type { VerificationCodeModalProps } from './actions/verification-code-modal';
+export { LogoutConfirmationModal } from './actions/logout-confirmation-modal';
+export type { LogoutConfirmationModalProps } from './actions/logout-confirmation-modal';
 
 export { Badge } from './display/badge';
 export type { BadgeProps, BadgeVariant } from './display/badge';
@@ -80,6 +83,8 @@ export type {
 } from './navigation/filter-tabs';
 export { Pagination } from './navigation/pagination';
 export type { PaginationProps } from './navigation/pagination';
+export { ProfileMenu } from './navigation/profile-menu';
+export type { ProfileMenuProps } from './navigation/profile-menu';
 
 export { NotFoundPage } from './display/not-found-page';
 export { ErrorMessage } from './display/error-message';

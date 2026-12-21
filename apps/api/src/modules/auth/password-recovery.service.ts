@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { resetPasswordSchema } from '@intellisupport/validations/auth';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { PasswordService } from './password.service.js';
+import { PasswordService } from '../security/password.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { verificationCodeTemplate } from '../mail/templates/verification-code.template.js';
 import {

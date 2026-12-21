@@ -8,7 +8,7 @@ import {
   type SignUpValues,
 } from '@intellisupport/validations/auth';
 
-import { Button, FormikInput } from '@intellisupport/ui';
+import { Button, ErrorMessage, FormikInput } from '@intellisupport/ui';
 
 type ClientSignUpValues = Pick<SignUpValues, 'username' | 'password'>;
 
@@ -92,11 +92,7 @@ export function SignUpForm({ onSubmit }: SignUpFormProps) {
             hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
           />
 
-          {typeof status === 'string' && status ? (
-            <p role="alert" className="text-xs text-feedback-danger-strong">
-              {status}
-            </p>
-          ) : null}
+          <ErrorMessage message={status} variant="banner" />
 
           <Button
             type="submit"

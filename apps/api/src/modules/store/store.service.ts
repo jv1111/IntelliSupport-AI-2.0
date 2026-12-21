@@ -8,6 +8,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { UpdateStoreInput } from './dto/update-store.input.js';
 import type { StoreModel } from './models/store.model.js';
+import type { StoreSearchResultModel } from './models/store-search-result.model.js';
 
 const DEFAULT_STORE_DESCRIPTION =
   'Welcome to our store! We offer quality products and services with a focus on customer satisfaction.';
@@ -15,6 +16,33 @@ const DEFAULT_STORE_DESCRIPTION =
 @Injectable()
 export class StoreService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async searchStores(query: string): Promise<StoreSearchResultModel[]> {
+    const normalizedQuery = query.trim();
+
+    if (!normalizedQuery) {
+      return [];
+    }
+
+    return this.prisma.store.findMany({
+      where: {
+        name: {
+          contains: normalizedQuery,
+          mode: 'insensitive',
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        slug: true,
+      },
+      orderBy: {
+        name: 'asc',
+      },
+      take: 3,
+    });
+  }
 
   async createForBusiness(
     userBusinessId: string,
@@ -76,14 +104,30 @@ export class StoreService {
     }
 
     try {
-      const result = await this.prisma.store.updateMany({
-        where: { userBusinessId },
-        data: { name, description },
-      });
+      await this.prisma.$transaction(async (transaction) => {
+        const store = await transaction.store.findUnique({
+          where: { userBusinessId },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        });
 
-      if (!result.count) {
-        throw new NotFoundException('Store not found');
-      }
+        if (!store) {
+          throw new NotFoundException('Store not found');
+        }
+
+        const slug =
+          store.name === name
+            ? store.slug
+            : await this.createSlug(name, transaction, store.id);
+
+        await transaction.store.update({
+          where: { id: store.id },
+          data: { name, description, slug },
+        });
+      });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -101,8 +145,9 @@ export class StoreService {
   private async createSlug(
     name: string,
     transaction: Prisma.TransactionClient,
+    excludeStoreId?: string,
   ): Promise<string> {
-    const baseSlug =
+    const normalizedName =
       name
         .normalize('NFKD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -110,19 +155,26 @@ export class StoreService {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'store';
 
+    const baseSlug = `${normalizedName}-support`;
+
     let slug = baseSlug;
     let suffix = 2;
 
-    while (
-      await transaction.store.findUnique({
+    while (true) {
+      const existingStore = await transaction.store.findUnique({
         where: { slug },
         select: { id: true },
-      })
-    ) {
+      });
+
+      if (!existingStore || existingStore.id === excludeStoreId) {
+        break;
+      }
+
       slug = `${baseSlug}-${suffix}`;
       suffix += 1;
     }
 
     return slug;
   }
+
 }

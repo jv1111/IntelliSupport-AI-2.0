@@ -5,6 +5,7 @@ import { GraphQLModule } from '@nestjs/graphql';
 import type { Request, Response } from 'express';
 import { AppResolver } from './app.resolver.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ClientAuthModule } from './modules/client-auth/client-auth.module.js';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
 import { BotManagerModule } from './modules/bot-manager/bot-manager.module.js';
@@ -26,6 +27,7 @@ import { BusinessEmailModule } from './modules/business-email/business-email.mod
       }),
     }),
     AuthModule,
+    ClientAuthModule,
     KnowledgeModule,
     ProductsModule,
     BotManagerModule,

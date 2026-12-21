@@ -1,16 +1,38 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Sparkles } from 'lucide-react';
-import { Brand, NavigationItem } from '@intellisupport/ui';
+import { LogOut, Sparkles } from 'lucide-react';
+import {
+  Brand,
+  LogoutConfirmationModal,
+  NavigationItem,
+  ProfileMenu,
+  type ActionMenuItem,
+  type LogoutConfirmationModalProps,
+} from '@intellisupport/ui';
+
+interface ClientTopbarProps {
+  username?: string;
+  onLogout?: LogoutConfirmationModalProps['onLogout'];
+}
 
 const NAV_ITEMS = [
   { label: 'Saved Products/Services', href: '/saved-products-services' },
   { label: 'Tickets', href: '/tickets' },
   { label: 'Conversations', href: '/conversations' },
 ] as const;
+
+const PROFILE_MENU_ITEMS: ActionMenuItem[] = [
+  {
+    key: 'logout',
+    label: 'Logout',
+    group: 'session',
+    icon: <LogOut size={15} />,
+    variant: 'danger',
+  },
+];
 
 const SELECTED_STORE_CHANGE_EVENT = 'selected-store-change';
 
@@ -30,106 +52,139 @@ function getServerSelectedStoreSnapshot() {
   return null;
 }
 
-export function ClientTopbar() {
+function isPathActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
   const pathname = usePathname();
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [isLoggedOut, setIsLoggedOut] = useState(false);
+
   const selectedStoreName = useSyncExternalStore(
     subscribeToSelectedStore,
     getSelectedStoreSnapshot,
     getServerSelectedStoreSnapshot,
   );
 
+  const isAuthenticated = Boolean(username && onLogout && !isLoggedOut);
+
   if (pathname === '/' || pathname.startsWith('/auth')) {
     return null;
   }
 
-  const isStoreFrontActive = pathname === '/' || pathname.startsWith('/store/');
+  const isStoreFrontActive = pathname.startsWith('/store/');
 
-  const storeFrontHref =
-    pathname.startsWith('/store/') &&
-    pathname.split('/').filter(Boolean).length > 1
-      ? pathname
-      : `/store/${encodeURIComponent(selectedStoreName ?? 'Whole Foods Market')}`;
+  const storeFrontHref = isStoreFrontActive
+    ? pathname
+    : `/store/${encodeURIComponent(selectedStoreName ?? 'Whole Foods Market')}`;
+
+  const storeSlugSegment = storeFrontHref.split('/').filter(Boolean)[1];
+  const storeSlug = storeSlugSegment
+    ? decodeURIComponent(storeSlugSegment)
+    : '';
+  const authHref = storeSlug
+    ? `/${encodeURIComponent(storeSlug)}/auth`
+    : '/auth';
+
+  const navItems = [
+    { label: 'Store Front', href: storeFrontHref, active: isStoreFrontActive },
+    ...NAV_ITEMS.map((item) => ({
+      ...item,
+      active: isPathActive(pathname, item.href),
+    })),
+  ];
 
   return (
-    <header className="ui-divider-border-b sticky top-0 z-40 bg-surface/95 backdrop-blur">
-      <div className="client-container grid grid-cols-1 items-center gap-3 py-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-6">
-        <Link
-          href="/"
-          aria-label="IntelliSupport home"
-          className="w-fit shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
-        >
-          <Brand
-            icon={
-              <Sparkles
-                size={16}
-                className="text-text-inverse"
-                aria-hidden="true"
-              />
-            }
-          />
-        </Link>
+    <>
+      <header className="ui-divider-border-b sticky top-0 z-40 bg-surface/95 backdrop-blur">
+        <div className="client-container grid grid-cols-1 items-center gap-3 py-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-6">
+          <Link
+            href="/"
+            aria-label="IntelliSupport home"
+            className="w-fit shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
+          >
+            <Brand
+              icon={
+                <Sparkles
+                  size={16}
+                  className="text-text-inverse"
+                  aria-hidden="true"
+                />
+              }
+            />
+          </Link>
 
-        <nav
-          aria-label="Main navigation"
-          className="w-full min-w-0 sm:w-auto sm:justify-self-center"
-        >
-          <ul className="flex list-none items-center justify-center gap-1 overflow-x-auto">
-            <li className="shrink-0">
-              <Link
-                href={storeFrontHref}
-                aria-current={isStoreFrontActive ? 'page' : undefined}
-                className="block rounded-lg focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
-              >
-                <NavigationItem active={isStoreFrontActive} variant="topbar">
-                  Store Front
-                </NavigationItem>
-              </Link>
-            </li>
-
-            {NAV_ITEMS.map((item) => {
-              const isActive =
-                pathname === item.href || pathname.startsWith(`${item.href}/`);
-
-              return (
-                <li key={item.href} className="shrink-0">
+          <nav
+            aria-label="Main navigation"
+            className="w-full min-w-0 sm:w-auto sm:justify-self-center"
+          >
+            <ul className="flex list-none items-center justify-center gap-1 overflow-x-auto">
+              {navItems.map((item) => (
+                <li key={item.label} className="shrink-0">
                   <Link
                     href={item.href}
-                    aria-current={isActive ? 'page' : undefined}
+                    aria-current={item.active ? 'page' : undefined}
                     className="block rounded-lg focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
                   >
-                    <NavigationItem active={isActive} variant="topbar">
+                    <NavigationItem active={item.active} variant="topbar">
                       {item.label}
                     </NavigationItem>
                   </Link>
                 </li>
-              );
-            })}
-          </ul>
-        </nav>
+              ))}
+            </ul>
+          </nav>
 
-        <div
-          aria-label="Account navigation"
-          className="flex shrink-0 items-center gap-1 justify-self-end whitespace-nowrap"
-        >
-          <Link
-            href="/auth?mode=signin"
-            className="rounded-md px-2 py-1 text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
+          <div
+            aria-label="Account navigation"
+            className="flex shrink-0 items-center justify-self-end whitespace-nowrap"
           >
-            Sign In
-          </Link>
+            {isAuthenticated && username ? (
+              <ProfileMenu
+                username={username}
+                subtitle="Client Account"
+                items={PROFILE_MENU_ITEMS}
+                onItemClick={() => setLogoutModalOpen(true)}
+                placement="bottom"
+                className="min-w-40"
+              />
+            ) : (
+              <div className="flex items-center gap-1">
+                <Link
+                  href={`${authHref}?mode=signin`}
+                  className="rounded-md px-2 py-1 text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
+                >
+                  Sign In
+                </Link>
 
-          <span aria-hidden="true" className="text-text-subtle">
-            |
-          </span>
+                <span aria-hidden="true" className="text-text-subtle">
+                  |
+                </span>
 
-          <Link
-            href="/auth?mode=signup"
-            className="rounded-md px-2 py-1 text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
-          >
-            Sign Up
-          </Link>
+                <Link
+                  href={`${authHref}?mode=signup`}
+                  className="rounded-md px-2 py-1 text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none"
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      {username && onLogout ? (
+        <LogoutConfirmationModal
+          open={logoutModalOpen}
+          description="You will need to sign in again to access your client account."
+          onLogout={onLogout}
+          onSuccess={() => {
+            setIsLoggedOut(true);
+          }}
+          onClose={() => setLogoutModalOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }

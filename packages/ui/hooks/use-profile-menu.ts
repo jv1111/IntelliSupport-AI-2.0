@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useBusinessSidebarProfileMenu() {
+export function useProfileMenu() {
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
