@@ -18,22 +18,6 @@ interface ClientTopbarProps {
   onLogout?: LogoutConfirmationModalProps['onLogout'];
 }
 
-const NAV_ITEMS = [
-  { label: 'Saved Products/Services', href: '/saved-products-services' },
-  { label: 'Tickets', href: '/tickets' },
-  { label: 'Conversations', href: '/conversations' },
-] as const;
-
-const PROFILE_MENU_ITEMS: ActionMenuItem[] = [
-  {
-    key: 'logout',
-    label: 'Logout',
-    group: 'session',
-    icon: <LogOut size={15} />,
-    variant: 'danger',
-  },
-];
-
 const SELECTED_STORE_CHANGE_EVENT = 'selected-store-change';
 
 function subscribeToSelectedStore(onStoreChange: () => void) {
@@ -74,10 +58,26 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
   }
 
   const isStoreFrontActive = pathname.startsWith('/store/');
+  const pathSegments = pathname.split('/').filter(Boolean);
+  const firstSegment = pathSegments[0];
+  const secondSegment = pathSegments[1];
+
+  const routeStoreName =
+    ['store', 'saved-products-services', 'tickets', 'conversations'].includes(
+      firstSegment ?? '',
+    )
+      ? secondSegment
+      : secondSegment === 'auth'
+        ? firstSegment
+        : null;
+
+  const storeName = routeStoreName
+    ? decodeURIComponent(routeStoreName)
+    : selectedStoreName ?? 'Whole Foods Market';
 
   const storeFrontHref = isStoreFrontActive
     ? pathname
-    : `/store/${encodeURIComponent(selectedStoreName ?? 'Whole Foods Market')}`;
+    : `/store/${encodeURIComponent(storeName)}`;
 
   const storeSlugSegment = storeFrontHref.split('/').filter(Boolean)[1];
   const storeSlug = storeSlugSegment
@@ -89,10 +89,21 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
 
   const navItems = [
     { label: 'Store Front', href: storeFrontHref, active: isStoreFrontActive },
-    ...NAV_ITEMS.map((item) => ({
-      ...item,
-      active: isPathActive(pathname, item.href),
-    })),
+    {
+      label: 'Saved Products/Services',
+      href: `/saved-products-services/${encodeURIComponent(storeName)}`,
+      active: isPathActive(pathname, '/saved-products-services'),
+    },
+    {
+      label: 'Tickets',
+      href: `/tickets/${encodeURIComponent(storeName)}`,
+      active: isPathActive(pathname, '/tickets'),
+    },
+    {
+      label: 'Conversations',
+      href: `/conversations/${encodeURIComponent(storeName)}`,
+      active: isPathActive(pathname, '/conversations'),
+    },
   ];
 
   return (
@@ -144,7 +155,15 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
               <ProfileMenu
                 username={username}
                 subtitle="Client Account"
-                items={PROFILE_MENU_ITEMS}
+                items={[
+                  {
+                    key: 'logout',
+                    label: 'Logout',
+                    group: 'session',
+                    icon: <LogOut size={15} />,
+                    variant: 'danger',
+                  },
+                ] as ActionMenuItem[]}
                 onItemClick={() => setLogoutModalOpen(true)}
                 placement="bottom"
                 className="min-w-40"

@@ -6,11 +6,14 @@ import { ConversationPageContent } from '@/components/conversations/conversation
 import { getClientSession } from '@/services/auth/get-client-session';
 import { logoutClientAccount } from '@/services/auth/logout-client';
 
-type ConversationsPageProps = {
+interface ConversationsPageProps {
+  params: Promise<{
+    storeName: string;
+  }>;
   searchParams: Promise<{
     ticket?: string | string[];
   }>;
-};
+}
 
 function ConversationsFallback() {
   return (
@@ -25,20 +28,20 @@ function ConversationsFallback() {
 }
 
 export default async function ConversationsPage({
+  params,
   searchParams,
 }: ConversationsPageProps) {
+  const { storeName } = await params;
   const { ticket } = await searchParams;
-
   const initialTicketId = Array.isArray(ticket) ? ticket[0] : ticket;
-
   const user = await getClientSession();
+  const route = `/conversations/${encodeURIComponent(storeName)}`;
+  const returnTo = initialTicketId
+    ? `${route}?ticket=${encodeURIComponent(initialTicketId)}`
+    : route;
 
   if (!user) {
-    const destination = initialTicketId
-      ? `/conversations?ticket=${encodeURIComponent(initialTicketId)}`
-      : '/conversations';
-
-    redirect(`/auth?mode=signin&returnTo=${encodeURIComponent(destination)}`);
+    redirect(`/auth?mode=signin&returnTo=${encodeURIComponent(returnTo)}`);
   }
 
   return (
@@ -46,7 +49,10 @@ export default async function ConversationsPage({
       <ClientTopbar username={user.username} onLogout={logoutClientAccount} />
 
       <Suspense fallback={<ConversationsFallback />}>
-        <ConversationPageContent initialTicketId={initialTicketId} />
+        <ConversationPageContent
+          initialTicketId={initialTicketId}
+          storeName={storeName}
+        />
       </Suspense>
     </>
   );
