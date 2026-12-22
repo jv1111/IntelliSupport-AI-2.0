@@ -1,13 +1,7 @@
 'use server';
 
-import {
-  getGraphQLErrorMessage,
-  requestGraphQL,
-} from '@/lib/graphql';
-import type {
-  ClientAuthActionResult,
-  ClientAuthInput,
-} from './types';
+import { getGraphQLErrorMessage, requestGraphQL } from '@/lib/graphql';
+import type { ClientAuthActionResult, ClientAuthInput } from './types';
 
 interface RegisterClientData {
   registerClient?: {

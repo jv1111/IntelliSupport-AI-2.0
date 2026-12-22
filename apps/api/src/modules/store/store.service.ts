@@ -176,5 +176,4 @@ export class StoreService {
 
     return slug;
   }
-
 }

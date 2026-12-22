@@ -1,18 +1,15 @@
 'use server';
 
-import type { StoreSearchResult } from './types';
+import { getGraphQLErrorMessage, requestGraphQL } from '@/lib/graphql';
+import type { StoreProduct, StoreSearchResult } from './types';
 
 interface SearchStoresData {
   searchStores?: StoreSearchResult[];
 }
 
-interface GraphQLResponse {
-  data?: SearchStoresData;
-  errors?: { message?: string }[];
+interface StoreProductsData {
+  storeProducts?: StoreProduct[];
 }
-
-const GRAPHQL_API_URL =
-  process.env.GRAPHQL_API_URL ?? 'http://localhost:3002/graphql';
 
 export async function searchStores(
   query: string,
@@ -23,61 +20,98 @@ export async function searchStores(
     return [];
   }
 
-  let response: Response;
-
-  try {
-    response = await fetch(GRAPHQL_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+  const result = await requestGraphQL<SearchStoresData, { query: string }>(
+    `query SearchStores($query: String!) {
+      searchStores(query: $query) {
+        id
+        name
+        description
+        slug
+      }
+    }`,
+    {
+      variables: {
+        query: normalizedQuery,
       },
-      body: JSON.stringify({
-        query: `
-          query SearchStores($query: String!) {
-            searchStores(query: $query) {
-              id
-              name
-              description
-              slug
-            }
-          }
-        `,
-        variables: {
-          query: normalizedQuery,
-        },
-      }),
-      cache: 'no-store',
-    });
-  } catch {
+    },
+  );
+
+  if (!result.success) {
     throw new Error(
-      'Unable to connect to the store service. Please try again.',
+      result.reason === 'network'
+        ? 'Unable to connect to the store service. Please try again.'
+        : 'Unable to complete the store search. Please try again.',
     );
   }
 
-  let payload: GraphQLResponse;
-
-  try {
-    payload = (await response.json()) as GraphQLResponse;
-  } catch {
-    throw new Error(
-      'Unable to complete the store search. Please try again.',
-    );
-  }
-
-  const errorMessage = (payload.errors ?? [])
-    .map((error) => error.message)
-    .filter((message): message is string => Boolean(message))
-    .join(' ');
+  const errorMessage = getGraphQLErrorMessage(result.payload.errors);
 
   if (errorMessage) {
     throw new Error(errorMessage);
   }
 
-  if (!response.ok || !Array.isArray(payload.data?.searchStores)) {
+  const stores = result.payload.data?.searchStores;
+
+  if (!result.response.ok || !Array.isArray(stores)) {
+    throw new Error('Unable to complete the store search. Please try again.');
+  }
+
+  return stores.slice(0, 3);
+}
+
+export async function getStoreProducts(
+  slug: string,
+  search = '',
+): Promise<StoreProduct[]> {
+  const normalizedSlug = slug.trim();
+
+  if (!normalizedSlug) {
+    return [];
+  }
+
+  const result = await requestGraphQL<
+    StoreProductsData,
+    { slug: string; search: string | null }
+  >(
+    `query StoreProducts($slug: String!, $search: String) {
+      storeProducts(slug: $slug, search: $search) {
+        id
+        name
+        description
+        price
+        organization
+        imageUrl
+      }
+    }`,
+    {
+      variables: {
+        slug: normalizedSlug,
+        search: search.trim() || null,
+      },
+    },
+  );
+
+  if (!result.success) {
     throw new Error(
-      'Unable to complete the store search. Please try again.',
+      result.reason === 'network'
+        ? 'Unable to connect to the store service. Please try again.'
+        : 'Unable to complete the product request. Please try again.',
     );
   }
 
-  return payload.data.searchStores.slice(0, 3);
+  const errorMessage = getGraphQLErrorMessage(result.payload.errors);
+
+  if (errorMessage) {
+    throw new Error(errorMessage);
+  }
+
+  const products = result.payload.data?.storeProducts;
+
+  if (!result.response.ok || !Array.isArray(products)) {
+    throw new Error(
+      'Unable to complete the product request. Please try again.',
+    );
+  }
+
+  return products;
 }

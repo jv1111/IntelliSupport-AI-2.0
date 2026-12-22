@@ -37,6 +37,14 @@ export class ProductsResolver {
     return this.productsService.findAll(user.id, search);
   }
 
+  @Query(() => [ProductModel])
+  async storeProducts(
+    @Args('slug', { type: () => String }) slug: string,
+    @Args('search', { type: () => String, nullable: true }) search?: string,
+  ): Promise<ProductModel[]> {
+    return this.productsService.findByStoreSlug(slug, search);
+  }
+
   @Query(() => ProductModel)
   async product(
     @Args('id') id: string,

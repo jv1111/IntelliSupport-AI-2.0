@@ -43,15 +43,18 @@ export function ProductHeader({
 }: ProductHeaderProps) {
   const router = useRouter();
   const [search, setSearch] = useState(initialSearch);
+  const [previousInitialSearch, setPreviousInitialSearch] =
+    useState(initialSearch);
   const [category, setCategory] = useState('all');
   const [inquiryVolume, setInquiryVolume] = useState('high-to-low');
   const [sort, setSort] = useState('newest');
   const isProductsPage = variant === 'products';
   const isEditPage = variant === 'edit';
 
-  useEffect(() => {
+  if (initialSearch !== previousInitialSearch) {
+    setPreviousInitialSearch(initialSearch);
     setSearch(initialSearch);
-  }, [initialSearch]);
+  }
 
   useEffect(() => {
     if (!isProductsPage || search.trim() === initialSearch) {

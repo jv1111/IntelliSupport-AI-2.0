@@ -18,46 +18,77 @@ export class ProductsService {
     search?: string,
   ): Promise<ProductModel[]> {
     const storeId = await this.getStoreId(userBusinessId);
-    const normalizedSearch = search?.trim();
-
     const products = await this.prisma.product.findMany({
       where: {
         storeId,
-        ...(normalizedSearch
-          ? {
-              OR: [
-                {
-                  name: {
-                    contains: normalizedSearch,
-                    mode: 'insensitive',
-                  },
-                },
-                {
-                  description: {
-                    contains: normalizedSearch,
-                    mode: 'insensitive',
-                  },
-                },
-                {
-                  sku: {
-                    contains: normalizedSearch,
-                    mode: 'insensitive',
-                  },
-                },
-                {
-                  organization: {
-                    contains: normalizedSearch,
-                    mode: 'insensitive',
-                  },
-                },
-              ],
-            }
-          : {}),
+        ...this.buildSearchFilter(search),
       },
       orderBy: { createdAt: 'desc' },
     });
 
     return products.map((product) => this.toProductModel(product));
+  }
+
+  async findByStoreSlug(
+    slug: string,
+    search?: string,
+  ): Promise<ProductModel[]> {
+    const normalizedSlug = slug.trim();
+
+    if (!normalizedSlug) {
+      throw new BadRequestException('Store slug is required');
+    }
+
+    const products = await this.prisma.product.findMany({
+      where: {
+        store: {
+          is: {
+            slug: normalizedSlug,
+          },
+        },
+        ...this.buildSearchFilter(search),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return products.map((product) => this.toProductModel(product));
+  }
+
+  private buildSearchFilter(search?: string): Prisma.ProductWhereInput {
+    const normalizedSearch = search?.trim();
+
+    if (!normalizedSearch) {
+      return {};
+    }
+
+    return {
+      OR: [
+        {
+          name: {
+            contains: normalizedSearch,
+            mode: 'insensitive',
+          },
+        },
+        {
+          description: {
+            contains: normalizedSearch,
+            mode: 'insensitive',
+          },
+        },
+        {
+          sku: {
+            contains: normalizedSearch,
+            mode: 'insensitive',
+          },
+        },
+        {
+          organization: {
+            contains: normalizedSearch,
+            mode: 'insensitive',
+          },
+        },
+      ],
+    };
   }
 
   async findOne(userBusinessId: string, id: string): Promise<ProductModel> {

@@ -4,3 +4,12 @@ export interface StoreSearchResult {
   description: string;
   slug: string;
 }
+
+export interface StoreProduct {
+  id: string;
+  name: string;
+  description: string;
+  price: number | null;
+  organization: string | null;
+  imageUrl: string | null;
+}

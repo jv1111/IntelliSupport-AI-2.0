@@ -9,17 +9,12 @@ export default async function TicketsPage() {
   const user = await getClientSession();
 
   if (!user) {
-    redirect(
-      `/auth?mode=signin&returnTo=${encodeURIComponent('/tickets')}`,
-    );
+    redirect(`/auth?mode=signin&returnTo=${encodeURIComponent('/tickets')}`);
   }
 
   return (
     <>
-      <ClientTopbar
-        username={user.username}
-        onLogout={logoutClientAccount}
-      />
+      <ClientTopbar username={user.username} onLogout={logoutClientAccount} />
 
       <TicketPageContent />
     </>

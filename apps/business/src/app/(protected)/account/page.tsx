@@ -473,7 +473,7 @@ export default function AccountPage() {
                 year: 'numeric',
               })}
               storeName={store.name}
-              storeUrl={`${(process.env.NEXT_PUBLIC_CLIENT_URL ?? "").replace(/\/+$/, "")}/store/${store.slug}`}
+              storeUrl={`${(process.env.NEXT_PUBLIC_CLIENT_URL ?? '').replace(/\/+$/, '')}/store/${store.slug}`}
               description={store.description}
               onUpdateStoreInformation={handleUpdateStoreInformation}
             />

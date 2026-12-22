@@ -37,11 +37,7 @@ export class ClientAuthResolver {
   ): Promise<ClientLoginResult> {
     const result = await this.clientAuthService.login(input);
 
-    setClientSessionCookie(
-      context.res,
-      result.sessionToken,
-      result.expiresAt,
-    );
+    setClientSessionCookie(context.res, result.sessionToken, result.expiresAt);
 
     return {
       user: result.user,

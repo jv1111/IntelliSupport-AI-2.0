@@ -17,10 +17,7 @@ export default async function SavedProductsServicesPage() {
 
   return (
     <>
-      <ClientTopbar
-        username={user.username}
-        onLogout={logoutClientAccount}
-      />
+      <ClientTopbar username={user.username} onLogout={logoutClientAccount} />
 
       <main className="flex-1">
         <div className="client-container py-6 sm:py-8">

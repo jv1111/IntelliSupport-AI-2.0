@@ -5,9 +5,31 @@ import { ProductGrid } from '@/components/store-front/product-grid';
 import { StoreBanner } from '@/components/store-front/store-banner';
 import { getClientSession } from '@/services/auth/get-client-session';
 import { logoutClientAccount } from '@/services/auth/logout-client';
+import { getStoreProducts, searchStores } from '@/services/store/store-actions';
 
-export default async function StoreFrontPage() {
+interface StoreFrontPageProps {
+  params: Promise<{
+    storeName: string;
+  }>;
+}
+
+export default async function StoreFrontPage({ params }: StoreFrontPageProps) {
+  const { storeName } = await params;
   const user = await getClientSession();
+  const stores = await searchStores(storeName);
+  const matchingStore = stores.find(
+    (store) =>
+      store.slug === storeName ||
+      store.name.trim().toLowerCase() === storeName.trim().toLowerCase(),
+  );
+  const storeSlug = matchingStore?.slug ?? storeName;
+  const products = await getStoreProducts(storeSlug);
+
+  async function searchProducts(search: string) {
+    'use server';
+
+    return getStoreProducts(storeSlug, search);
+  }
 
   return (
     <>
@@ -25,7 +47,13 @@ export default async function StoreFrontPage() {
             description="Empower your customer support with verified AI-powered products, automated workflows, plug-and-play agents, and specialized ticketing solutions."
           />
 
-          <ProductGrid />
+          <ProductGrid
+            key={storeName}
+            products={products}
+            onSearch={searchProducts}
+            isAuthenticated={Boolean(user)}
+            authHref={`/${encodeURIComponent(storeName)}/auth?mode=signin`}
+          />
         </div>
       </main>
     </>

@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import {
   BookOpen,
@@ -51,6 +57,9 @@ export function HomePage({ onSearchStores }: HomePageProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [selectedStore, setSelectedStore] = useState<string | null>(null);
+  const [selectedStoreSlug, setSelectedStoreSlug] = useState<string | null>(
+    null,
+  );
   const [selectedStoreDescription, setSelectedStoreDescription] = useState('');
   const [searchResults, setSearchResults] = useState<StoreSearchResult[]>([]);
   const [searchError, setSearchError] = useState('');
@@ -112,6 +121,7 @@ export function HomePage({ onSearchStores }: HomePageProps) {
   const confirmStore = (store: StoreSearchResult) => {
     setQuery(store.name);
     setSelectedStore(store.name);
+    setSelectedStoreSlug(store.slug);
     setSelectedStoreDescription(store.description);
     setSearchResults([]);
     setSearchError('');
@@ -164,6 +174,7 @@ export function HomePage({ onSearchStores }: HomePageProps) {
   const handleQueryChange = (event: ChangeEvent<HTMLInputElement>) => {
     setQuery(event.target.value);
     setSelectedStore(null);
+    setSelectedStoreSlug(null);
     setSelectedStoreDescription('');
     setSearchResults([]);
     setSearchError('');
@@ -174,6 +185,7 @@ export function HomePage({ onSearchStores }: HomePageProps) {
   const handleClear = () => {
     setQuery('');
     setSelectedStore(null);
+    setSelectedStoreSlug(null);
     setSelectedStoreDescription('');
     setSearchResults([]);
     setSearchError('');
@@ -314,7 +326,11 @@ export function HomePage({ onSearchStores }: HomePageProps) {
                 type="button"
                 variant="outline"
                 size="md"
-                onClick={() => navigateToStore(selectedStore)}
+                onClick={() => {
+                  if (selectedStoreSlug) {
+                    navigateToStore(selectedStoreSlug);
+                  }
+                }}
                 className="w-full shrink-0 sm:w-auto"
               >
                 Select Store

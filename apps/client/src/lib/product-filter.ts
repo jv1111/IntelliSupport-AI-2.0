@@ -20,10 +20,10 @@ function parsePrice(price: string) {
   return Number(price.replace(/[^0-9.]/g, ''));
 }
 
-export function filterProducts(
-  products: StoreProductSample[],
+export function filterProducts<T extends StoreProductSample>(
+  products: T[],
   { query, sort, minPrice, maxPrice }: ProductFilters,
-) {
+): T[] {
   const normalizedQuery = query.trim().toLowerCase();
   const min = minPrice.trim() === '' ? 0 : Number(minPrice);
   const max = maxPrice.trim() === '' ? Infinity : Number(maxPrice);

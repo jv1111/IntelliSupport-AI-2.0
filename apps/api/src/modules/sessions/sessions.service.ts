@@ -80,9 +80,7 @@ export class SessionsService {
     };
   }
 
-  async validateClient(
-    sessionToken: string,
-  ): Promise<SessionUser | null> {
+  async validateClient(sessionToken: string): Promise<SessionUser | null> {
     if (!sessionToken) {
       return null;
     }

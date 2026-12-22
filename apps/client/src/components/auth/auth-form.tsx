@@ -45,18 +45,13 @@ function getAuthDestination(
   return isAllowed ? returnTo : '/';
 }
 
-
 interface AuthFormProps {
   fromSlug?: string;
   onLogin: (input: ClientAuthInput) => Promise<ClientAuthActionResult>;
   onRegister: (input: ClientAuthInput) => Promise<ClientAuthActionResult>;
 }
 
-export function AuthForm({
-  fromSlug,
-  onLogin,
-  onRegister,
-}: AuthFormProps) {
+export function AuthForm({ fromSlug, onLogin, onRegister }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -93,12 +88,17 @@ export function AuthForm({
       throw new Error(loginResult.message);
     }
 
-    const destination = getAuthDestination(searchParams.get('returnTo'), fromSlug);
+    const destination = getAuthDestination(
+      searchParams.get('returnTo'),
+      fromSlug,
+    );
 
     window.location.replace(destination);
   };
 
-  const handleSignInSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
+  const handleSignInSubmit: SubmitEventHandler<HTMLFormElement> = async (
+    event,
+  ) => {
     event.preventDefault();
     setErrorMessage('');
 
@@ -112,7 +112,10 @@ export function AuthForm({
 
       setPassword('');
 
-      const destination = getAuthDestination(searchParams.get('returnTo'), fromSlug);
+      const destination = getAuthDestination(
+        searchParams.get('returnTo'),
+        fromSlug,
+      );
 
       window.location.replace(destination);
     } catch {

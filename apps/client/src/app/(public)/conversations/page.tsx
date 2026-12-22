@@ -38,17 +38,12 @@ export default async function ConversationsPage({
       ? `/conversations?ticket=${encodeURIComponent(initialTicketId)}`
       : '/conversations';
 
-    redirect(
-      `/auth?mode=signin&returnTo=${encodeURIComponent(destination)}`,
-    );
+    redirect(`/auth?mode=signin&returnTo=${encodeURIComponent(destination)}`);
   }
 
   return (
     <>
-      <ClientTopbar
-        username={user.username}
-        onLogout={logoutClientAccount}
-      />
+      <ClientTopbar username={user.username} onLogout={logoutClientAccount} />
 
       <Suspense fallback={<ConversationsFallback />}>
         <ConversationPageContent initialTicketId={initialTicketId} />
