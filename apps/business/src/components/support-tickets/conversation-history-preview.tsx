@@ -29,7 +29,7 @@ export function ConversationHistoryPreview({
       ariaLabel={`Conversation with ${conversation.title}`}
       title={conversation.title}
       subtitle={conversation.subtitle}
-      badgeLabel="Direct Message"
+      badgeLabel="General Chat"
       icon={<Building2 size={19} aria-hidden="true" />}
       online={conversation.online}
       messages={conversation.messages}

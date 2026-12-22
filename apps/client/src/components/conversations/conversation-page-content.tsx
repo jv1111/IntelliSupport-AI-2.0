@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Building2, Hash } from 'lucide-react';
 import {
   Card,
@@ -11,14 +11,50 @@ import {
   type ConversationListEntry,
 } from '@intellisupport/ui';
 import { PageHeader } from '@/components/page-header';
-import {
-  sampleConversations,
-  type ConversationKind,
-  type ConversationSample,
-} from '@/sample/conversations';
-import type { TicketStatus } from '@/sample/tickets';
 
+const SELECTED_STORE_CHANGE_EVENT = 'selected-store-change';
+
+function subscribeToSelectedStore(onStoreChange: () => void) {
+  window.addEventListener(SELECTED_STORE_CHANGE_EVENT, onStoreChange);
+
+  return () => {
+    window.removeEventListener(SELECTED_STORE_CHANGE_EVENT, onStoreChange);
+  };
+}
+
+function getSelectedStoreSnapshot() {
+  return window.sessionStorage.getItem('selectedStoreName');
+}
+
+function getServerSelectedStoreSnapshot() {
+  return null;
+}
+
+type ConversationKind = 'direct-message' | 'ticket';
 type ConversationFilter = 'all' | ConversationKind;
+type TicketStatus = 'Open' | 'In Progress' | 'Resolved';
+
+interface ConversationMessage {
+  author: 'contact' | 'customer';
+  text: string;
+  time: string;
+}
+
+interface Conversation {
+  id: string;
+  kind: ConversationKind;
+  badgeLabel?: string;
+  title: string;
+  organization?: string;
+  relatedItem?: string;
+  subtitle: string;
+  preview: string;
+  updatedAt: string;
+  ticketId?: string;
+  ticketStatus?: TicketStatus;
+  online?: boolean;
+  messages: ConversationMessage[];
+}
 
 function statusVariant(status: TicketStatus) {
   if (status === 'Open') return 'warning';
@@ -26,9 +62,14 @@ function statusVariant(status: TicketStatus) {
   return 'success';
 }
 
-function getConversationSearchText(conversation: ConversationSample) {
+function getConversationSearchText(
+  conversation: Conversation,
+  selectedStoreName: string,
+) {
   return [
-    conversation.title,
+    conversation.kind === 'direct-message'
+      ? selectedStoreName
+      : conversation.title,
     conversation.organization,
     conversation.relatedItem,
     conversation.subtitle,
@@ -39,11 +80,18 @@ function getConversationSearchText(conversation: ConversationSample) {
     .toLowerCase();
 }
 
-function toListEntry(conversation: ConversationSample): ConversationListEntry {
+function toListEntry(
+  conversation: Conversation,
+  selectedStoreName: string,
+): ConversationListEntry {
   return {
     id: conversation.id,
     kind: conversation.kind,
-    title: conversation.title,
+    badgeLabel: conversation.badgeLabel,
+    title:
+      conversation.kind === 'direct-message'
+        ? selectedStoreName
+        : conversation.title,
     subtitle:
       conversation.kind === 'ticket'
         ? `${conversation.relatedItem ?? 'Product or service'} · Support Ticket`
@@ -66,12 +114,30 @@ export function ConversationPageContent({
 }: {
   initialTicketId?: string;
 }) {
-  const [conversations, setConversations] = useState(sampleConversations);
+  const selectedStoreName =
+    useSyncExternalStore(
+      subscribeToSelectedStore,
+      getSelectedStoreSnapshot,
+      getServerSelectedStoreSnapshot,
+    ) || 'Whole Foods Market';
+
+  const [conversations, setConversations] = useState<Conversation[]>([
+    {
+      id: 'general-chat',
+      kind: 'direct-message',
+      badgeLabel: 'General Chat',
+      title: '',
+      subtitle: '',
+      preview: '',
+      updatedAt: '',
+      messages: [],
+    },
+  ]);
   const initialConversation = conversations.find(
     (conversation) => conversation.ticketId === initialTicketId,
   );
   const [selectedConversationId, setSelectedConversationId] = useState(
-    initialConversation?.id ?? 'direct-stratos-systems',
+    initialConversation?.id ?? 'general-chat',
   );
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const [search, setSearch] = useState('');
@@ -82,11 +148,14 @@ export function ConversationPageContent({
     return conversations.filter((conversation) => {
       const matchesFilter = filter === 'all' || conversation.kind === filter;
       const matchesSearch =
-        !query || getConversationSearchText(conversation).includes(query);
+        !query ||
+        getConversationSearchText(conversation, selectedStoreName).includes(
+          query,
+        );
 
       return matchesFilter && matchesSearch;
     });
-  }, [conversations, filter, search]);
+  }, [conversations, filter, search, selectedStoreName]);
 
   const activeConversation =
     filteredConversations.find(
@@ -145,7 +214,7 @@ export function ConversationPageContent({
                 { value: 'all', label: 'All' },
                 {
                   value: 'direct-message',
-                  label: 'Direct Messages',
+                  label: 'General Chat',
                   count: directMessageCount,
                 },
                 { value: 'ticket', label: 'Tickets', count: ticketCount },
@@ -156,7 +225,9 @@ export function ConversationPageContent({
 
             <div className="max-h-72 overflow-y-auto md:max-h-none md:flex-1">
               <ConversationList
-                conversations={filteredConversations.map(toListEntry)}
+                conversations={filteredConversations.map((conversation) =>
+                  toListEntry(conversation, selectedStoreName),
+                )}
                 selectedId={activeConversation?.id}
                 onSelectConversation={setSelectedConversationId}
               />
@@ -166,12 +237,15 @@ export function ConversationPageContent({
           {activeConversation ? (
             <ChatBox
               key={activeConversation.id}
-              ariaLabel={`Conversation with ${activeConversation.title}`}
+              ariaLabel={`Conversation with ${
+                activeConversation.kind === 'ticket'
+                  ? activeConversation.title
+                  : selectedStoreName
+              }`}
               title={
                 activeConversation.kind === 'ticket'
                   ? activeConversation.title
-                  : (activeConversation.organization ??
-                    activeConversation.title)
+                  : selectedStoreName
               }
               subtitle={
                 activeConversation.kind === 'ticket'
@@ -181,7 +255,7 @@ export function ConversationPageContent({
               badgeLabel={
                 activeConversation.kind === 'ticket'
                   ? `Ticket ${activeConversation.ticketId ?? ''}`
-                  : 'Direct Message'
+                  : (activeConversation.badgeLabel ?? 'Direct Message')
               }
               icon={
                 activeConversation.kind === 'ticket' ? (

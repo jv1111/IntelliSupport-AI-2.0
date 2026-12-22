@@ -86,7 +86,7 @@ export default function ConversationsPage() {
       (conversation) => conversation.id === selectedConversationId,
     ) ?? filteredConversations[0];
 
-  const directMessageCount = conversations.filter(
+  const generalChatCount = conversations.filter(
     (conversation) => conversation.kind === 'direct-message',
   ).length;
   const ticketCount = conversations.filter(
@@ -97,8 +97,8 @@ export default function ConversationsPage() {
     { value: 'all', label: 'All' },
     {
       value: 'direct-message',
-      label: 'Direct Messages',
-      count: directMessageCount,
+      label: 'General Chat',
+      count: generalChatCount,
     },
     { value: 'ticket', label: 'Tickets', count: ticketCount },
   ];
@@ -140,7 +140,7 @@ export default function ConversationsPage() {
           </h1>
 
           <p className="mt-0.5 text-sm text-text-secondary">
-            Direct messages and support ticket threads with your customers.
+            General chats and support ticket threads with your customers.
           </p>
         </div>
 
@@ -179,7 +179,7 @@ export default function ConversationsPage() {
                 badgeLabel={
                   activeConversation.kind === 'ticket'
                     ? `Ticket ${activeConversation.ticketId ?? ''}`
-                    : 'Direct Message'
+                    : 'General Chat'
                 }
                 icon={
                   activeConversation.kind === 'ticket' ? (

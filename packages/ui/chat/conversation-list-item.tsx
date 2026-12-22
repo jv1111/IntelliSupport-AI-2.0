@@ -8,6 +8,7 @@ export type ConversationKind = 'direct-message' | 'ticket';
 export interface ConversationListItemProps {
   kind: ConversationKind;
   title: string;
+  badgeLabel?: string;
   subtitle: string;
   preview: string;
   updatedAt: string;
@@ -21,6 +22,7 @@ export interface ConversationListItemProps {
 export function ConversationListItem({
   kind,
   title,
+  badgeLabel = 'General Chat',
   subtitle,
   preview,
   updatedAt,
@@ -76,7 +78,7 @@ export function ConversationListItem({
                 variant="muted"
                 className="shrink-0 px-2 py-0.5 text-3xs"
               >
-                Direct Message
+                {badgeLabel}
               </SmallBadge>
             )}
           </span>
