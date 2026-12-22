@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+
 import {
   ErrorMessage,
   ImagePlaceholder,
@@ -12,7 +13,7 @@ import {
 import { ListToolbar } from '@/components/list-toolbar';
 import { PriceFilter } from '@/components/price-filter';
 import { filterProducts, type PriceSort } from '@/lib/product-filter';
-import type { StoreProductSample } from '@/sample/products';
+import { formatProductPrice } from '@/lib/product-format';
 import type { StoreProduct } from '@/services/store/types';
 
 interface ProductGridProps {
@@ -20,29 +21,11 @@ interface ProductGridProps {
   onSearch: (search: string) => Promise<StoreProduct[]>;
   isAuthenticated: boolean;
   authHref: string;
-}
-
-type StoreProductCard = StoreProductSample & {
-  id: string;
-};
-
-const phpFormatter = new Intl.NumberFormat('en-PH', {
-  style: 'currency',
-  currency: 'PHP',
-});
-
-function toProductCard(product: StoreProduct): StoreProductCard {
-  return {
-    id: product.id,
-    category: 'Product',
-    provider: product.organization || 'Your store',
-    title: product.name,
-    description: product.description,
-    startingPrice:
-      product.price === null ? 'Not set' : phpFormatter.format(product.price),
-    billingPeriod: '',
-    imageSrc: product.imageUrl ?? '',
-  };
+  bookmarkedProductIds: string[];
+  onBookmarkChange: (
+    productId: string,
+    isBookmarked: boolean,
+  ) => Promise<boolean>;
 }
 
 export function ProductGrid({
@@ -50,10 +33,20 @@ export function ProductGrid({
   onSearch,
   isAuthenticated,
   authHref,
+  bookmarkedProductIds,
+  onBookmarkChange,
 }: ProductGridProps) {
   const router = useRouter();
   const [products, setProducts] = useState(initialProducts);
   const [savedProducts, setSavedProducts] = useState<Set<string>>(
+    () => new Set(bookmarkedProductIds),
+  );
+
+  useEffect(() => {
+    setSavedProducts(new Set(bookmarkedProductIds));
+  }, [bookmarkedProductIds]);
+
+  const [pendingBookmarks, setPendingBookmarks] = useState<Set<string>>(
     () => new Set(),
   );
   const [query, setQuery] = useState('');
@@ -61,9 +54,10 @@ export function ProductGrid({
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [searchError, setSearchError] = useState('');
+  const [bookmarkError, setBookmarkError] = useState('');
   const searchRequest = useRef(0);
 
-  const visibleProducts = filterProducts(products.map(toProductCard), {
+  const visibleProducts = filterProducts(products, {
     query: '',
     sort,
     minPrice,
@@ -93,18 +87,53 @@ export function ProductGrid({
       });
   };
 
-  const setProductSavedState = (productId: string, isSaved: boolean) => {
-    setSavedProducts((current) => {
-      const next = new Set(current);
+  const handleBookmarkChange = async (
+    productId: string,
+    isBookmarked: boolean,
+  ) => {
+    if (!isAuthenticated) {
+      router.push(authHref);
+      return;
+    }
 
-      if (isSaved) {
-        next.add(productId);
-      } else {
-        next.delete(productId);
+    if (pendingBookmarks.has(productId)) {
+      return;
+    }
+
+    setBookmarkError('');
+    setPendingBookmarks((current) => new Set(current).add(productId));
+
+    try {
+      const savedState = await onBookmarkChange(productId, isBookmarked);
+
+      if (savedState !== isBookmarked) {
+        throw new Error('Unable to update the bookmark. Please try again.');
       }
 
-      return next;
-    });
+      setSavedProducts((current) => {
+        const next = new Set(current);
+
+        if (savedState) {
+          next.add(productId);
+        } else {
+          next.delete(productId);
+        }
+
+        return next;
+      });
+    } catch (cause: unknown) {
+      setBookmarkError(
+        cause instanceof Error
+          ? cause.message
+          : 'Unable to update the bookmark. Please try again.',
+      );
+    } finally {
+      setPendingBookmarks((current) => {
+        const next = new Set(current);
+        next.delete(productId);
+        return next;
+      });
+    }
   };
 
   return (
@@ -126,6 +155,7 @@ export function ProductGrid({
       </ListToolbar>
 
       <ErrorMessage message={searchError} variant="inline" className="mt-4" />
+      <ErrorMessage message={bookmarkError} variant="inline" className="mt-4" />
 
       {visibleProducts.length === 0 ? (
         <p className="mt-6 text-sm text-text-secondary">
@@ -136,18 +166,18 @@ export function ProductGrid({
           aria-label="Products and services"
           className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         >
-          {visibleProducts.map(({ id, imageSrc, ...product }) => (
+          {visibleProducts.map((product) => (
             <ProductCard
-              key={id}
-              {...product}
-              isSaved={savedProducts.has(id)}
+              key={product.id}
+              category="Product"
+              provider={product.organization || 'Your store'}
+              title={product.name}
+              description={product.description}
+              startingPrice={formatProductPrice(product.price)}
+              billingPeriod=""
+              isSaved={savedProducts.has(product.id)}
               onBookmarkClick={(isSaved) => {
-                if (!isAuthenticated) {
-                  router.push(authHref);
-                  return;
-                }
-
-                setProductSavedState(id, isSaved);
+                void handleBookmarkChange(product.id, isSaved);
               }}
               onInquireClick={() => {
                 if (!isAuthenticated) {
@@ -155,10 +185,10 @@ export function ProductGrid({
                 }
               }}
               image={
-                imageSrc ? (
+                product.imageUrl ? (
                   <Image
-                    src={imageSrc}
-                    alt={product.title}
+                    src={product.imageUrl}
+                    alt={product.name}
                     fill
                     unoptimized
                     sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"

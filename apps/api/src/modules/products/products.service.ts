@@ -13,6 +13,66 @@ import type { ProductModel } from './models/product.model.js';
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async findBookmarkedByClient(
+    userClientId: string,
+  ): Promise<ProductModel[]> {
+    const bookmarks = await this.prisma.clientProductBookmark.findMany({
+      where: { userClientId },
+      include: { product: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return bookmarks.map(({ product }) => this.toProductModel(product));
+  }
+
+  async setBookmarkForClient(
+    userClientId: string,
+    productId: string,
+    isBookmarked: boolean,
+  ): Promise<boolean> {
+    const normalizedProductId = productId.trim();
+
+    if (!normalizedProductId) {
+      throw new BadRequestException('Product ID is required');
+    }
+
+    if (!isBookmarked) {
+      await this.prisma.clientProductBookmark.deleteMany({
+        where: {
+          userClientId,
+          productId: normalizedProductId,
+        },
+      });
+
+      return false;
+    }
+
+    const product = await this.prisma.product.findUnique({
+      where: { id: normalizedProductId },
+      select: { id: true },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    await this.prisma.clientProductBookmark.upsert({
+      where: {
+        userClientId_productId: {
+          userClientId,
+          productId: normalizedProductId,
+        },
+      },
+      create: {
+        userClientId,
+        productId: normalizedProductId,
+      },
+      update: {},
+    });
+
+    return true;
+  }
+
   async findAll(
     userBusinessId: string,
     search?: string,

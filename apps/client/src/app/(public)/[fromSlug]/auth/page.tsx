@@ -17,3 +17,5 @@ export default async function StoreAuthPage({ params }: StoreAuthPageProps) {
     />
   );
 }
+
+export const instant = false;

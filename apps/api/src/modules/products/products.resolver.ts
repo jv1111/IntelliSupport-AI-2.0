@@ -1,3 +1,4 @@
+import { UnauthorizedException } from '@nestjs/common';
 import {
   Args,
   Context,
@@ -8,6 +9,7 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import type { Request } from 'express';
+import { getClientSessionToken } from '../client-auth/client-session-cookie.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { getBusinessUser } from '../auth/business-session.js';
 import { CreateProductInput } from './dto/create-product.input.js';
@@ -43,6 +45,14 @@ export class ProductsResolver {
     @Args('search', { type: () => String, nullable: true }) search?: string,
   ): Promise<ProductModel[]> {
     return this.productsService.findByStoreSlug(slug, search);
+  }
+
+  @Query(() => [ProductModel])
+  async myBookmarkedProducts(
+    @Context() context: ProductGraphQLContext,
+  ): Promise<ProductModel[]> {
+    const user = await this.getClientUser(context.req);
+    return this.productsService.findBookmarkedByClient(user.id);
   }
 
   @Query(() => ProductModel)
@@ -87,6 +97,34 @@ export class ProductsResolver {
     }
 
     return deleted;
+  }
+
+  @Mutation(() => Boolean)
+  async setClientProductBookmark(
+    @Args('productId') productId: string,
+    @Args('isBookmarked', { type: () => Boolean }) isBookmarked: boolean,
+    @Context() context: ProductGraphQLContext,
+  ): Promise<boolean> {
+    const user = await this.getClientUser(context.req);
+
+    return this.productsService.setBookmarkForClient(
+      user.id,
+      productId,
+      isBookmarked,
+    );
+  }
+
+  private async getClientUser(request: Request) {
+    const sessionToken = getClientSessionToken(request);
+    const user = sessionToken
+      ? await this.sessionsService.validateClient(sessionToken)
+      : null;
+
+    if (!user) {
+      throw new UnauthorizedException('Client authentication required');
+    }
+
+    return user;
   }
 
   @ResolveField(() => String, { nullable: true })

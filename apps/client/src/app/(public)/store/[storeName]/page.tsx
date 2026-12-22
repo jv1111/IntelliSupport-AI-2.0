@@ -5,7 +5,12 @@ import { ProductGrid } from '@/components/store-front/product-grid';
 import { StoreBanner } from '@/components/store-front/store-banner';
 import { getClientSession } from '@/services/auth/get-client-session';
 import { logoutClientAccount } from '@/services/auth/logout-client';
-import { getStoreProducts, searchStores } from '@/services/store/store-actions';
+import {
+  getBookmarkedProducts,
+  getStoreProducts,
+  searchStores,
+} from '@/services/store/get-store-products';
+import { setClientProductBookmark } from '@/services/store/store-actions';
 
 interface StoreFrontPageProps {
   params: Promise<{
@@ -23,7 +28,11 @@ export default async function StoreFrontPage({ params }: StoreFrontPageProps) {
       store.name.trim().toLowerCase() === storeName.trim().toLowerCase(),
   );
   const storeSlug = matchingStore?.slug ?? storeName;
-  const products = await getStoreProducts(storeSlug);
+
+  const [products, bookmarkedProducts] = await Promise.all([
+    getStoreProducts(storeSlug),
+    user ? getBookmarkedProducts() : Promise.resolve([]),
+  ]);
 
   async function searchProducts(search: string) {
     'use server';
@@ -53,6 +62,10 @@ export default async function StoreFrontPage({ params }: StoreFrontPageProps) {
             onSearch={searchProducts}
             isAuthenticated={Boolean(user)}
             authHref={`/${encodeURIComponent(storeName)}/auth?mode=signin`}
+            bookmarkedProductIds={bookmarkedProducts.map(
+              (product) => product.id,
+            )}
+            onBookmarkChange={setClientProductBookmark}
           />
         </div>
       </main>

@@ -2,34 +2,49 @@
 
 import Image from 'next/image';
 import { Bookmark } from 'lucide-react';
-import { Button, ProductRowCard, ToggleButton } from '@intellisupport/ui';
-import type { StoreProductSample } from '@/sample/products';
+
+import {
+  Button,
+  ImagePlaceholder,
+  ProductRowCard,
+  ToggleButton,
+} from '@intellisupport/ui';
+
+import { formatProductPrice } from '@/lib/product-format';
+import type { StoreProduct } from '@/services/store/types';
 
 export interface SavedProductCardProps {
-  product: StoreProductSample;
+  product: StoreProduct;
+  isPending: boolean;
   onSavedChange: (isSaved: boolean) => void;
 }
 
 export function SavedProductCard({
   product,
+  isPending,
   onSavedChange,
 }: SavedProductCardProps) {
   return (
     <ProductRowCard
       image={
-        <Image
-          src={product.imageSrc}
-          alt={product.title}
-          fill
-          sizes="(max-width: 639px) 100vw, 80px"
-          className="object-cover"
-        />
+        product.imageUrl ? (
+          <Image
+            src={product.imageUrl}
+            alt={product.name}
+            fill
+            unoptimized
+            sizes="(max-width: 639px) 100vw, 80px"
+            className="object-cover"
+          />
+        ) : (
+          <ImagePlaceholder />
+        )
       }
-      category={product.category}
-      provider={product.provider}
-      title={product.title}
-      startingPrice={product.startingPrice}
-      billingPeriod={product.billingPeriod}
+      category="Product"
+      provider={product.organization || 'Your store'}
+      title={product.name}
+      startingPrice={formatProductPrice(product.price)}
+      billingPeriod=""
       actions={
         <>
           <Button variant="primary" size="sm">
@@ -38,8 +53,9 @@ export function SavedProductCard({
           <ToggleButton
             variant="bookmark"
             isToggled
+            disabled={isPending}
             onToggle={onSavedChange}
-            aria-label={`Remove ${product.title} from saved products and services`}
+            aria-label={`Remove ${product.name} from saved products and services`}
           >
             <Bookmark size={16} fill="currentColor" aria-hidden="true" />
           </ToggleButton>

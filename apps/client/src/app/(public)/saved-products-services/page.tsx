@@ -5,6 +5,8 @@ import { PageHeader } from '@/components/page-header';
 import { SavedProductList } from '@/components/saved-products/saved-product-list';
 import { getClientSession } from '@/services/auth/get-client-session';
 import { logoutClientAccount } from '@/services/auth/logout-client';
+import { getBookmarkedProducts } from '@/services/store/get-store-products';
+import { setClientProductBookmark } from '@/services/store/store-actions';
 
 export default async function SavedProductsServicesPage() {
   const user = await getClientSession();
@@ -14,6 +16,8 @@ export default async function SavedProductsServicesPage() {
       `/auth?mode=signin&returnTo=${encodeURIComponent('/saved-products-services')}`,
     );
   }
+
+  const products = await getBookmarkedProducts();
 
   return (
     <>
@@ -29,7 +33,10 @@ export default async function SavedProductsServicesPage() {
               href: '/store/IntelliSupport%20Official%20Store',
             }}
           />
-          <SavedProductList />
+          <SavedProductList
+            products={products}
+            onBookmarkChange={setClientProductBookmark}
+          />
         </div>
       </main>
     </>
