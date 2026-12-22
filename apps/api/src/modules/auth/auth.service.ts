@@ -139,9 +139,10 @@ export class AuthService {
 
     const linkedAccount = await this.prisma.oAuthAccount.findUnique({
       where: {
-        provider_providerSubject: {
+        provider_providerSubject_accountType: {
           provider: 'google',
           providerSubject: identity.subject,
+          accountType: 'business',
         },
       },
       select: { userBusinessId: true },
@@ -194,6 +195,7 @@ export class AuthService {
             userBusinessId: user.id,
             provider: 'google',
             providerSubject: identity.subject,
+            accountType: 'business',
           },
         });
 
@@ -214,9 +216,10 @@ export class AuthService {
       ) {
         const duplicateAccount = await this.prisma.oAuthAccount.findUnique({
           where: {
-            provider_providerSubject: {
+            provider_providerSubject_accountType: {
               provider: 'google',
               providerSubject: identity.subject,
+              accountType: 'business',
             },
           },
           select: { userBusinessId: true },
@@ -379,6 +382,7 @@ export class AuthService {
           userBusinessId,
           provider: 'google',
           providerSubject,
+          accountType: 'business',
         },
       });
     } catch (error) {
@@ -388,9 +392,10 @@ export class AuthService {
       ) {
         const linkedAccount = await this.prisma.oAuthAccount.findUnique({
           where: {
-            provider_providerSubject: {
+            provider_providerSubject_accountType: {
               provider: 'google',
               providerSubject,
+              accountType: 'business',
             },
           },
           select: { userBusinessId: true },
@@ -408,8 +413,14 @@ export class AuthService {
   }
 
   private async createGoogleSession(
-    userBusinessId: string,
+    userBusinessId: string | null,
   ): Promise<AuthenticatedGoogleLogin> {
+    if (!userBusinessId) {
+      throw new ConflictException(
+        'This Google account is already registered as a client account.',
+      );
+    }
+
     const account = await this.prisma.userBusiness.findUnique({
       where: { id: userBusinessId },
       select: {

@@ -45,27 +45,33 @@ model UserBusiness {
 }
 
 model UserClient {
-  id           String    @id @default(cuid())
-  username     String    @unique
-  passwordHash String    @map("password_hash")
-  createdAt    DateTime  @default(now()) @map("created_at")
+  id               String             @id @default(cuid())
+  username         String?            @unique
+  passwordHash     String?            @map("password_hash")
+  verifiedEmail    String?            @unique(map: "user_client_verified_email_key") @map("verified_email")
+  createdAt        DateTime           @default(now()) @map("created_at")
   sessions         Session[]
   productBookmarks ClientProductBookmark[]
+  oauthAccounts    OAuthAccount[]
 
   @@map("user_client")
 }
 
 model OAuthAccount {
   id              String       @id @default(cuid())
-  userBusinessId  String       @map("user_business_id")
+  userBusinessId  String?      @map("user_business_id")
+  userClientId    String?      @map("user_client_id")
   provider        String
   providerSubject String       @map("provider_subject")
+  accountType     String       @default("business") @map("account_type")
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
-  userBusiness    UserBusiness @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  userBusiness    UserBusiness? @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
+  userClient      UserClient?   @relation(fields: [userClientId], references: [id], onDelete: Cascade)
 
-  @@unique([provider, providerSubject], map: "oauth_account_provider_provider_subject_key")
+  @@unique([provider, providerSubject, accountType], map: "oauth_account_provider_subject_account_type_key")
   @@index([userBusinessId])
+  @@index([userClientId])
   @@map("oauth_account")
 }
 

@@ -1,10 +1,19 @@
-import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
+import {
+  Args,
+  Context,
+  Mutation,
+  Query,
+  Resolver,
+} from '@nestjs/graphql';
+import { UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { ClientAuthService } from './client-auth.service.js';
 import { ClientAuthInput } from './dto/client-auth.input.js';
+import { CompleteGoogleClientOnboardingInput } from './dto/complete-google-client-onboarding.input.js';
 import { ClientAuthUser } from './models/client-auth-user.model.js';
 import { ClientLoginResult } from './models/client-login-result.model.js';
+import { ClientGoogleAuthResult } from './models/client-google-auth-result.model.js';
 import {
   clearClientSessionCookie,
   getClientSessionToken,
@@ -22,6 +31,76 @@ export class ClientAuthResolver {
     private readonly clientAuthService: ClientAuthService,
     private readonly sessionsService: SessionsService,
   ) {}
+
+  @Mutation(() => ClientGoogleAuthResult)
+  async googleLoginClient(
+    @Args('code', { type: () => String }) code: string,
+    @Context() context: ClientAuthGraphQLContext,
+  ): Promise<ClientGoogleAuthResult> {
+    if (context.req.headers['x-requested-with'] !== 'XmlHttpRequest') {
+      throw new UnauthorizedException('Invalid Google authentication request');
+    }
+
+    const origin = context.req.headers.origin;
+
+    if (typeof origin !== 'string') {
+      throw new UnauthorizedException(
+        'Google authentication origin is required',
+      );
+    }
+
+    const result = await this.clientAuthService.googleLogin(code, origin);
+
+    setClientSessionCookie(
+      context.res,
+      result.sessionToken,
+      result.expiresAt,
+    );
+
+    return {
+      requiresOnboarding: result.requiresOnboarding,
+      expiresAt: result.expiresAt,
+    };
+  }
+
+  @Mutation(() => ClientLoginResult)
+  async completeGoogleClientOnboarding(
+    @Args('input') input: CompleteGoogleClientOnboardingInput,
+    @Context() context: ClientAuthGraphQLContext,
+  ): Promise<ClientLoginResult> {
+    const onboardingToken = getClientSessionToken(context.req);
+
+    if (!onboardingToken) {
+      throw new UnauthorizedException('Client onboarding authentication required');
+    }
+
+    const client = await this.sessionsService.validateClientOnboarding(
+      onboardingToken,
+    );
+
+    if (!client) {
+      throw new UnauthorizedException(
+        'Client onboarding session is invalid or expired',
+      );
+    }
+
+    const result = await this.clientAuthService.completeGoogleOnboarding(
+      client.id,
+      onboardingToken,
+      input,
+    );
+
+    setClientSessionCookie(
+      context.res,
+      result.sessionToken,
+      result.expiresAt,
+    );
+
+    return {
+      user: result.user,
+      expiresAt: result.expiresAt,
+    };
+  }
 
   @Mutation(() => ClientAuthUser)
   registerClient(

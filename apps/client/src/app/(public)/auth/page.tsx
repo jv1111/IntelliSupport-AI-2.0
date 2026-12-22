@@ -1,14 +1,19 @@
 import { Suspense } from 'react';
-import { AuthForm } from '@/components/auth/auth-form';
+
+import { AuthPage } from '@/components/auth/auth-page';
 import { loginClientAccount } from '@/services/auth/login-client';
 import { registerClientAccount } from '@/services/auth/register-client';
+import { googleLoginClientAccount } from '@/services/auth/google-login';
+import { completeGoogleOnboardingClientAccount } from '@/services/auth/complete-google-onboarding';
 
-export default function AuthPage() {
+export default function ClientAuthPage() {
   return (
     <Suspense fallback={<main className="min-h-svh" />}>
-      <AuthForm
+      <AuthPage
         onLogin={loginClientAccount}
         onRegister={registerClientAccount}
+        onGoogleLogin={googleLoginClientAccount}
+        onCompleteGoogleOnboarding={completeGoogleOnboardingClientAccount}
       />
     </Suspense>
   );

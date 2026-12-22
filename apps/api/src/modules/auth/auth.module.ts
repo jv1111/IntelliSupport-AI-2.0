@@ -6,7 +6,7 @@ import { SessionsModule } from '../sessions/sessions.module.js';
 import { SecurityModule } from '../security/security.module.js';
 import { StoreModule } from '../store/store.module.js';
 import { MailModule } from '../mail/mail.module.js';
-import { GoogleAuthService } from './google-auth.service.js';
+import { GoogleAuthModule } from './google-auth.module.js';
 import { PasswordRecoveryService } from './password-recovery.service.js';
 
 @Module({
@@ -16,12 +16,8 @@ import { PasswordRecoveryService } from './password-recovery.service.js';
     StoreModule,
     MailModule,
     SecurityModule,
+    GoogleAuthModule,
   ],
-  providers: [
-    AuthResolver,
-    AuthService,
-    GoogleAuthService,
-    PasswordRecoveryService,
-  ],
+  providers: [AuthResolver, AuthService, PasswordRecoveryService],
 })
 export class AuthModule {}

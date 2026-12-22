@@ -40,6 +40,13 @@ export class SessionsService {
     return this.createSession({ type: 'business', userId }, true, transaction);
   }
 
+  async createClientOnboarding(
+    userId: string,
+    transaction?: Prisma.TransactionClient,
+  ): Promise<CreatedSession> {
+    return this.createSession({ type: 'client', userId }, true, transaction);
+  }
+
   async validate(sessionToken: string): Promise<SessionUser | null> {
     if (!sessionToken) {
       return null;
@@ -167,6 +174,74 @@ export class SessionsService {
     return {
       id: session.userBusiness.id,
     };
+  }
+
+  async validateClientOnboarding(
+    sessionToken: string,
+  ): Promise<OnboardingSessionUser | null> {
+    if (!sessionToken) {
+      return null;
+    }
+
+    const session = await this.prisma.session.findUnique({
+      where: {
+        tokenHash: this.hashToken(sessionToken),
+      },
+      select: {
+        id: true,
+        expiresAt: true,
+        isOnboarding: true,
+        userClient: {
+          select: {
+            id: true,
+            username: true,
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      return null;
+    }
+
+    if (await this.deleteIfExpired(session.id, session.expiresAt)) {
+      return null;
+    }
+
+    if (
+      !session.isOnboarding ||
+      !session.userClient ||
+      session.userClient.username
+    ) {
+      return null;
+    }
+
+    return {
+      id: session.userClient.id,
+    };
+  }
+
+  async rotateClientOnboarding(
+    userId: string,
+    onboardingToken: string,
+    transaction: Prisma.TransactionClient,
+  ): Promise<CreatedSession> {
+    const result = await transaction.session.deleteMany({
+      where: {
+        tokenHash: this.hashToken(onboardingToken),
+        userClientId: userId,
+        isOnboarding: true,
+        expiresAt: { gt: new Date() },
+      },
+    });
+
+    if (result.count !== 1) {
+      throw new UnauthorizedException(
+        'Onboarding session is invalid or expired',
+      );
+    }
+
+    return this.createSession({ type: 'client', userId }, false, transaction);
   }
 
   async rotateOnboarding(
