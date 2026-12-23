@@ -5,7 +5,7 @@ export function ConversationHeader() {
     <BusinessHeader
       breadcrumbs={[
         {
-          label: 'Conversations',
+          label: 'Messages',
           current: true,
           emphasized: true,
         },

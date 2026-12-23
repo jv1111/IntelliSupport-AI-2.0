@@ -1,4 +1,10 @@
-import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql';
+import {
+  Field,
+  HideField,
+  ID,
+  ObjectType,
+  registerEnumType,
+} from '@nestjs/graphql';
 import { ConversationStatus } from '../../../generated/prisma/enums.js';
 import { ConversationMessageModel } from './conversation-message.model.js';
 
@@ -10,6 +16,15 @@ registerEnumType(ConversationStatus, {
 export class ConversationModel {
   @Field(() => ID)
   id!: string;
+
+  @HideField()
+  storeId!: string;
+
+  @HideField()
+  userClientId!: string | null;
+
+  @HideField()
+  generalChatKey!: string | null;
 
   @Field(() => ID, { nullable: true })
   productId!: string | null;

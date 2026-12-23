@@ -1,10 +1,4 @@
-import {
-  Args,
-  Context,
-  Mutation,
-  Query,
-  Resolver,
-} from '@nestjs/graphql';
+import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { SessionsService } from '../sessions/sessions.service.js';
@@ -51,11 +45,7 @@ export class ClientAuthResolver {
 
     const result = await this.clientAuthService.googleLogin(code, origin);
 
-    setClientSessionCookie(
-      context.res,
-      result.sessionToken,
-      result.expiresAt,
-    );
+    setClientSessionCookie(context.res, result.sessionToken, result.expiresAt);
 
     return {
       requiresOnboarding: result.requiresOnboarding,
@@ -71,12 +61,13 @@ export class ClientAuthResolver {
     const onboardingToken = getClientSessionToken(context.req);
 
     if (!onboardingToken) {
-      throw new UnauthorizedException('Client onboarding authentication required');
+      throw new UnauthorizedException(
+        'Client onboarding authentication required',
+      );
     }
 
-    const client = await this.sessionsService.validateClientOnboarding(
-      onboardingToken,
-    );
+    const client =
+      await this.sessionsService.validateClientOnboarding(onboardingToken);
 
     if (!client) {
       throw new UnauthorizedException(
@@ -90,11 +81,7 @@ export class ClientAuthResolver {
       input,
     );
 
-    setClientSessionCookie(
-      context.res,
-      result.sessionToken,
-      result.expiresAt,
-    );
+    setClientSessionCookie(context.res, result.sessionToken, result.expiresAt);
 
     return {
       user: result.user,

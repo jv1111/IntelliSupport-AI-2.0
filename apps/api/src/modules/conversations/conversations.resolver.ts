@@ -1,9 +1,12 @@
+import { UnauthorizedException } from '@nestjs/common';
 import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
 import type { Request } from 'express';
 import { getBusinessUser } from '../auth/business-session.js';
+import { getClientSessionToken } from '../client-auth/client-session-cookie.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { ConversationStatus } from '../../generated/prisma/enums.js';
 import { ConversationModel } from './models/conversation.model.js';
+import { ConversationsGateway } from './conversations.gateway.js';
 import { ConversationsService } from './conversations.service.js';
 
 interface ConversationsGraphQLContext {
@@ -15,6 +18,7 @@ export class ConversationsResolver {
   constructor(
     private readonly conversationsService: ConversationsService,
     private readonly sessionsService: SessionsService,
+    private readonly conversationsGateway: ConversationsGateway,
   ) {}
 
   @Query(() => [ConversationModel])
@@ -38,6 +42,79 @@ export class ConversationsResolver {
     return this.conversationsService.findOne(user.id, id);
   }
 
+  @Query(() => [ConversationModel])
+  async generalChatConversations(
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ConversationModel[]> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    return this.conversationsService.findGeneralConversations(user.id);
+  }
+
+  @Query(() => ConversationModel)
+  async generalChatConversation(
+    @Args('id') id: string,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ConversationModel> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    return this.conversationsService.findGeneralConversation(user.id, id);
+  }
+
+  @Mutation(() => ConversationModel)
+  async createOrGetClientGeneralConversation(
+    @Args('storeSlug') storeSlug: string,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ConversationModel> {
+    const user = await this.getClientUser(context.req);
+
+    return this.conversationsService.getOrCreateClientGeneralConversation(
+      user.id,
+      user.username,
+      storeSlug,
+    );
+  }
+
+  @Mutation(() => ConversationModel)
+  async sendClientGeneralConversationMessage(
+    @Args('id') id: string,
+    @Args('content') content: string,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ConversationModel> {
+    const user = await this.getClientUser(context.req);
+
+    const conversation =
+      await this.conversationsService.sendClientGeneralMessage(
+        user.id,
+        id,
+        content,
+      );
+
+    this.conversationsGateway.publishMessage(conversation);
+
+    return conversation;
+  }
+
+  @Mutation(() => ConversationModel)
+  async sendGeneralChatMessage(
+    @Args('id') id: string,
+    @Args('content') content: string,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ConversationModel> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+
+    const conversation =
+      await this.conversationsService.sendGeneralAgentMessage(
+        user.id,
+        id,
+        content,
+      );
+
+    this.conversationsGateway.publishMessage(conversation);
+
+    return conversation;
+  }
+
   @Mutation(() => ConversationModel)
   async updateConversationStatus(
     @Args('id') id: string,
@@ -58,6 +135,27 @@ export class ConversationsResolver {
   ): Promise<ConversationModel> {
     const user = await getBusinessUser(context.req, this.sessionsService);
 
-    return this.conversationsService.sendAgentMessage(user.id, id, content);
+    const conversation = await this.conversationsService.sendAgentMessage(
+      user.id,
+      id,
+      content,
+    );
+
+    this.conversationsGateway.publishMessage(conversation);
+
+    return conversation;
+  }
+
+  private async getClientUser(request: Request) {
+    const sessionToken = getClientSessionToken(request);
+    const user = sessionToken
+      ? await this.sessionsService.validateClient(sessionToken)
+      : null;
+
+    if (!user) {
+      throw new UnauthorizedException('Client authentication required');
+    }
+
+    return user;
   }
 }

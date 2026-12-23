@@ -8,7 +8,6 @@ import {
   ChatBox,
   ConversationList,
   ConversationListToolbar,
-  formatChatTime,
   type ChatBoxStatus,
   type ConversationKind,
   type ConversationListEntry,
@@ -17,10 +16,10 @@ import {
 
 import { ConversationHeader } from '@/components/conversations/conversation-header';
 import {
-  businessConversations,
+  useBusinessConversations,
   type BusinessConversation,
   type ConversationTicketStatus,
-} from '@/sample/conversations';
+} from '@/hooks/use-business-conversations';
 
 type ConversationFilter = 'all' | ConversationKind;
 
@@ -62,10 +61,13 @@ function toListEntry(
 }
 
 export default function ConversationsPage() {
-  const [conversations, setConversations] = useState(businessConversations);
-  const [selectedConversationId, setSelectedConversationId] = useState(
-    businessConversations[0]?.id,
-  );
+  const {
+    conversations,
+    selectedConversationId,
+    selectConversation,
+    sendMessage,
+  } = useBusinessConversations();
+
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const [search, setSearch] = useState('');
 
@@ -89,6 +91,7 @@ export default function ConversationsPage() {
   const generalChatCount = conversations.filter(
     (conversation) => conversation.kind === 'direct-message',
   ).length;
+
   const ticketCount = conversations.filter(
     (conversation) => conversation.kind === 'ticket',
   ).length;
@@ -103,30 +106,10 @@ export default function ConversationsPage() {
     { value: 'ticket', label: 'Tickets', count: ticketCount },
   ];
 
-  const handleSelectConversation = (conversationId: string) => {
-    setSelectedConversationId(conversationId);
-  };
-
   const handleSendMessage = (text: string) => {
     if (!activeConversation) return;
 
-    const time = formatChatTime();
-
-    setConversations((current) =>
-      current.map((conversation) =>
-        conversation.id === activeConversation.id
-          ? {
-              ...conversation,
-              preview: text,
-              updatedAt: 'Just now',
-              messages: [
-                ...conversation.messages,
-                { author: 'customer', text, time },
-              ],
-            }
-          : conversation,
-      ),
-    );
+    sendMessage(activeConversation.id, text);
   };
 
   return (
@@ -135,9 +118,7 @@ export default function ConversationsPage() {
 
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-subtle/40">
         <div className="px-6 pt-5 pb-4">
-          <h1 className="text-lg font-semibold text-text-primary">
-            Conversations
-          </h1>
+          <h1 className="text-lg font-semibold text-text-primary">Messages</h1>
 
           <p className="mt-0.5 text-sm text-text-secondary">
             General chats and support ticket threads with your customers.
@@ -165,7 +146,7 @@ export default function ConversationsPage() {
                 <ConversationList
                   conversations={filteredConversations.map(toListEntry)}
                   selectedId={activeConversation?.id}
-                  onSelectConversation={handleSelectConversation}
+                  onSelectConversation={selectConversation}
                 />
               </div>
             </aside>
@@ -188,10 +169,7 @@ export default function ConversationsPage() {
                     <Building2 size={19} aria-hidden="true" />
                   )
                 }
-                online={
-                  activeConversation.kind === 'direct-message' &&
-                  activeConversation.online
-                }
+                online={activeConversation.online}
                 status={getStatus(activeConversation.ticketStatus)}
                 messages={activeConversation.messages}
                 placeholder="Type your reply to the customer..."

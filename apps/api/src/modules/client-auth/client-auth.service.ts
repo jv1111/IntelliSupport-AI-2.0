@@ -279,10 +279,7 @@ export class ClientAuthService {
     if (
       !user?.username ||
       !user.passwordHash ||
-      !(await this.passwordService.verifyPassword(
-        password,
-        user.passwordHash,
-      ))
+      !(await this.passwordService.verifyPassword(password, user.passwordHash))
     ) {
       throw new UnauthorizedException('Invalid username or password');
     }
@@ -358,5 +355,4 @@ export class ClientAuthService {
       ...session,
     };
   }
-
 }

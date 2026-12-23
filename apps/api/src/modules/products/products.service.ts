@@ -13,9 +13,7 @@ import type { ProductModel } from './models/product.model.js';
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findBookmarkedByClient(
-    userClientId: string,
-  ): Promise<ProductModel[]> {
+  async findBookmarkedByClient(userClientId: string): Promise<ProductModel[]> {
     const bookmarks = await this.prisma.clientProductBookmark.findMany({
       where: { userClientId },
       include: { product: true },

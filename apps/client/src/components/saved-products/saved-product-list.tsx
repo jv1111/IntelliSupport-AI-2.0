@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { ErrorMessage } from '@intellisupport/ui';
 
@@ -23,10 +23,13 @@ export function SavedProductList({
   onBookmarkChange,
 }: SavedProductListProps) {
   const [savedProducts, setSavedProducts] = useState(initialProducts);
+  const [previousInitialProducts, setPreviousInitialProducts] =
+    useState(initialProducts);
 
-  useEffect(() => {
+  if (previousInitialProducts !== initialProducts) {
+    setPreviousInitialProducts(initialProducts);
     setSavedProducts(initialProducts);
-  }, [initialProducts]);
+  }
 
   const [pendingBookmarks, setPendingBookmarks] = useState<Set<string>>(
     () => new Set(),

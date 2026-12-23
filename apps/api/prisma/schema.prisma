@@ -45,13 +45,14 @@ model UserBusiness {
 }
 
 model UserClient {
-  id               String             @id @default(cuid())
-  username         String?            @unique
-  passwordHash     String?            @map("password_hash")
-  verifiedEmail    String?            @unique(map: "user_client_verified_email_key") @map("verified_email")
-  createdAt        DateTime           @default(now()) @map("created_at")
+  id               String                  @id @default(cuid())
+  username         String?                 @unique
+  passwordHash     String?                 @map("password_hash")
+  verifiedEmail    String?                 @unique(map: "user_client_verified_email_key") @map("verified_email")
+  createdAt        DateTime                @default(now()) @map("created_at")
   sessions         Session[]
   productBookmarks ClientProductBookmark[]
+  conversations    Conversation[]
   oauthAccounts    OAuthAccount[]
 
   @@map("user_client")
@@ -269,7 +270,9 @@ model Conversation {
   id                 String                @id @default(cuid())
   storeId            String                @map("store_id")
   productId          String?               @map("product_id")
+  userClientId       String?               @map("user_client_id")
   playgroundKey      String?               @unique @map("playground_key")
+  generalChatKey     String?               @unique @map("general_chat_key")
   status             ConversationStatus    @default(OPEN)
   subject            String?
   customerName       String?               @map("customer_name")
@@ -280,11 +283,13 @@ model Conversation {
   lastMessageAt      DateTime?             @map("last_message_at")
   store              Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
   product            Product?              @relation(fields: [productId], references: [id], onDelete: SetNull)
+  userClient         UserClient?           @relation(fields: [userClientId], references: [id], onDelete: SetNull)
   messages           ConversationMessage[]
 
   @@index([storeId, lastMessageAt])
   @@index([storeId, status, lastMessageAt])
   @@index([productId])
+  @@index([userClientId])
   @@map("conversation")
 }
 

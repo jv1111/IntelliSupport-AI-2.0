@@ -62,18 +62,20 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
   const firstSegment = pathSegments[0];
   const secondSegment = pathSegments[1];
 
-  const routeStoreName =
-    ['store', 'saved-products-services', 'tickets', 'conversations'].includes(
-      firstSegment ?? '',
-    )
-      ? secondSegment
-      : secondSegment === 'auth'
-        ? firstSegment
-        : null;
+  const routeStoreName = [
+    'store',
+    'saved-products-services',
+    'tickets',
+    'conversations',
+  ].includes(firstSegment ?? '')
+    ? secondSegment
+    : secondSegment === 'auth'
+      ? firstSegment
+      : null;
 
   const storeName = routeStoreName
     ? decodeURIComponent(routeStoreName)
-    : selectedStoreName ?? 'Whole Foods Market';
+    : (selectedStoreName ?? 'Whole Foods Market');
 
   const storeFrontHref = isStoreFrontActive
     ? pathname
@@ -100,7 +102,7 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
       active: isPathActive(pathname, '/tickets'),
     },
     {
-      label: 'Conversations',
+      label: 'Messages',
       href: `/conversations/${encodeURIComponent(storeName)}`,
       active: isPathActive(pathname, '/conversations'),
     },
@@ -155,15 +157,17 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
               <ProfileMenu
                 username={username}
                 subtitle="Client Account"
-                items={[
-                  {
-                    key: 'logout',
-                    label: 'Logout',
-                    group: 'session',
-                    icon: <LogOut size={15} />,
-                    variant: 'danger',
-                  },
-                ] as ActionMenuItem[]}
+                items={
+                  [
+                    {
+                      key: 'logout',
+                      label: 'Logout',
+                      group: 'session',
+                      icon: <LogOut size={15} />,
+                      variant: 'danger',
+                    },
+                  ] as ActionMenuItem[]
+                }
                 onItemClick={() => setLogoutModalOpen(true)}
                 placement="bottom"
                 className="min-w-40"

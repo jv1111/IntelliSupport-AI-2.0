@@ -1,0 +1,22 @@
+export interface GeneralChatMessage {
+  id: string;
+  conversationId: string;
+  senderType: 'CUSTOMER' | 'AGENT' | 'BOT' | 'SYSTEM';
+  messageType: 'TEXT' | 'IMAGE' | 'FILE' | 'SYSTEM_EVENT';
+  content: string;
+  createdAt: string;
+}
+
+export interface GeneralChatConversation {
+  id: string;
+  productId: string | null;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+  subject: string | null;
+  customerName: string | null;
+  customerEmail: string | null;
+  customerExternalId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  lastMessageAt: string | null;
+  messages: GeneralChatMessage[];
+}

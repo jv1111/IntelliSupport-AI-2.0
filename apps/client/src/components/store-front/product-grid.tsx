@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 
@@ -41,10 +41,15 @@ export function ProductGrid({
   const [savedProducts, setSavedProducts] = useState<Set<string>>(
     () => new Set(bookmarkedProductIds),
   );
+  const [
+    previousBookmarkedProductIds,
+    setPreviousBookmarkedProductIds,
+  ] = useState(bookmarkedProductIds);
 
-  useEffect(() => {
+  if (previousBookmarkedProductIds !== bookmarkedProductIds) {
+    setPreviousBookmarkedProductIds(bookmarkedProductIds);
     setSavedProducts(new Set(bookmarkedProductIds));
-  }, [bookmarkedProductIds]);
+  }
 
   const [pendingBookmarks, setPendingBookmarks] = useState<Set<string>>(
     () => new Set(),

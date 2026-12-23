@@ -26,9 +26,7 @@ export default async function SavedProductsServicesPage({
   const route = `/saved-products-services/${encodeURIComponent(storeName)}`;
 
   if (!user) {
-    redirect(
-      `/auth?mode=signin&returnTo=${encodeURIComponent(route)}`,
-    );
+    redirect(`/auth?mode=signin&returnTo=${encodeURIComponent(route)}`);
   }
 
   const stores = await searchStores(storeName);
@@ -44,9 +42,7 @@ export default async function SavedProductsServicesPage({
     getBookmarkedProducts(),
   ]);
 
-  const storeProductIds = new Set(
-    storeProducts.map((product) => product.id),
-  );
+  const storeProductIds = new Set(storeProducts.map((product) => product.id));
 
   const products = bookmarkedProducts.filter((product) =>
     storeProductIds.has(product.id),

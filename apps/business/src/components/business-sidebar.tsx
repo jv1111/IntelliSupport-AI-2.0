@@ -43,7 +43,7 @@ export interface BusinessSidebarProps {
 
 const PRIMARY_NAV_ITEMS: BusinessSidebarNavItem[] = [
   { key: 'dashboard', label: 'Dashboard', href: '/' },
-  { key: 'conversations', label: 'Conversations', href: '/conversations' },
+  { key: 'conversations', label: 'Messages', href: '/conversations' },
   {
     key: 'support-tickets',
     label: 'Support Tickets',
