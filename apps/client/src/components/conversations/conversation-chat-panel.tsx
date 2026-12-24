@@ -22,6 +22,7 @@ export function ConversationChatPanel({
   onSendMessage,
 }: ConversationChatPanelProps) {
   const isTicket = conversation.kind === 'ticket';
+  const isInquiry = conversation.kind === 'inquiry';
 
   return (
     <ChatBox
@@ -30,11 +31,19 @@ export function ConversationChatPanel({
         isTicket ? conversation.title : selectedStoreName
       }`}
       title={isTicket ? conversation.title : selectedStoreName}
-      subtitle={isTicket ? conversation.relatedItem : conversation.subtitle}
+      subtitle={
+        isTicket
+          ? conversation.relatedItem
+          : isInquiry
+            ? conversation.title
+            : conversation.subtitle
+      }
       badgeLabel={
         isTicket
           ? `Ticket ${conversation.ticketId ?? ''}`
-          : (conversation.badgeLabel ?? 'Direct Message')
+          : isInquiry
+            ? 'Inquiry'
+            : (conversation.badgeLabel ?? 'Direct Message')
       }
       icon={
         isTicket ? (
@@ -55,7 +64,9 @@ export function ConversationChatPanel({
       notice={
         isTicket
           ? `Ticket ${conversation.ticketId} · ${conversation.ticketStatus ?? 'Open'} · Conversation history`
-          : 'This is a direct message thread with your account manager.'
+          : isInquiry
+            ? `You are inquiring about ${conversation.title}.`
+            : 'This is a direct message thread with your account manager.'
       }
       messages={conversation.messages}
       placeholder="Type your message to the specialist..."

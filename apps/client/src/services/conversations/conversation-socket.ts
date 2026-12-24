@@ -1,11 +1,13 @@
 import { io } from 'socket.io-client';
-import type { GeneralChatMessage } from './types';
+import type { ConversationMessageRecord } from './types';
 
-export interface GeneralChatSocketEvent {
+export interface ConversationSocketEvent {
   conversationId: string;
   customerName: string | null;
+  productId: string | null;
+  subject: string | null;
   message: Pick<
-    GeneralChatMessage,
+    ConversationMessageRecord,
     'id' | 'senderType' | 'messageType' | 'content' | 'createdAt'
   >;
 }

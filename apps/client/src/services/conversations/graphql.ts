@@ -1,4 +1,4 @@
-export const generalChatConversationFields = `
+export const conversationFields = `
   id
   productId
   status

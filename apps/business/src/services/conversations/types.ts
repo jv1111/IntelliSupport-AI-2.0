@@ -1,4 +1,4 @@
-export interface GeneralChatMessage {
+export interface ConversationMessageRecord {
   id: string;
   conversationId: string;
   senderType: 'CUSTOMER' | 'AGENT' | 'BOT' | 'SYSTEM';
@@ -7,7 +7,7 @@ export interface GeneralChatMessage {
   createdAt: string;
 }
 
-export interface GeneralChatConversation {
+export interface ConversationRecord {
   id: string;
   productId: string | null;
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
@@ -18,5 +18,5 @@ export interface GeneralChatConversation {
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string | null;
-  messages: GeneralChatMessage[];
+  messages: ConversationMessageRecord[];
 }

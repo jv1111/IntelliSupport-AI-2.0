@@ -61,6 +61,19 @@ export class ConversationsResolver {
     return this.conversationsService.findGeneralConversation(user.id, id);
   }
 
+  @Query(() => [ConversationModel])
+  async clientConversations(
+    @Args('storeSlug') storeSlug: string,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ConversationModel[]> {
+    const user = await this.getClientUser(context.req);
+
+    return this.conversationsService.findClientConversations(
+      user.id,
+      storeSlug,
+    );
+  }
+
   @Mutation(() => ConversationModel)
   async createOrGetClientGeneralConversation(
     @Args('storeSlug') storeSlug: string,
@@ -87,6 +100,30 @@ export class ConversationsResolver {
       await this.conversationsService.sendClientGeneralMessage(
         user.id,
         id,
+        content,
+      );
+
+    this.conversationsGateway.publishMessage(conversation);
+
+    return conversation;
+  }
+
+  @Mutation(() => ConversationModel)
+  async sendClientInquiryMessage(
+    @Args('productId') productId: string,
+    @Args('content') content: string,
+    @Args('conversationId', { type: () => String, nullable: true })
+    conversationId: string | null,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ConversationModel> {
+    const user = await this.getClientUser(context.req);
+
+    const conversation =
+      await this.conversationsService.sendClientInquiryMessage(
+        user.id,
+        user.username,
+        productId,
+        conversationId,
         content,
       );
 

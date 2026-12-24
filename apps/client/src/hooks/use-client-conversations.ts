@@ -5,31 +5,41 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatChatTime } from '@intellisupport/ui';
 
 import type {
-  GeneralChatConversation,
-  GeneralChatMessage,
+  ConversationRecord,
+  ConversationMessageRecord,
 } from '@/services/conversations/types';
 import { useConversationSocket } from '@/hooks/use-conversation-socket';
-import type { GeneralChatSocketEvent } from '@/services/conversations/conversation-socket';
+import type { ConversationSocketEvent } from '@/services/conversations/conversation-socket';
 import type {
   Conversation,
   ConversationMessage,
 } from '@/components/conversations/conversation-types';
 
+interface ClientInquiryContext {
+  productId: string;
+  productName: string;
+}
+
 interface UseClientConversationsOptions {
   storeName: string;
   selectedStoreName: string;
-  getOrCreateConversation: (
-    storeSlug: string,
-  ) => Promise<GeneralChatConversation>;
+  getOrCreateConversation: (storeSlug: string) => Promise<ConversationRecord>;
+  getClientConversations: (storeSlug: string) => Promise<ConversationRecord[]>;
   sendConversationMessage: (
     conversationId: string,
     content: string,
-  ) => Promise<GeneralChatConversation>;
+  ) => Promise<ConversationRecord>;
+  sendInquiryMessage: (
+    productId: string,
+    content: string,
+    conversationId?: string,
+  ) => Promise<ConversationRecord>;
+  initialInquiry?: ClientInquiryContext;
 }
 
 function toClientMessage(
   message: Pick<
-    GeneralChatMessage,
+    ConversationMessageRecord,
     'id' | 'senderType' | 'content' | 'createdAt'
   >,
 ): ConversationMessage {
@@ -42,22 +52,42 @@ function toClientMessage(
 }
 
 function toClientConversation(
-  conversation: GeneralChatConversation,
+  conversation: ConversationRecord,
   storeName: string,
 ): Conversation {
   const messages = conversation.messages.map(toClientMessage);
   const latestMessage = messages.at(-1);
+  const isInquiry = Boolean(conversation.productId);
 
   return {
     id: conversation.id,
-    kind: 'direct-message',
-    badgeLabel: 'General Chat',
-    title: '',
+    kind: isInquiry ? 'inquiry' : 'direct-message',
+    productId: conversation.productId ?? undefined,
+    badgeLabel: isInquiry ? 'Inquiry' : 'General Chat',
+    title: isInquiry ? (conversation.subject ?? 'Product Inquiry') : '',
     organization: storeName,
-    subtitle: '',
+    subtitle: isInquiry ? 'Product inquiry' : '',
     preview: latestMessage?.text ?? '',
     updatedAt: latestMessage?.time ?? '',
     messages,
+  };
+}
+
+function createTemporaryInquiry(
+  inquiry: ClientInquiryContext,
+  storeName: string,
+): Conversation {
+  return {
+    id: `temporary-inquiry:${inquiry.productId}`,
+    kind: 'inquiry',
+    productId: inquiry.productId,
+    badgeLabel: 'Inquiry',
+    title: inquiry.productName,
+    organization: storeName,
+    subtitle: 'Product inquiry',
+    preview: '',
+    updatedAt: '',
+    messages: [],
   };
 }
 
@@ -65,11 +95,23 @@ export function useClientConversations({
   storeName,
   selectedStoreName,
   getOrCreateConversation,
+  getClientConversations,
   sendConversationMessage,
+  sendInquiryMessage,
+  initialInquiry,
 }: UseClientConversationsOptions) {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedConversationId, setSelectedConversationId] =
-    useState('general-chat');
+  const inquiryProductId = initialInquiry?.productId;
+
+  const [conversations, setConversations] = useState<Conversation[]>(() =>
+    initialInquiry
+      ? [createTemporaryInquiry(initialInquiry, selectedStoreName)]
+      : [],
+  );
+  const [selectedConversationId, setSelectedConversationId] = useState(
+    initialInquiry
+      ? `temporary-inquiry:${initialInquiry.productId}`
+      : 'general-chat',
+  );
 
   const hasConnectedRef = useRef(false);
 
@@ -78,7 +120,7 @@ export function useClientConversations({
   }, []);
 
   const applyConversation = useCallback(
-    (data: GeneralChatConversation) => {
+    (data: ConversationRecord) => {
       setConversations((current) => {
         const existing = current.find(
           (conversation) => conversation.id === data.id,
@@ -101,25 +143,46 @@ export function useClientConversations({
           updatedAt: messages.at(-1)?.time ?? '',
         };
 
+        const temporaryInquiryId = data.productId
+          ? `temporary-inquiry:${data.productId}`
+          : null;
+
         return [
-          ...current.filter((item) => item.kind === 'ticket'),
           mergedConversation,
+          ...current.filter(
+            (item) => item.id !== data.id && item.id !== temporaryInquiryId,
+          ),
         ];
       });
 
       setSelectedConversationId((current) =>
-        current === 'general-chat' ? data.id : current,
+        current === 'general-chat' ||
+        current ===
+          (data.productId ? `temporary-inquiry:${data.productId}` : null)
+          ? data.id
+          : current,
       );
     },
     [selectedStoreName],
   );
 
   const refreshConversation = useCallback(async () => {
-    const data = await getOrCreateConversation(storeName);
-    applyConversation(data);
-  }, [applyConversation, getOrCreateConversation, storeName]);
+    if (!inquiryProductId) {
+      const generalConversation = await getOrCreateConversation(storeName);
+      applyConversation(generalConversation);
+    }
 
-  const handleMessage = useCallback((event: GeneralChatSocketEvent) => {
+    const data = await getClientConversations(storeName);
+    data.forEach(applyConversation);
+  }, [
+    applyConversation,
+    getClientConversations,
+    getOrCreateConversation,
+    inquiryProductId,
+    storeName,
+  ]);
+
+  const handleMessage = useCallback((event: ConversationSocketEvent) => {
     const message = toClientMessage(event.message);
 
     setConversations((current) =>
@@ -161,24 +224,65 @@ export function useClientConversations({
   useEffect(() => {
     let mounted = true;
 
-    void getOrCreateConversation(storeName)
-      .then((data) => {
+    void (async () => {
+      try {
+        if (!inquiryProductId) {
+          const generalConversation = await getOrCreateConversation(storeName);
+
+          if (!mounted) return;
+
+          applyConversation(generalConversation);
+        }
+
+        const data = await getClientConversations(storeName);
+
         if (!mounted) return;
 
-        applyConversation(data);
+        data.forEach(applyConversation);
+
         connectSocket();
-      })
-      .catch((error: unknown) => {
-        console.error('Unable to load General Chat.', error);
-      });
+      } catch (error: unknown) {
+        console.error('Unable to load conversations.', error);
+      }
+    })();
 
     return () => {
       mounted = false;
     };
-  }, [applyConversation, connectSocket, getOrCreateConversation, storeName]);
+  }, [
+    applyConversation,
+    connectSocket,
+    getClientConversations,
+    getOrCreateConversation,
+    inquiryProductId,
+    storeName,
+  ]);
 
   const sendMessage = useCallback(
     (conversationId: string, content: string) => {
+      const conversation = conversations.find(
+        (item) => item.id === conversationId,
+      );
+
+      if (!conversation) return;
+
+      if (conversation.kind === 'inquiry' && conversation.productId) {
+        const temporaryId = `temporary-inquiry:${conversation.productId}`;
+        const isTemporary = conversationId === temporaryId;
+
+        void sendInquiryMessage(
+          conversation.productId,
+          content,
+          isTemporary ? undefined : conversation.id,
+        )
+          .then(applyConversation)
+          .catch((error: unknown) => {
+            console.error('Unable to send Inquiry message.', error);
+          });
+
+        return;
+      }
+
       if (conversationId === 'general-chat') return;
 
       void sendConversationMessage(conversationId, content)
@@ -187,7 +291,12 @@ export function useClientConversations({
           console.error('Unable to send General Chat message.', error);
         });
     },
-    [applyConversation, sendConversationMessage],
+    [
+      applyConversation,
+      conversations,
+      sendConversationMessage,
+      sendInquiryMessage,
+    ],
   );
 
   return {

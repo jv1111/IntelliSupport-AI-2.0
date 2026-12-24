@@ -1,17 +1,19 @@
 'use server';
 
 import { requestBusinessGraphQL } from '../business-graphql';
-import { generalChatConversationFields } from './graphql';
-import type { GeneralChatConversation } from './types';
+import { conversationFields } from './graphql';
+import type { ConversationRecord } from './types';
 
-interface SendGeneralChatMessageData {
-  sendGeneralChatMessage: GeneralChatConversation;
+interface SendConversationMessageData {
+  sendAgentConversationMessage: ConversationRecord;
+  sendGeneralChatMessage: ConversationRecord;
 }
 
-export async function sendGeneralChatMessage(
+async function sendConversationMessage(
+  mutation: keyof SendConversationMessageData,
   id: string,
   content: string,
-): Promise<GeneralChatConversation> {
+): Promise<ConversationRecord> {
   const normalizedId = id.trim();
   const normalizedContent = content.trim();
 
@@ -20,12 +22,12 @@ export async function sendGeneralChatMessage(
   }
 
   const result = await requestBusinessGraphQL<
-    SendGeneralChatMessageData,
+    SendConversationMessageData,
     { id: string; content: string }
   >(
-    `mutation SendGeneralChatMessage($id: String!, $content: String!) {
-      sendGeneralChatMessage(id: $id, content: $content) {
-        ${generalChatConversationFields}
+    `mutation SendConversationMessage($id: String!, $content: String!) {
+      ${mutation}(id: $id, content: $content) {
+        ${conversationFields}
       }
     }`,
     {
@@ -38,5 +40,19 @@ export async function sendGeneralChatMessage(
     throw new Error(result.message);
   }
 
-  return result.data.sendGeneralChatMessage;
+  return result.data[mutation];
+}
+
+export async function sendAgentConversationMessage(
+  id: string,
+  content: string,
+): Promise<ConversationRecord> {
+  return sendConversationMessage('sendAgentConversationMessage', id, content);
+}
+
+export async function sendGeneralChatMessage(
+  id: string,
+  content: string,
+): Promise<ConversationRecord> {
+  return sendConversationMessage('sendGeneralChatMessage', id, content);
 }

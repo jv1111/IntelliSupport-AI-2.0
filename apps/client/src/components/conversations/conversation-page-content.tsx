@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Card, type ConversationListEntry } from '@intellisupport/ui';
-import type { GeneralChatConversation } from '@/services/conversations/types';
+import type { ConversationRecord } from '@/services/conversations/types';
 import { useClientConversations } from '@/hooks/use-client-conversations';
 import { ConversationChatPanel } from './conversation-chat-panel';
 import { ConversationListPanel } from './conversation-list-panel';
@@ -16,13 +16,21 @@ const SELECTED_STORE_CHANGE_EVENT = 'selected-store-change';
 
 interface ConversationPageContentProps {
   storeName: string;
-  getOrCreateConversation: (
-    storeSlug: string,
-  ) => Promise<GeneralChatConversation>;
+  getOrCreateConversation: (storeSlug: string) => Promise<ConversationRecord>;
   sendConversationMessage: (
     conversationId: string,
     content: string,
-  ) => Promise<GeneralChatConversation>;
+  ) => Promise<ConversationRecord>;
+  getClientConversations: (storeSlug: string) => Promise<ConversationRecord[]>;
+  sendInquiryMessage: (
+    productId: string,
+    content: string,
+    conversationId?: string,
+  ) => Promise<ConversationRecord>;
+  initialInquiry?: {
+    productId: string;
+    productName: string;
+  };
 }
 
 function subscribeToSelectedStore(onStoreChange: () => void) {
@@ -74,13 +82,13 @@ function toListEntry(
     kind: conversation.kind,
     badgeLabel: conversation.badgeLabel,
     title:
-      conversation.kind === 'direct-message'
-        ? selectedStoreName
-        : conversation.title,
+      conversation.kind === 'ticket' ? conversation.title : selectedStoreName,
     subtitle:
       conversation.kind === 'ticket'
         ? `${conversation.relatedItem ?? 'Product or service'} · Support Ticket`
-        : conversation.subtitle,
+        : conversation.kind === 'inquiry'
+          ? conversation.title
+          : conversation.subtitle,
     preview: conversation.preview,
     updatedAt: conversation.updatedAt,
     ticketId: conversation.ticketId,
@@ -98,6 +106,9 @@ export function ConversationPageContent({
   storeName,
   getOrCreateConversation,
   sendConversationMessage,
+  getClientConversations,
+  sendInquiryMessage,
+  initialInquiry,
 }: ConversationPageContentProps) {
   const selectedStoreName =
     useSyncExternalStore(
@@ -115,10 +126,15 @@ export function ConversationPageContent({
     storeName,
     selectedStoreName,
     getOrCreateConversation,
+    getClientConversations,
     sendConversationMessage,
+    sendInquiryMessage,
+    initialInquiry,
   });
 
-  const [filter, setFilter] = useState<ConversationFilter>('all');
+  const [filter, setFilter] = useState<ConversationFilter>(
+    initialInquiry ? 'inquiry' : 'all',
+  );
   const [search, setSearch] = useState('');
 
   const filteredConversations = useMemo(() => {
@@ -174,6 +190,13 @@ export function ConversationPageContent({
             value: 'direct-message',
             label: 'General Chat',
             count: directMessageCount,
+          },
+          {
+            value: 'inquiry',
+            label: 'Inquiry',
+            count: conversations.filter(
+              (conversation) => conversation.kind === 'inquiry',
+            ).length,
           },
           { value: 'ticket', label: 'Tickets', count: ticketCount },
         ]}

@@ -28,6 +28,12 @@ export class ConversationsService {
         playgroundKey: null,
         ...(status ? { status } : {}),
       },
+      include: {
+        messages: {
+          take: 1,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        },
+      },
       orderBy: [
         { lastMessageAt: { sort: 'desc', nulls: 'last' } },
         { createdAt: 'desc' },
@@ -113,35 +119,36 @@ export class ConversationsService {
     return conversation;
   }
 
+  async findClientConversations(
+    userClientId: string,
+    storeSlug: string,
+  ): Promise<ConversationModel[]> {
+    const store = await this.findStoreBySlugOrName(storeSlug);
+
+    return this.prisma.conversation.findMany({
+      where: {
+        storeId: store.id,
+        userClientId,
+        playgroundKey: null,
+      },
+      include: {
+        messages: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        },
+      },
+      orderBy: [
+        { lastMessageAt: { sort: 'desc', nulls: 'last' } },
+        { createdAt: 'desc' },
+      ],
+    });
+  }
+
   async getOrCreateClientGeneralConversation(
     userClientId: string,
     username: string,
     storeSlug: string,
   ): Promise<ConversationModel> {
-    const store =
-      (await this.prisma.store.findUnique({
-        where: {
-          slug: storeSlug,
-        },
-        select: {
-          id: true,
-        },
-      })) ??
-      (await this.prisma.store.findFirst({
-        where: {
-          name: {
-            equals: storeSlug,
-            mode: 'insensitive',
-          },
-        },
-        select: {
-          id: true,
-        },
-      }));
-
-    if (!store) {
-      throw new NotFoundException('Store not found');
-    }
+    const store = await this.findStoreBySlugOrName(storeSlug);
 
     const generalChatKey = `general:${store.id}:${userClientId}`;
 
@@ -210,6 +217,97 @@ export class ConversationsService {
 
       if (!lockedConversation) {
         throw new NotFoundException('Conversation not found');
+      }
+
+      return this.sendGeneralMessage(
+        tx,
+        conversation.id,
+        ConversationSenderType.CUSTOMER,
+        normalizedContent,
+        lockedConversation.lastMessageAt,
+      );
+    });
+  }
+
+  async sendClientInquiryMessage(
+    userClientId: string,
+    username: string | null,
+    productId: string,
+    conversationId: string | null,
+    content: string,
+  ): Promise<ConversationModel> {
+    const normalizedContent = content.trim();
+    const normalizedProductId = productId.trim();
+    const normalizedConversationId = conversationId?.trim() || null;
+
+    if (!normalizedContent || !normalizedProductId) {
+      throw new BadRequestException('Product and message content are required');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const product = await tx.product.findUnique({
+        where: {
+          id: normalizedProductId,
+        },
+        select: {
+          id: true,
+          name: true,
+          storeId: true,
+        },
+      });
+
+      if (!product) {
+        throw new NotFoundException('Product not found');
+      }
+
+      const conversation = normalizedConversationId
+        ? await tx.conversation.findFirst({
+            where: {
+              id: normalizedConversationId,
+              storeId: product.storeId,
+              productId: product.id,
+              userClientId,
+              playgroundKey: null,
+              generalChatKey: null,
+            },
+            select: {
+              id: true,
+              lastMessageAt: true,
+            },
+          })
+        : await tx.conversation.create({
+            data: {
+              storeId: product.storeId,
+              productId: product.id,
+              userClientId,
+              customerName: username,
+              subject: product.name,
+            },
+            select: {
+              id: true,
+              lastMessageAt: true,
+            },
+          });
+
+      if (!conversation) {
+        throw new NotFoundException('Inquiry conversation not found');
+      }
+
+      const [lockedConversation] = await tx.$queryRaw<
+        { id: string; lastMessageAt: Date | null }[]
+      >`
+        SELECT "id", "last_message_at" AS "lastMessageAt"
+        FROM "conversation"
+        WHERE "id" = ${conversation.id}
+          AND "store_id" = ${product.storeId}
+          AND "user_client_id" = ${userClientId}
+          AND "product_id" = ${product.id}
+          AND "playground_key" IS NULL
+        FOR UPDATE
+      `;
+
+      if (!lockedConversation) {
+        throw new NotFoundException('Inquiry conversation not found');
       }
 
       return this.sendGeneralMessage(
@@ -776,6 +874,37 @@ export class ConversationsService {
 
   private getPlaygroundKey(storeId: string, productId: string): string {
     return `playground:${storeId}:${productId}`;
+  }
+
+  private async findStoreBySlugOrName(
+    storeSlug: string,
+  ): Promise<{ id: string }> {
+    const store =
+      (await this.prisma.store.findUnique({
+        where: {
+          slug: storeSlug,
+        },
+        select: {
+          id: true,
+        },
+      })) ??
+      (await this.prisma.store.findFirst({
+        where: {
+          name: {
+            equals: storeSlug,
+            mode: 'insensitive',
+          },
+        },
+        select: {
+          id: true,
+        },
+      }));
+
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+
+    return store;
   }
 
   private async getStoreId(userBusinessId: string): Promise<string> {

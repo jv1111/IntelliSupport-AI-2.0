@@ -8,7 +8,9 @@ import { getClientSession } from '@/services/auth/get-client-session';
 import { logoutClientAccount } from '@/services/auth/logout-client';
 import {
   getOrCreateClientGeneralConversation,
+  getClientConversations,
   sendClientGeneralConversationMessage,
+  sendClientInquiryMessage,
 } from '@/services/conversations/conversation-actions';
 
 interface ConversationsPageProps {
@@ -17,6 +19,8 @@ interface ConversationsPageProps {
   }>;
   searchParams: Promise<{
     ticket?: string | string[];
+    inquiryProductId?: string | string[];
+    inquiryProductName?: string | string[];
   }>;
 }
 
@@ -35,13 +39,41 @@ export default async function ConversationsPage({
   searchParams,
 }: ConversationsPageProps) {
   const { storeName } = await params;
-  const { ticket } = await searchParams;
+  const { ticket, inquiryProductId, inquiryProductName } = await searchParams;
+
   const initialTicketId = Array.isArray(ticket) ? ticket[0] : ticket;
+  const initialInquiryProductId = Array.isArray(inquiryProductId)
+    ? inquiryProductId[0]
+    : inquiryProductId;
+  const initialInquiryProductName = Array.isArray(inquiryProductName)
+    ? inquiryProductName[0]
+    : inquiryProductName;
+
+  const initialInquiry = initialInquiryProductId
+    ? {
+        productId: initialInquiryProductId,
+        productName: initialInquiryProductName || 'Product inquiry',
+      }
+    : undefined;
+
   const user = await getClientSession();
   const route = `/conversations/${encodeURIComponent(storeName)}`;
-  const returnTo = initialTicketId
-    ? `${route}?ticket=${encodeURIComponent(initialTicketId)}`
-    : route;
+  const returnParams = new URLSearchParams();
+
+  if (initialTicketId) {
+    returnParams.set('ticket', initialTicketId);
+  }
+
+  if (initialInquiryProductId) {
+    returnParams.set('inquiryProductId', initialInquiryProductId);
+  }
+
+  if (initialInquiryProductName) {
+    returnParams.set('inquiryProductName', initialInquiryProductName);
+  }
+
+  const query = returnParams.toString();
+  const returnTo = query ? `${route}?${query}` : route;
 
   if (!user) {
     redirect(`/auth?mode=signin&returnTo=${encodeURIComponent(returnTo)}`);
@@ -60,9 +92,13 @@ export default async function ConversationsPage({
 
           <Suspense fallback={<ConversationsFallback />}>
             <ConversationPageContent
+              key={`${storeName}:${initialInquiryProductId ?? 'default'}`}
               storeName={storeName}
               getOrCreateConversation={getOrCreateClientGeneralConversation}
               sendConversationMessage={sendClientGeneralConversationMessage}
+              getClientConversations={getClientConversations}
+              sendInquiryMessage={sendClientInquiryMessage}
+              initialInquiry={initialInquiry}
             />
           </Suspense>
         </div>

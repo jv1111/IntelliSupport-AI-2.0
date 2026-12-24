@@ -10,15 +10,18 @@ import {
 
 import { useBusinessConversationSocket } from '@/hooks/use-business-conversation-socket';
 import {
-  getGeneralChatConversation,
-  getGeneralChatConversations,
-} from '@/services/conversations/get-general-chat-conversations';
-import { sendGeneralChatMessage } from '@/services/conversations/conversation-actions';
+  getConversation,
+  getConversations,
+} from '@/services/conversations/conversation-queries';
+import {
+  sendAgentConversationMessage,
+  sendGeneralChatMessage,
+} from '@/services/conversations/conversation-actions';
 import type {
-  GeneralChatConversation,
-  GeneralChatMessage,
+  ConversationRecord,
+  ConversationMessageRecord,
 } from '@/services/conversations/types';
-import type { GeneralChatSocketEvent } from '@/services/conversations/conversation-socket';
+import type { ConversationSocketEvent } from '@/services/conversations/conversation-socket';
 
 export type ConversationTicketStatus = 'Open' | 'In Progress' | 'Resolved';
 
@@ -36,7 +39,10 @@ export interface BusinessConversation {
 }
 
 function toChatMessage(
-  message: Pick<GeneralChatMessage, 'senderType' | 'content' | 'createdAt'>,
+  message: Pick<
+    ConversationMessageRecord,
+    'senderType' | 'content' | 'createdAt'
+  >,
 ): ChatMessage {
   return {
     author: message.senderType === 'AGENT' ? 'customer' : 'contact',
@@ -46,15 +52,18 @@ function toChatMessage(
 }
 
 function toBusinessConversation(
-  conversation: GeneralChatConversation,
+  conversation: ConversationRecord,
 ): BusinessConversation {
   const latestMessage = conversation.messages.at(-1);
+  const isInquiry = Boolean(conversation.productId);
 
   return {
     id: conversation.id,
-    kind: 'direct-message',
+    kind: isInquiry ? 'inquiry' : 'direct-message',
     title: conversation.customerName || 'Customer',
-    subtitle: 'General Chat',
+    subtitle: isInquiry
+      ? (conversation.subject ?? 'Product Inquiry')
+      : 'General Chat',
     preview: latestMessage?.content ?? '',
     updatedAt: latestMessage
       ? formatChatTime(new Date(latestMessage.createdAt))
@@ -76,19 +85,15 @@ export function useBusinessConversations() {
   const hasConnectedRef = useRef(false);
   const mountedRef = useRef(false);
 
-  const rememberMessages = useCallback(
-    (conversation: GeneralChatConversation) => {
-      const ids =
-        messageIdsRef.current.get(conversation.id) ?? new Set<string>();
+  const rememberMessages = useCallback((conversation: ConversationRecord) => {
+    const ids = messageIdsRef.current.get(conversation.id) ?? new Set<string>();
 
-      conversation.messages.forEach((message) => ids.add(message.id));
-      messageIdsRef.current.set(conversation.id, ids);
-    },
-    [],
-  );
+    conversation.messages.forEach((message) => ids.add(message.id));
+    messageIdsRef.current.set(conversation.id, ids);
+  }, []);
 
   const applyConversation = useCallback(
-    (conversation: GeneralChatConversation) => {
+    (conversation: ConversationRecord) => {
       rememberMessages(conversation);
 
       const updated = toBusinessConversation(conversation);
@@ -101,7 +106,7 @@ export function useBusinessConversations() {
   );
 
   const refreshConversations = useCallback(async () => {
-    const data = await getGeneralChatConversations();
+    const data = await getConversations();
 
     if (!mountedRef.current) return;
 
@@ -137,16 +142,27 @@ export function useBusinessConversations() {
 
   const sendMessage = useCallback(
     (conversationId: string, content: string) => {
-      void sendGeneralChatMessage(conversationId, content)
+      const conversation = conversations.find(
+        (item) => item.id === conversationId,
+      );
+
+      if (!conversation) return;
+
+      const send =
+        conversation.kind === 'inquiry'
+          ? sendAgentConversationMessage
+          : sendGeneralChatMessage;
+
+      void send(conversationId, content)
         .then(applyConversation)
         .catch((error: unknown) => {
-          console.error('Unable to send General Chat reply.', error);
+          console.error('Unable to send conversation reply.', error);
         });
     },
-    [applyConversation],
+    [applyConversation, conversations],
   );
 
-  const handleMessage = useCallback((event: GeneralChatSocketEvent) => {
+  const handleMessage = useCallback((event: ConversationSocketEvent) => {
     if (!mountedRef.current) return;
 
     const ids =
@@ -166,9 +182,11 @@ export function useBusinessConversations() {
 
       const base: BusinessConversation = existing ?? {
         id: event.conversationId,
-        kind: 'direct-message',
+        kind: event.productId ? 'inquiry' : 'direct-message',
         title: event.customerName || 'Customer',
-        subtitle: 'General Chat',
+        subtitle: event.productId
+          ? (event.subject ?? 'Product Inquiry')
+          : 'General Chat',
         preview: '',
         updatedAt: '',
         messages: [],
@@ -211,7 +229,7 @@ export function useBusinessConversations() {
     const selectedId = selectedConversationIdRef.current;
 
     if (selectedId) {
-      void getGeneralChatConversation(selectedId)
+      void getConversation(selectedId)
         .then((conversation) => {
           if (mountedRef.current) applyConversation(conversation);
         })
@@ -247,7 +265,7 @@ export function useBusinessConversations() {
 
     let active = true;
 
-    void getGeneralChatConversation(selectedConversationId)
+    void getConversation(selectedConversationId)
       .then((conversation) => {
         if (active) applyConversation(conversation);
       })

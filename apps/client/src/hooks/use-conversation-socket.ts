@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { connectConversationSocket } from '@/services/conversations/conversation-socket';
-import type { GeneralChatSocketEvent } from '@/services/conversations/conversation-socket';
+import type { ConversationSocketEvent } from '@/services/conversations/conversation-socket';
 
 interface ConversationSocketCallbacks {
-  onMessage: (event: GeneralChatSocketEvent) => void;
+  onMessage: (event: ConversationSocketEvent) => void;
   onConnect: () => void;
 }
 
@@ -34,7 +34,7 @@ export function useConversationSocket(
 
     socketRef.current = socket;
 
-    const handleMessage = (event: GeneralChatSocketEvent) => {
+    const handleMessage = (event: ConversationSocketEvent) => {
       callbacksRef.current.onMessage(event);
     };
 

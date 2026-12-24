@@ -24,7 +24,7 @@ export default async function TicketsPage({ params }: TicketsPageProps) {
     <>
       <ClientTopbar username={user.username} onLogout={logoutClientAccount} />
 
-      <TicketPageContent storeName={storeName} />
+      <TicketPageContent />
     </>
   );
 }

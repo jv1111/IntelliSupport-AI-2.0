@@ -17,6 +17,7 @@ import { formatProductPrice } from '@/lib/product-format';
 import type { StoreProduct } from '@/services/store/types';
 
 interface ProductGridProps {
+  storeSlug: string;
   products: StoreProduct[];
   onSearch: (search: string) => Promise<StoreProduct[]>;
   isAuthenticated: boolean;
@@ -29,6 +30,7 @@ interface ProductGridProps {
 }
 
 export function ProductGrid({
+  storeSlug,
   products: initialProducts,
   onSearch,
   isAuthenticated,
@@ -41,10 +43,8 @@ export function ProductGrid({
   const [savedProducts, setSavedProducts] = useState<Set<string>>(
     () => new Set(bookmarkedProductIds),
   );
-  const [
-    previousBookmarkedProductIds,
-    setPreviousBookmarkedProductIds,
-  ] = useState(bookmarkedProductIds);
+  const [previousBookmarkedProductIds, setPreviousBookmarkedProductIds] =
+    useState(bookmarkedProductIds);
 
   if (previousBookmarkedProductIds !== bookmarkedProductIds) {
     setPreviousBookmarkedProductIds(bookmarkedProductIds);
@@ -187,7 +187,12 @@ export function ProductGrid({
               onInquireClick={() => {
                 if (!isAuthenticated) {
                   router.push(authHref);
+                  return;
                 }
+
+                router.push(
+                  `/conversations/${encodeURIComponent(storeSlug)}?inquiryProductId=${encodeURIComponent(product.id)}&inquiryProductName=${encodeURIComponent(product.name)}`,
+                );
               }}
               image={
                 product.imageUrl ? (

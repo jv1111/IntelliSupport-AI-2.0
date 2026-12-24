@@ -58,6 +58,7 @@ export default async function StoreFrontPage({ params }: StoreFrontPageProps) {
 
           <ProductGrid
             key={storeName}
+            storeSlug={storeSlug}
             products={products}
             onSearch={searchProducts}
             isAuthenticated={Boolean(user)}

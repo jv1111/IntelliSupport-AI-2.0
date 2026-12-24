@@ -1,25 +1,31 @@
 'use server';
 
 import { getGraphQLErrorMessage, requestGraphQL } from '@/lib/graphql';
-import { generalChatConversationFields } from './graphql';
-import type { GeneralChatConversation } from './types';
 import {
   CLIENT_SESSION_COOKIE_NAME,
   getClientSessionToken,
 } from '@/lib/auth/session-cookie';
+import { conversationFields } from './graphql';
+import type { ConversationRecord } from './types';
 
 interface ConversationData {
-  createOrGetClientGeneralConversation?: GeneralChatConversation;
-  sendClientGeneralConversationMessage?: GeneralChatConversation;
+  createOrGetClientGeneralConversation?: ConversationRecord;
+  sendClientGeneralConversationMessage?: ConversationRecord;
+  sendClientInquiryMessage?: ConversationRecord;
+  clientConversations?: ConversationRecord[];
 }
 
 type ConversationDataField = keyof ConversationData;
 
-async function requestClientConversation<TVariables>(
+async function requestClientConversation<
+  TVariables,
+  TField extends ConversationDataField,
+>(
   query: string,
   variables: TVariables,
-  responseField: ConversationDataField,
-): Promise<GeneralChatConversation> {
+  responseField: TField,
+  operation = 'complete the conversation request',
+): Promise<NonNullable<ConversationData[TField]>> {
   const sessionToken = await getClientSessionToken();
 
   if (!sessionToken) {
@@ -35,7 +41,7 @@ async function requestClientConversation<TVariables>(
     throw new Error(
       result.reason === 'network'
         ? 'Unable to connect to the conversation service.'
-        : 'Unable to complete the conversation request.',
+        : `Unable to ${operation}.`,
     );
   }
 
@@ -46,21 +52,21 @@ async function requestClientConversation<TVariables>(
   }
 
   if (!result.response.ok || !result.payload.data) {
-    throw new Error('Unable to complete the conversation request.');
+    throw new Error(`Unable to ${operation}.`);
   }
 
-  const conversation = result.payload.data[responseField];
+  const response = result.payload.data[responseField];
 
-  if (!conversation) {
+  if (!response) {
     throw new Error('Conversation response is unavailable.');
   }
 
-  return conversation;
+  return response as NonNullable<ConversationData[TField]>;
 }
 
 export async function getOrCreateClientGeneralConversation(
   storeSlug: string,
-): Promise<GeneralChatConversation> {
+): Promise<ConversationRecord> {
   const normalizedSlug = storeSlug.trim();
 
   if (!normalizedSlug) {
@@ -70,7 +76,7 @@ export async function getOrCreateClientGeneralConversation(
   return requestClientConversation(
     `mutation CreateOrGetClientGeneralConversation($storeSlug: String!) {
       createOrGetClientGeneralConversation(storeSlug: $storeSlug) {
-        ${generalChatConversationFields}
+        ${conversationFields}
       }
     }`,
     { storeSlug: normalizedSlug },
@@ -78,10 +84,31 @@ export async function getOrCreateClientGeneralConversation(
   );
 }
 
+export async function getClientConversations(
+  storeSlug: string,
+): Promise<ConversationRecord[]> {
+  const normalizedSlug = storeSlug.trim();
+
+  if (!normalizedSlug) {
+    throw new Error('Store slug is required.');
+  }
+
+  return requestClientConversation(
+    `query ClientConversations($storeSlug: String!) {
+      clientConversations(storeSlug: $storeSlug) {
+        ${conversationFields}
+      }
+    }`,
+    { storeSlug: normalizedSlug },
+    'clientConversations',
+    'load conversations',
+  );
+}
+
 export async function sendClientGeneralConversationMessage(
   conversationId: string,
   content: string,
-): Promise<GeneralChatConversation> {
+): Promise<ConversationRecord> {
   const normalizedId = conversationId.trim();
   const normalizedContent = content.trim();
 
@@ -98,7 +125,7 @@ export async function sendClientGeneralConversationMessage(
         id: $id,
         content: $content
       ) {
-        ${generalChatConversationFields}
+        ${conversationFields}
       }
     }`,
     {
@@ -106,5 +133,41 @@ export async function sendClientGeneralConversationMessage(
       content: normalizedContent,
     },
     'sendClientGeneralConversationMessage',
+  );
+}
+
+export async function sendClientInquiryMessage(
+  productId: string,
+  content: string,
+  conversationId?: string,
+): Promise<ConversationRecord> {
+  const normalizedProductId = productId.trim();
+  const normalizedContent = content.trim();
+  const normalizedConversationId = conversationId?.trim() || null;
+
+  if (!normalizedProductId || !normalizedContent) {
+    throw new Error('Product and message content are required.');
+  }
+
+  return requestClientConversation(
+    `mutation SendClientInquiryMessage(
+      $productId: String!,
+      $content: String!,
+      $conversationId: String
+    ) {
+      sendClientInquiryMessage(
+        productId: $productId,
+        content: $content,
+        conversationId: $conversationId
+      ) {
+        ${conversationFields}
+      }
+    }`,
+    {
+      productId: normalizedProductId,
+      content: normalizedContent,
+      conversationId: normalizedConversationId,
+    },
+    'sendClientInquiryMessage',
   );
 }

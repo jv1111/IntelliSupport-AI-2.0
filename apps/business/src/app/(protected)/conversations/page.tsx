@@ -50,6 +50,7 @@ function toListEntry(
   return {
     id: conversation.id,
     kind: conversation.kind,
+    badgeLabel: conversation.kind === 'inquiry' ? 'Inquiry' : 'General Chat',
     title: conversation.title,
     subtitle: conversation.subtitle,
     preview: conversation.preview,
@@ -92,6 +93,10 @@ export default function ConversationsPage() {
     (conversation) => conversation.kind === 'direct-message',
   ).length;
 
+  const inquiryCount = conversations.filter(
+    (conversation) => conversation.kind === 'inquiry',
+  ).length;
+
   const ticketCount = conversations.filter(
     (conversation) => conversation.kind === 'ticket',
   ).length;
@@ -102,6 +107,11 @@ export default function ConversationsPage() {
       value: 'direct-message',
       label: 'General Chat',
       count: generalChatCount,
+    },
+    {
+      value: 'inquiry',
+      label: 'Inquiry',
+      count: inquiryCount,
     },
     { value: 'ticket', label: 'Tickets', count: ticketCount },
   ];
@@ -121,7 +131,8 @@ export default function ConversationsPage() {
           <h1 className="text-lg font-semibold text-text-primary">Messages</h1>
 
           <p className="mt-0.5 text-sm text-text-secondary">
-            General chats and support ticket threads with your customers.
+            General chats, product inquiries, and support ticket threads with
+            your customers.
           </p>
         </div>
 
@@ -160,7 +171,9 @@ export default function ConversationsPage() {
                 badgeLabel={
                   activeConversation.kind === 'ticket'
                     ? `Ticket ${activeConversation.ticketId ?? ''}`
-                    : 'General Chat'
+                    : activeConversation.kind === 'inquiry'
+                      ? 'Inquiry'
+                      : 'General Chat'
                 }
                 icon={
                   activeConversation.kind === 'ticket' ? (

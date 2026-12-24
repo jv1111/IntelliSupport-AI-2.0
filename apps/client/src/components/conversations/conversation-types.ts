@@ -1,4 +1,6 @@
-export type ConversationKind = 'direct-message' | 'ticket';
+import type { ConversationKind } from '@intellisupport/ui';
+
+export type { ConversationKind } from '@intellisupport/ui';
 export type ConversationFilter = 'all' | ConversationKind;
 export type TicketStatus = 'Open' | 'In Progress' | 'Resolved';
 
@@ -12,6 +14,7 @@ export interface ConversationMessage {
 export interface Conversation {
   id: string;
   kind: ConversationKind;
+  productId?: string;
   badgeLabel?: string;
   title: string;
   organization?: string;

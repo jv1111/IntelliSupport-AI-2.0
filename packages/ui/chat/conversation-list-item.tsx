@@ -3,7 +3,7 @@ import { Building2, Hash } from 'lucide-react';
 import { SmallBadge } from '../display/small-badge';
 import type { ChatBoxStatus } from './chat-box';
 
-export type ConversationKind = 'direct-message' | 'ticket';
+export type ConversationKind = 'direct-message' | 'inquiry' | 'ticket';
 
 export interface ConversationListItemProps {
   kind: ConversationKind;

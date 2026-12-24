@@ -127,7 +127,7 @@ export class ConversationsGateway implements OnGatewayConnection {
       !this.server ||
       !message ||
       !conversation.storeId ||
-      !conversation.generalChatKey
+      (!conversation.generalChatKey && !conversation.productId)
     ) {
       return;
     }
@@ -135,6 +135,8 @@ export class ConversationsGateway implements OnGatewayConnection {
     const event = {
       conversationId: conversation.id,
       customerName: conversation.customerName,
+      productId: conversation.productId,
+      subject: conversation.subject,
       message: {
         id: message.id,
         senderType: message.senderType,
