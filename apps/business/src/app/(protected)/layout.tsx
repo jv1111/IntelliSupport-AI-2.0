@@ -12,7 +12,7 @@ export default async function ProtectedLayout({
 }: {
   children: ReactNode;
 }) {
-  const user = await getBusinessSession();
+  const user = await getBusinessSession({ includeStore: true });
 
   if (!user) {
     redirect('/auth');
@@ -22,6 +22,7 @@ export default async function ProtectedLayout({
     <div className="flex h-screen w-full text-text-primary">
       <BusinessSidebar
         username={user.username}
+        storeName={user.storeName ?? user.username}
         onLogout={logoutBusinessAccount}
       />
       <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>

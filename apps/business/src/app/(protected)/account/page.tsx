@@ -154,6 +154,7 @@ export default function AccountPage() {
 
     setStore(updatedStore);
     setInitialStore(updatedStore);
+    router.refresh();
     showNotice('Store information updated successfully.');
   };
 

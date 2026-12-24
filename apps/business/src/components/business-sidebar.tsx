@@ -38,6 +38,7 @@ interface BusinessSidebarNavItem {
 
 export interface BusinessSidebarProps {
   username: string;
+  storeName: string;
   onLogout: LogoutConfirmationModalProps['onLogout'];
 }
 
@@ -104,7 +105,11 @@ const NAV_ICONS: Record<BusinessSidebarNavKey, ReactNode> = {
   samples: <FlaskConical size={18} aria-hidden="true" />,
 };
 
-export function BusinessSidebar({ username, onLogout }: BusinessSidebarProps) {
+export function BusinessSidebar({
+  username,
+  storeName,
+  onLogout,
+}: BusinessSidebarProps) {
   const router = useRouter();
   const activeKey = useBusinessSidebar();
 
@@ -154,7 +159,9 @@ export function BusinessSidebar({ username, onLogout }: BusinessSidebarProps) {
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
           <div className="ui-divider-border-b mb-5 px-1.5 pb-4">
             <Brand
-              className="gap-2.5 [&_>div:first-child]:h-8 [&_>div:first-child]:w-8 [&_>div:first-child]:rounded-lg [&_>div:first-child]:bg-brand-600 [&_>div:first-child]:bg-none [&_>div:first-child]:shadow-none [&_>div:last-child>div:first-child]:text-sm"
+              name={storeName}
+              tagline="IntelliSupport"
+              className="gap-2.5 [&_>div:first-child]:h-8 [&_>div:first-child]:w-8 [&_>div:first-child]:rounded-lg [&_>div:first-child]:bg-brand-600 [&_>div:first-child]:bg-none [&_>div:first-child]:shadow-none [&_>div:last-child>div:first-child]:text-sm [&_>div:last-child>div:last-child]:normal-case"
               icon={
                 <Sparkles
                   size={15}

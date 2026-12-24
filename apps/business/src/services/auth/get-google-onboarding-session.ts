@@ -1,28 +1,9 @@
-import { cookies } from 'next/headers';
-
-import { requestGraphQL } from '@/lib/graphql';
-import { BUSINESS_SESSION_COOKIE_NAME } from '@/lib/auth/session-cookie';
-
-interface GoogleOnboardingSessionData {
-  myGoogleOnboarding?: boolean;
-}
+import { getBusinessSessionData } from '@/services/auth/get-business-session';
 
 export async function getGoogleOnboardingSession(): Promise<boolean> {
-  const cookieStore = await cookies();
-  const sessionToken = cookieStore.get(BUSINESS_SESSION_COOKIE_NAME)?.value;
+  const result = await getBusinessSessionData(false, true);
 
-  if (!sessionToken) {
-    return false;
-  }
-
-  const result = await requestGraphQL<GoogleOnboardingSessionData>(
-    'query GoogleOnboardingSession { myGoogleOnboarding }',
-    {
-      cookie: `${BUSINESS_SESSION_COOKIE_NAME}=${sessionToken}`,
-    },
-  );
-
-  if (!result.success || !result.response.ok) {
+  if (!result || !result.success || !result.response.ok) {
     return false;
   }
 

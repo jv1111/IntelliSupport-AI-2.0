@@ -9,7 +9,7 @@ export default async function PublicLayout({
 }: {
   children: ReactNode;
 }) {
-  const user = await getBusinessSession();
+  const user = await getBusinessSession({ includeGoogleOnboarding: true });
 
   if (user) {
     redirect('/');
