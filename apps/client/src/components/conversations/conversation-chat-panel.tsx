@@ -8,6 +8,8 @@ interface ConversationChatPanelProps {
   conversation: Conversation;
   selectedStoreName: string;
   onSendMessage: (text: string) => void;
+  quickQuestions: { id: string; label: string }[];
+  onQuickQuestionSelect: (id: string) => void;
 }
 
 function statusVariant(status: TicketStatus) {
@@ -20,6 +22,8 @@ export function ConversationChatPanel({
   conversation,
   selectedStoreName,
   onSendMessage,
+  quickQuestions,
+  onQuickQuestionSelect,
 }: ConversationChatPanelProps) {
   const isTicket = conversation.kind === 'ticket';
   const isInquiry = conversation.kind === 'inquiry';
@@ -69,6 +73,8 @@ export function ConversationChatPanel({
             : 'This is a direct message thread with your account manager.'
       }
       messages={conversation.messages}
+      quickQuestions={quickQuestions}
+      onQuickQuestionSelect={onQuickQuestionSelect}
       placeholder="Type your message to the specialist..."
       className="min-h-128"
       onSendMessage={onSendMessage}

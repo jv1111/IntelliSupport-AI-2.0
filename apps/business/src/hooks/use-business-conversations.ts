@@ -9,14 +9,6 @@ import {
 } from '@intellisupport/ui';
 
 import { useBusinessConversationSocket } from '@/hooks/use-business-conversation-socket';
-import {
-  getConversation,
-  getConversations,
-} from '@/services/conversations/conversation-queries';
-import {
-  sendAgentConversationMessage,
-  sendGeneralChatMessage,
-} from '@/services/conversations/conversation-actions';
 import type {
   ConversationRecord,
   ConversationMessageRecord,
@@ -72,7 +64,25 @@ function toBusinessConversation(
   };
 }
 
-export function useBusinessConversations() {
+interface UseBusinessConversationsOptions {
+  getConversations: () => Promise<ConversationRecord[]>;
+  getConversation: (conversationId: string) => Promise<ConversationRecord>;
+  sendAgentConversationMessage: (
+    conversationId: string,
+    content: string,
+  ) => Promise<ConversationRecord>;
+  sendGeneralChatMessage: (
+    conversationId: string,
+    content: string,
+  ) => Promise<ConversationRecord>;
+}
+
+export function useBusinessConversations({
+  getConversations,
+  getConversation,
+  sendAgentConversationMessage,
+  sendGeneralChatMessage,
+}: UseBusinessConversationsOptions) {
   const [conversations, setConversations] = useState<BusinessConversation[]>(
     [],
   );
@@ -133,7 +143,7 @@ export function useBusinessConversations() {
       selectedConversationIdRef.current = refreshed[0].id;
       setSelectedConversationId(refreshed[0].id);
     }
-  }, [rememberMessages]);
+  }, [getConversations, rememberMessages]);
 
   const selectConversation = useCallback((conversationId: string) => {
     selectedConversationIdRef.current = conversationId;
@@ -159,7 +169,12 @@ export function useBusinessConversations() {
           console.error('Unable to send conversation reply.', error);
         });
     },
-    [applyConversation, conversations],
+    [
+      applyConversation,
+      conversations,
+      sendAgentConversationMessage,
+      sendGeneralChatMessage,
+    ],
   );
 
   const handleMessage = useCallback((event: ConversationSocketEvent) => {
@@ -237,7 +252,7 @@ export function useBusinessConversations() {
           console.error('Unable to refresh conversation history.', error);
         });
     }
-  }, [applyConversation, refreshConversations]);
+  }, [applyConversation, getConversation, refreshConversations]);
 
   const connectSocket = useBusinessConversationSocket(
     handleMessage,
@@ -276,7 +291,7 @@ export function useBusinessConversations() {
     return () => {
       active = false;
     };
-  }, [selectedConversationId, applyConversation]);
+  }, [selectedConversationId, applyConversation, getConversation]);
 
   return {
     conversations,

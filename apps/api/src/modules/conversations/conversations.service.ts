@@ -10,11 +10,21 @@ import {
 } from '../../generated/prisma/enums.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { BotManagerService } from '../bot-manager/bot-manager.service.js';
 import type { ConversationModel } from './models/conversation.model.js';
+
+interface ClientInquiryBotQuestion {
+  id: string;
+  label: string;
+  type: 'message' | 'followUp';
+}
 
 @Injectable()
 export class ConversationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly botManagerService: BotManagerService,
+  ) {}
 
   async findAll(
     userBusinessId: string,
@@ -141,6 +151,438 @@ export class ConversationsService {
         { createdAt: 'desc' },
       ],
     });
+  }
+
+  async getClientInquiryBotQuestions(
+    userClientId: string,
+    productId: string,
+    conversationId: string | null,
+  ): Promise<ClientInquiryBotQuestion[]> {
+    const normalizedProductId = productId.trim();
+    const normalizedConversationId = conversationId?.trim() || null;
+
+    if (!normalizedProductId) {
+      throw new BadRequestException('Product ID is required');
+    }
+
+    const product = await this.prisma.product.findUnique({
+      where: {
+        id: normalizedProductId,
+      },
+      select: {
+        id: true,
+        storeId: true,
+        store: {
+          select: {
+            userBusinessId: true,
+          },
+        },
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    const enabled = await this.botManagerService.isInstantChatReplyEnabled(
+      product.store.userBusinessId,
+    );
+
+    if (!enabled) {
+      return [];
+    }
+
+    const configuration = await this.botManagerService.findForProduct(
+      product.store.userBusinessId,
+      product.id,
+    );
+
+    if (!configuration) {
+      return [];
+    }
+
+    if (normalizedConversationId) {
+      const conversation = await this.prisma.conversation.findFirst({
+        where: {
+          id: normalizedConversationId,
+          storeId: product.storeId,
+          productId: product.id,
+          userClientId,
+          playgroundKey: null,
+          generalChatKey: null,
+        },
+        select: {
+          messages: {
+            take: 2,
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            select: {
+              senderType: true,
+              metadata: true,
+            },
+          },
+        },
+      });
+
+      if (!conversation) {
+        throw new NotFoundException('Inquiry conversation not found');
+      }
+
+      const latestMessage = conversation.messages[0];
+
+      if (latestMessage) {
+        if (latestMessage.senderType !== ConversationSenderType.BOT) {
+          return [];
+        }
+
+        const metadata =
+          latestMessage.metadata &&
+          typeof latestMessage.metadata === 'object' &&
+          !Array.isArray(latestMessage.metadata)
+            ? (latestMessage.metadata as Record<string, unknown>)
+            : null;
+
+        if (!metadata && conversation.messages.length === 1) {
+          return (configuration.messages ?? []).map(({ id, question }) => ({
+            id,
+            label: question,
+            type: 'message',
+          }));
+        }
+
+        if (metadata?.source !== 'BOT_MANAGER') {
+          return [];
+        }
+
+        if (typeof metadata.messageId === 'string') {
+          const message = await this.botManagerService.findMessage(
+            product.store.userBusinessId,
+            metadata.messageId,
+            product.id,
+          );
+
+          return message.followUps.map(({ id, prompt }) => ({
+            id,
+            label: prompt,
+            type: 'followUp',
+          }));
+        }
+
+        if (typeof metadata.followUpId === 'string') {
+          const followUp = await this.botManagerService.findFollowUp(
+            product.store.userBusinessId,
+            metadata.followUpId,
+            product.id,
+          );
+
+          return followUp.nestedFollowUps.map(({ id, prompt }) => ({
+            id,
+            label: prompt,
+            type: 'followUp',
+          }));
+        }
+
+        return [];
+      }
+    }
+
+    return (configuration.messages ?? []).map(({ id, question }) => ({
+      id,
+      label: question,
+      type: 'message',
+    }));
+  }
+
+  async sendClientInquiryBotReply(
+    userClientId: string,
+    username: string | null,
+    productId: string,
+    conversationId: string | null,
+    questionId: string,
+    questionType: string,
+  ): Promise<{
+    conversation: ConversationModel;
+    nextFollowUps: ClientInquiryBotQuestion[];
+  }> {
+    const normalizedProductId = productId.trim();
+    const normalizedQuestionId = questionId.trim();
+    const normalizedConversationId = conversationId?.trim() || null;
+
+    if (!normalizedProductId || !normalizedQuestionId) {
+      throw new BadRequestException('Product and question are required');
+    }
+
+    if (questionType !== 'message' && questionType !== 'followUp') {
+      throw new BadRequestException('Invalid bot question type');
+    }
+
+    const availableQuestions = await this.getClientInquiryBotQuestions(
+      userClientId,
+      normalizedProductId,
+      normalizedConversationId,
+    );
+
+    if (
+      !availableQuestions.some(
+        (question) =>
+          question.id === normalizedQuestionId &&
+          question.type === questionType,
+      )
+    ) {
+      throw new BadRequestException('Selected bot question is unavailable');
+    }
+
+    const product = await this.prisma.product.findUnique({
+      where: {
+        id: normalizedProductId,
+      },
+      select: {
+        id: true,
+        name: true,
+        storeId: true,
+        store: {
+          select: {
+            userBusinessId: true,
+          },
+        },
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    let question: string;
+    let answer: string;
+    let nextFollowUps: { id: string; prompt: string }[];
+
+    if (questionType === 'message') {
+      const message = await this.botManagerService.findMessage(
+        product.store.userBusinessId,
+        normalizedQuestionId,
+        product.id,
+      );
+
+      question = message.question;
+      answer = message.answer;
+      nextFollowUps = message.followUps.map(({ id, prompt }) => ({
+        id,
+        prompt,
+      }));
+    } else {
+      const followUp = await this.botManagerService.findFollowUp(
+        product.store.userBusinessId,
+        normalizedQuestionId,
+        product.id,
+      );
+
+      question = followUp.prompt;
+      answer = followUp.answer;
+      nextFollowUps = followUp.nestedFollowUps.map(({ id, prompt }) => ({
+        id,
+        prompt,
+      }));
+    }
+
+    const conversation = await this.prisma.$transaction(async (tx) => {
+      const existingConversation = normalizedConversationId
+        ? await tx.conversation.findFirst({
+            where: {
+              id: normalizedConversationId,
+              storeId: product.storeId,
+              productId: product.id,
+              userClientId,
+              playgroundKey: null,
+              generalChatKey: null,
+            },
+            select: {
+              id: true,
+            },
+          })
+        : null;
+
+      if (normalizedConversationId && !existingConversation) {
+        throw new NotFoundException('Inquiry conversation not found');
+      }
+
+      const targetConversation =
+        existingConversation ??
+        (await tx.conversation.create({
+          data: {
+            storeId: product.storeId,
+            productId: product.id,
+            userClientId,
+            customerName: username,
+            subject: product.name,
+          },
+          select: {
+            id: true,
+          },
+        }));
+
+      const [lockedConversation] = await tx.$queryRaw<
+        { id: string; lastMessageAt: Date | null }[]
+      >`
+        SELECT "id", "last_message_at" AS "lastMessageAt"
+        FROM "conversation"
+        WHERE "id" = ${targetConversation.id}
+          AND "store_id" = ${product.storeId}
+          AND "product_id" = ${product.id}
+          AND "user_client_id" = ${userClientId}
+          AND "playground_key" IS NULL
+          AND "general_chat_key" IS NULL
+        FOR UPDATE
+      `;
+
+      if (!lockedConversation) {
+        throw new NotFoundException('Inquiry conversation not found');
+      }
+
+      const latestMessage = await tx.conversationMessage.findFirst({
+        where: {
+          conversationId: targetConversation.id,
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          senderType: true,
+          metadata: true,
+        },
+      });
+
+      if (!latestMessage && questionType !== 'message') {
+        throw new BadRequestException('Follow-up question is unavailable');
+      }
+
+      if (latestMessage) {
+        if (latestMessage.senderType !== ConversationSenderType.BOT) {
+          throw new BadRequestException(
+            'Bot replies are unavailable after a manual conversation message',
+          );
+        }
+
+        const metadata =
+          latestMessage.metadata &&
+          typeof latestMessage.metadata === 'object' &&
+          !Array.isArray(latestMessage.metadata)
+            ? (latestMessage.metadata as Record<string, unknown>)
+            : null;
+
+        if (metadata?.source !== 'BOT_MANAGER') {
+          const messageCount = await tx.conversationMessage.count({
+            where: {
+              conversationId: targetConversation.id,
+            },
+          });
+
+          if (
+            metadata !== null ||
+            questionType !== 'message' ||
+            messageCount !== 1
+          ) {
+            throw new BadRequestException('Bot reply is unavailable');
+          }
+        } else if (typeof metadata.messageId === 'string') {
+          const previousMessage = await this.botManagerService.findMessage(
+            product.store.userBusinessId,
+            metadata.messageId,
+            product.id,
+          );
+
+          if (
+            questionType !== 'followUp' ||
+            !previousMessage.followUps.some(
+              (followUp) => followUp.id === normalizedQuestionId,
+            )
+          ) {
+            throw new BadRequestException('Follow-up question is unavailable');
+          }
+        } else if (typeof metadata.followUpId === 'string') {
+          const previousFollowUp = await this.botManagerService.findFollowUp(
+            product.store.userBusinessId,
+            metadata.followUpId,
+            product.id,
+          );
+
+          if (
+            questionType !== 'followUp' ||
+            !previousFollowUp.nestedFollowUps.some(
+              (followUp) => followUp.id === normalizedQuestionId,
+            )
+          ) {
+            throw new BadRequestException('Follow-up question is unavailable');
+          }
+        } else {
+          throw new BadRequestException('Bot reply is unavailable');
+        }
+      }
+
+      const questionCreatedAt = new Date(
+        Math.max(
+          Date.now(),
+          (lockedConversation.lastMessageAt?.getTime() ?? 0) + 1,
+        ),
+      );
+      const answerCreatedAt = new Date(questionCreatedAt.getTime() + 1);
+
+      await tx.conversationMessage.createMany({
+        data: [
+          {
+            conversationId: targetConversation.id,
+            senderType: ConversationSenderType.CUSTOMER,
+            messageType: ConversationMessageType.TEXT,
+            content: question,
+            createdAt: questionCreatedAt,
+          },
+          {
+            conversationId: targetConversation.id,
+            senderType: ConversationSenderType.BOT,
+            messageType: ConversationMessageType.TEXT,
+            content: answer,
+            metadata: {
+              source: 'BOT_MANAGER',
+              ...(questionType === 'message'
+                ? { messageId: normalizedQuestionId }
+                : { followUpId: normalizedQuestionId }),
+            },
+            createdAt: answerCreatedAt,
+          },
+        ],
+      });
+
+      await tx.conversation.update({
+        where: {
+          id: targetConversation.id,
+        },
+        data: {
+          lastMessageAt: answerCreatedAt,
+        },
+      });
+
+      const updated = await tx.conversation.findUnique({
+        where: {
+          id: targetConversation.id,
+        },
+        include: {
+          messages: {
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          },
+        },
+      });
+
+      if (!updated) {
+        throw new NotFoundException('Inquiry conversation not found');
+      }
+
+      return updated;
+    });
+
+    return {
+      conversation,
+      nextFollowUps: nextFollowUps.map(({ id, prompt }) => ({
+        id,
+        label: prompt,
+        type: 'followUp',
+      })),
+    };
   }
 
   async getOrCreateClientGeneralConversation(

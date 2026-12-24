@@ -8,6 +8,8 @@ import { ConversationStatus } from '../../generated/prisma/enums.js';
 import { ConversationModel } from './models/conversation.model.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { ConversationsService } from './conversations.service.js';
+import { ClientInquiryBotQuestionModel } from './models/client-inquiry-bot-question.model.js';
+import { ClientInquiryBotReplyModel } from './models/client-inquiry-bot-reply.model.js';
 
 interface ConversationsGraphQLContext {
   req: Request;
@@ -74,6 +76,22 @@ export class ConversationsResolver {
     );
   }
 
+  @Query(() => [ClientInquiryBotQuestionModel])
+  async clientInquiryBotQuestions(
+    @Args('productId') productId: string,
+    @Args('conversationId', { type: () => String, nullable: true })
+    conversationId: string | null,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ClientInquiryBotQuestionModel[]> {
+    const user = await this.getClientUser(context.req);
+
+    return this.conversationsService.getClientInquiryBotQuestions(
+      user.id,
+      productId,
+      conversationId,
+    );
+  }
+
   @Mutation(() => ConversationModel)
   async createOrGetClientGeneralConversation(
     @Args('storeSlug') storeSlug: string,
@@ -130,6 +148,31 @@ export class ConversationsResolver {
     this.conversationsGateway.publishMessage(conversation);
 
     return conversation;
+  }
+
+  @Mutation(() => ClientInquiryBotReplyModel)
+  async sendClientInquiryBotReply(
+    @Args('productId') productId: string,
+    @Args('questionId') questionId: string,
+    @Args('questionType', { type: () => String }) questionType: string,
+    @Args('conversationId', { type: () => String, nullable: true })
+    conversationId: string | null,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ClientInquiryBotReplyModel> {
+    const user = await this.getClientUser(context.req);
+
+    const result = await this.conversationsService.sendClientInquiryBotReply(
+      user.id,
+      user.username,
+      productId,
+      conversationId,
+      questionId,
+      questionType,
+    );
+
+    this.conversationsGateway.publishMessages(result.conversation);
+
+    return result;
   }
 
   @Mutation(() => ConversationModel)

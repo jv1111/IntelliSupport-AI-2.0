@@ -121,39 +121,52 @@ export class ConversationsGateway implements OnGatewayConnection {
   }
 
   publishMessage(conversation: ConversationModel): void {
-    const message = conversation.messages?.at(-1);
+    this.publishConversationMessages(conversation, 1);
+  }
+
+  publishMessages(conversation: ConversationModel): void {
+    this.publishConversationMessages(conversation, 2);
+  }
+
+  private publishConversationMessages(
+    conversation: ConversationModel,
+    count: number,
+  ): void {
+    const messages = conversation.messages?.slice(-count) ?? [];
 
     if (
       !this.server ||
-      !message ||
+      !messages.length ||
       !conversation.storeId ||
       (!conversation.generalChatKey && !conversation.productId)
     ) {
       return;
     }
 
-    const event = {
-      conversationId: conversation.id,
-      customerName: conversation.customerName,
-      productId: conversation.productId,
-      subject: conversation.subject,
-      message: {
-        id: message.id,
-        senderType: message.senderType,
-        messageType: message.messageType,
-        content: message.content,
-        createdAt: message.createdAt,
-      },
-    };
+    for (const message of messages) {
+      const event = {
+        conversationId: conversation.id,
+        customerName: conversation.customerName,
+        productId: conversation.productId,
+        subject: conversation.subject,
+        message: {
+          id: message.id,
+          senderType: message.senderType,
+          messageType: message.messageType,
+          content: message.content,
+          createdAt: message.createdAt,
+        },
+      };
 
-    this.server
-      .to(`store:${conversation.storeId}`)
-      .emit('conversation:message', event);
-
-    if (conversation.userClientId) {
       this.server
-        .to(`client:${conversation.userClientId}`)
+        .to(`store:${conversation.storeId}`)
         .emit('conversation:message', event);
+
+      if (conversation.userClientId) {
+        this.server
+          .to(`client:${conversation.userClientId}`)
+          .emit('conversation:message', event);
+      }
     }
   }
 

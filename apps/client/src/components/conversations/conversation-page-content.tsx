@@ -2,7 +2,11 @@
 
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Card, type ConversationListEntry } from '@intellisupport/ui';
-import type { ConversationRecord } from '@/services/conversations/types';
+import type {
+  ClientInquiryBotQuestion,
+  ClientInquiryBotReply,
+  ConversationRecord,
+} from '@/services/conversations/types';
 import { useClientConversations } from '@/hooks/use-client-conversations';
 import { ConversationChatPanel } from './conversation-chat-panel';
 import { ConversationListPanel } from './conversation-list-panel';
@@ -27,6 +31,16 @@ interface ConversationPageContentProps {
     content: string,
     conversationId?: string,
   ) => Promise<ConversationRecord>;
+  getClientInquiryBotQuestions: (
+    productId: string,
+    conversationId?: string,
+  ) => Promise<ClientInquiryBotQuestion[]>;
+  sendClientInquiryBotReply: (
+    productId: string,
+    questionId: string,
+    questionType: ClientInquiryBotQuestion['type'],
+    conversationId?: string,
+  ) => Promise<ClientInquiryBotReply>;
   initialInquiry?: {
     productId: string;
     productName: string;
@@ -108,6 +122,8 @@ export function ConversationPageContent({
   sendConversationMessage,
   getClientConversations,
   sendInquiryMessage,
+  getClientInquiryBotQuestions,
+  sendClientInquiryBotReply,
   initialInquiry,
 }: ConversationPageContentProps) {
   const selectedStoreName =
@@ -122,6 +138,10 @@ export function ConversationPageContent({
     selectedConversationId,
     selectConversation,
     sendMessage,
+    quickQuestions,
+    isLoadingQuickQuestions,
+    isSendingBotReply,
+    sendBotQuestion,
   } = useClientConversations({
     storeName,
     selectedStoreName,
@@ -129,6 +149,8 @@ export function ConversationPageContent({
     getClientConversations,
     sendConversationMessage,
     sendInquiryMessage,
+    getClientInquiryBotQuestions,
+    sendClientInquiryBotReply,
     initialInquiry,
   });
 
@@ -210,6 +232,15 @@ export function ConversationPageContent({
           conversation={activeConversation}
           selectedStoreName={selectedStoreName}
           onSendMessage={handleSendMessage}
+          quickQuestions={
+            activeConversation.id === selectedConversationId &&
+            activeConversation.kind === 'inquiry' &&
+            !isLoadingQuickQuestions &&
+            !isSendingBotReply
+              ? quickQuestions.map(({ id, label }) => ({ id, label }))
+              : []
+          }
+          onQuickQuestionSelect={sendBotQuestion}
         />
       ) : (
         <section className="flex min-h-88 min-w-0 items-center justify-center p-6 text-center">

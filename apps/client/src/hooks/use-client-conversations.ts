@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { formatChatTime } from '@intellisupport/ui';
 
 import type {
+  ClientInquiryBotQuestion,
+  ClientInquiryBotReply,
   ConversationRecord,
   ConversationMessageRecord,
 } from '@/services/conversations/types';
@@ -18,6 +20,19 @@ import type {
 interface ClientInquiryContext {
   productId: string;
   productName: string;
+}
+
+interface ClientInquiryQuickQuestionsState {
+  requestKey: string;
+  questions: ClientInquiryBotQuestion[];
+}
+
+function getClientInquiryQuestionsRequestKey(
+  productId: string,
+  conversationId: string,
+  lastMessageId?: string,
+): string {
+  return JSON.stringify([productId, conversationId, lastMessageId ?? null]);
 }
 
 interface UseClientConversationsOptions {
@@ -34,6 +49,16 @@ interface UseClientConversationsOptions {
     content: string,
     conversationId?: string,
   ) => Promise<ConversationRecord>;
+  getClientInquiryBotQuestions: (
+    productId: string,
+    conversationId?: string,
+  ) => Promise<ClientInquiryBotQuestion[]>;
+  sendClientInquiryBotReply: (
+    productId: string,
+    questionId: string,
+    questionType: ClientInquiryBotQuestion['type'],
+    conversationId?: string,
+  ) => Promise<ClientInquiryBotReply>;
   initialInquiry?: ClientInquiryContext;
 }
 
@@ -98,6 +123,8 @@ export function useClientConversations({
   getClientConversations,
   sendConversationMessage,
   sendInquiryMessage,
+  getClientInquiryBotQuestions,
+  sendClientInquiryBotReply,
   initialInquiry,
 }: UseClientConversationsOptions) {
   const inquiryProductId = initialInquiry?.productId;
@@ -113,11 +140,98 @@ export function useClientConversations({
       : 'general-chat',
   );
 
+  const [quickQuestionsState, setQuickQuestionsState] =
+    useState<ClientInquiryQuickQuestionsState | null>(null);
+  const [isSendingBotReply, setIsSendingBotReply] = useState(false);
+
+  const selectedInquiry = conversations.find(
+    (conversation) => conversation.id === selectedConversationId,
+  );
+  const selectedInquiryProductId =
+    selectedInquiry?.kind === 'inquiry' ? selectedInquiry.productId : undefined;
+  const selectedInquiryConversationId =
+    selectedInquiry?.kind === 'inquiry' &&
+    !selectedInquiry.id.startsWith('temporary-inquiry:')
+      ? selectedInquiry.id
+      : undefined;
+  const selectedInquiryLastMessageId =
+    selectedInquiry?.kind === 'inquiry'
+      ? selectedInquiry.messages.at(-1)?.id
+      : undefined;
+
+  const quickQuestionsRequestKey =
+    selectedInquiryProductId && selectedInquiry
+      ? getClientInquiryQuestionsRequestKey(
+          selectedInquiryProductId,
+          selectedInquiry.id,
+          selectedInquiryLastMessageId,
+        )
+      : null;
+
+  const quickQuestions = useMemo(
+    () =>
+      quickQuestionsRequestKey &&
+      quickQuestionsState?.requestKey === quickQuestionsRequestKey
+        ? quickQuestionsState.questions
+        : [],
+    [quickQuestionsRequestKey, quickQuestionsState],
+  );
+
+  const isLoadingQuickQuestions = Boolean(
+    quickQuestionsRequestKey &&
+    quickQuestionsState?.requestKey !== quickQuestionsRequestKey,
+  );
+
   const hasConnectedRef = useRef(false);
 
   const selectConversation = useCallback((conversationId: string) => {
     setSelectedConversationId(conversationId);
   }, []);
+
+  useEffect(() => {
+    if (
+      !selectedInquiryProductId ||
+      !quickQuestionsRequestKey ||
+      quickQuestionsState?.requestKey === quickQuestionsRequestKey
+    ) {
+      return;
+    }
+
+    let active = true;
+
+    void getClientInquiryBotQuestions(
+      selectedInquiryProductId,
+      selectedInquiryConversationId,
+    )
+      .then((questions) => {
+        if (active) {
+          setQuickQuestionsState({
+            requestKey: quickQuestionsRequestKey,
+            questions,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Unable to load Bot Manager questions.', error);
+
+        if (active) {
+          setQuickQuestionsState({
+            requestKey: quickQuestionsRequestKey,
+            questions: [],
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    getClientInquiryBotQuestions,
+    quickQuestionsRequestKey,
+    quickQuestionsState?.requestKey,
+    selectedInquiryConversationId,
+    selectedInquiryProductId,
+  ]);
 
   const applyConversation = useCallback(
     (data: ConversationRecord) => {
@@ -267,6 +381,15 @@ export function useClientConversations({
       if (!conversation) return;
 
       if (conversation.kind === 'inquiry' && conversation.productId) {
+        setQuickQuestionsState({
+          requestKey: getClientInquiryQuestionsRequestKey(
+            conversation.productId,
+            conversation.id,
+            conversation.messages.at(-1)?.id,
+          ),
+          questions: [],
+        });
+
         const temporaryId = `temporary-inquiry:${conversation.productId}`;
         const isTemporary = conversationId === temporaryId;
 
@@ -299,10 +422,92 @@ export function useClientConversations({
     ],
   );
 
+  const sendBotQuestion = useCallback(
+    (questionId: string) => {
+      const conversation = conversations.find(
+        (item) => item.id === selectedConversationId,
+      );
+
+      if (
+        !conversation ||
+        conversation.kind !== 'inquiry' ||
+        !conversation.productId ||
+        !quickQuestionsRequestKey ||
+        isSendingBotReply
+      ) {
+        return;
+      }
+
+      const question = quickQuestions.find((item) => item.id === questionId);
+
+      if (!question) {
+        return;
+      }
+
+      const productId = conversation.productId;
+      const conversationId = conversation.id.startsWith('temporary-inquiry:')
+        ? undefined
+        : conversation.id;
+      const requestKey = quickQuestionsRequestKey;
+      const previousQuestions = quickQuestions;
+
+      setQuickQuestionsState({
+        requestKey,
+        questions: [],
+      });
+      setIsSendingBotReply(true);
+
+      void sendClientInquiryBotReply(
+        productId,
+        question.id,
+        question.type,
+        conversationId,
+      )
+        .then((result) => {
+          const nextRequestKey = getClientInquiryQuestionsRequestKey(
+            productId,
+            result.conversation.id,
+            result.conversation.messages.at(-1)?.id,
+          );
+
+          applyConversation(result.conversation);
+
+          setQuickQuestionsState({
+            requestKey: nextRequestKey,
+            questions: result.nextFollowUps,
+          });
+        })
+        .catch((error: unknown) => {
+          console.error('Unable to send Bot Manager reply.', error);
+
+          setQuickQuestionsState({
+            requestKey,
+            questions: previousQuestions,
+          });
+        })
+        .finally(() => {
+          setIsSendingBotReply(false);
+        });
+    },
+    [
+      applyConversation,
+      conversations,
+      isSendingBotReply,
+      quickQuestions,
+      quickQuestionsRequestKey,
+      selectedConversationId,
+      sendClientInquiryBotReply,
+    ],
+  );
+
   return {
     conversations,
     selectedConversationId,
     selectConversation,
     sendMessage,
+    quickQuestions,
+    isLoadingQuickQuestions,
+    isSendingBotReply,
+    sendBotQuestion,
   };
 }

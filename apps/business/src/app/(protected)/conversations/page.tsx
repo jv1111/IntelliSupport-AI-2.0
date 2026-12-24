@@ -16,6 +16,14 @@ import {
 
 import { ConversationHeader } from '@/components/conversations/conversation-header';
 import {
+  getConversation,
+  getConversations,
+} from '@/services/conversations/conversation-queries';
+import {
+  sendAgentConversationMessage,
+  sendGeneralChatMessage,
+} from '@/services/conversations/conversation-actions';
+import {
   useBusinessConversations,
   type BusinessConversation,
   type ConversationTicketStatus,
@@ -67,7 +75,12 @@ export default function ConversationsPage() {
     selectedConversationId,
     selectConversation,
     sendMessage,
-  } = useBusinessConversations();
+  } = useBusinessConversations({
+    getConversations,
+    getConversation,
+    sendAgentConversationMessage,
+    sendGeneralChatMessage,
+  });
 
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const [search, setSearch] = useState('');

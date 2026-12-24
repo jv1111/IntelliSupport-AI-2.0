@@ -6,13 +6,19 @@ import {
   getClientSessionToken,
 } from '@/lib/auth/session-cookie';
 import { conversationFields } from './graphql';
-import type { ConversationRecord } from './types';
+import type {
+  ClientInquiryBotQuestion,
+  ClientInquiryBotReply,
+  ConversationRecord,
+} from './types';
 
 interface ConversationData {
   createOrGetClientGeneralConversation?: ConversationRecord;
   sendClientGeneralConversationMessage?: ConversationRecord;
   sendClientInquiryMessage?: ConversationRecord;
   clientConversations?: ConversationRecord[];
+  clientInquiryBotQuestions?: ClientInquiryBotQuestion[];
+  sendClientInquiryBotReply?: ClientInquiryBotReply;
 }
 
 type ConversationDataField = keyof ConversationData;
@@ -169,5 +175,85 @@ export async function sendClientInquiryMessage(
       conversationId: normalizedConversationId,
     },
     'sendClientInquiryMessage',
+  );
+}
+
+export async function getClientInquiryBotQuestions(
+  productId: string,
+  conversationId?: string,
+): Promise<ClientInquiryBotQuestion[]> {
+  const normalizedProductId = productId.trim();
+
+  if (!normalizedProductId) {
+    throw new Error('Product ID is required.');
+  }
+
+  return requestClientConversation(
+    `query ClientInquiryBotQuestions(
+      $productId: String!,
+      $conversationId: String
+    ) {
+      clientInquiryBotQuestions(
+        productId: $productId,
+        conversationId: $conversationId
+      ) {
+        id
+        label
+        type
+      }
+    }`,
+    {
+      productId: normalizedProductId,
+      conversationId: conversationId?.trim() || null,
+    },
+    'clientInquiryBotQuestions',
+    'load suggested questions',
+  );
+}
+
+export async function sendClientInquiryBotReply(
+  productId: string,
+  questionId: string,
+  questionType: ClientInquiryBotQuestion['type'],
+  conversationId?: string,
+): Promise<ClientInquiryBotReply> {
+  const normalizedProductId = productId.trim();
+  const normalizedQuestionId = questionId.trim();
+
+  if (!normalizedProductId || !normalizedQuestionId) {
+    throw new Error('Product and question are required.');
+  }
+
+  return requestClientConversation(
+    `mutation SendClientInquiryBotReply(
+      $productId: String!,
+      $questionId: String!,
+      $questionType: String!,
+      $conversationId: String
+    ) {
+      sendClientInquiryBotReply(
+        productId: $productId,
+        questionId: $questionId,
+        questionType: $questionType,
+        conversationId: $conversationId
+      ) {
+        conversation {
+          ${conversationFields}
+        }
+        nextFollowUps {
+          id
+          label
+          type
+        }
+      }
+    }`,
+    {
+      productId: normalizedProductId,
+      questionId: normalizedQuestionId,
+      questionType,
+      conversationId: conversationId?.trim() || null,
+    },
+    'sendClientInquiryBotReply',
+    'send the selected question',
   );
 }

@@ -20,3 +20,14 @@ export interface ConversationRecord {
   lastMessageAt: string | null;
   messages: ConversationMessageRecord[];
 }
+
+export interface ClientInquiryBotQuestion {
+  id: string;
+  label: string;
+  type: 'message' | 'followUp';
+}
+
+export interface ClientInquiryBotReply {
+  conversation: ConversationRecord;
+  nextFollowUps: ClientInquiryBotQuestion[];
+}
