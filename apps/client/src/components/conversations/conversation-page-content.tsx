@@ -98,6 +98,7 @@ export function ConversationPageContent({
   getClientInquiryBotQuestions,
   sendClientInquiryBotReply,
   sendClientInquiryGeminiReply,
+  restartClientInquiryBot,
   initialInquiry,
 }: ConversationPageContentProps) {
   const selectedStoreName =
@@ -116,6 +117,9 @@ export function ConversationPageContent({
     isLoadingQuickQuestions,
     isSendingBotReply,
     sendBotQuestion,
+    canRestartBot,
+    restartingConversationId,
+    restartBot,
   } = useClientConversations({
     storeName,
     selectedStoreName,
@@ -126,6 +130,7 @@ export function ConversationPageContent({
     getClientInquiryBotQuestions,
     sendClientInquiryBotReply,
     sendClientInquiryGeminiReply,
+    restartClientInquiryBot,
     initialInquiry,
   });
 
@@ -216,6 +221,16 @@ export function ConversationPageContent({
               : []
           }
           onQuickQuestionSelect={sendBotQuestion}
+          isRestartingQuickQuestions={
+            activeConversation.id === restartingConversationId
+          }
+          onRestartQuickQuestions={
+            activeConversation.id === selectedConversationId &&
+            (canRestartBot ||
+              activeConversation.id === restartingConversationId)
+              ? restartBot
+              : undefined
+          }
         />
       ) : (
         <section className="flex min-h-88 min-w-0 items-center justify-center p-6 text-center">

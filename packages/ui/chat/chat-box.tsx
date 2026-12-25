@@ -1,13 +1,14 @@
 'use client';
 
 import type { ReactNode, Ref } from 'react';
-import { MessageCircle } from 'lucide-react';
-
-import { Button } from '../actions/button';
 import { SmallBadge, type SmallBadgeVariant } from '../display/small-badge';
 import { ChatMessageInput } from './chat-message-input';
 import { ChatMessageItem } from './chat-message';
 import type { ChatMessageStatus } from './chat-message-status';
+import {
+  ChatQuickQuestions,
+  type ChatQuickQuestion,
+} from './chat-quick-questions';
 
 export type ChatMessageAuthor = 'contact' | 'customer';
 
@@ -27,10 +28,7 @@ export interface ChatBoxStatus {
   variant: SmallBadgeVariant;
 }
 
-export interface ChatQuickQuestion {
-  id: string;
-  label: string;
-}
+export type { ChatQuickQuestion };
 
 export interface ChatBoxProps {
   ariaLabel: string;
@@ -48,6 +46,8 @@ export interface ChatBoxProps {
   className?: string;
   quickQuestions?: ChatQuickQuestion[];
   onQuickQuestionSelect?: (id: string) => void;
+  onRestartQuickQuestions?: () => void;
+  isRestartingQuickQuestions?: boolean;
   footer?: ReactNode;
   onSendMessage?: (text: string) => void;
   onRetryMessage?: (index: number) => void;
@@ -76,6 +76,8 @@ export function ChatBox({
   className,
   quickQuestions,
   onQuickQuestionSelect,
+  onRestartQuickQuestions,
+  isRestartingQuickQuestions,
   footer,
   onSendMessage,
   onRetryMessage,
@@ -149,25 +151,12 @@ export function ChatBox({
           />
         ))}
 
-        {quickQuestions && quickQuestions.length > 0 && (
-          <div
-            role="group"
-            aria-label="Quick questions"
-            className="flex flex-wrap gap-2 pt-1"
-          >
-            {quickQuestions.map((question) => (
-              <Button
-                key={question.id}
-                variant="soft"
-                size="sm"
-                leftIcon={<MessageCircle size={14} />}
-                onClick={() => onQuickQuestionSelect?.(question.id)}
-              >
-                {question.label}
-              </Button>
-            ))}
-          </div>
-        )}
+        <ChatQuickQuestions
+          questions={quickQuestions}
+          onSelect={onQuickQuestionSelect}
+          onRestart={onRestartQuickQuestions}
+          isRestarting={isRestartingQuickQuestions}
+        />
       </div>
 
       {footer ?? (

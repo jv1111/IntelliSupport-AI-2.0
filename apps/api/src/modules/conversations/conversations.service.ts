@@ -23,6 +23,24 @@ interface ClientInquiryBotQuestion {
   type: 'message' | 'followUp';
 }
 
+function getConversationMessageMetadata(
+  metadata: Prisma.JsonValue | null,
+): Prisma.JsonObject | null {
+  if (
+    metadata === null ||
+    typeof metadata !== 'object' ||
+    Array.isArray(metadata)
+  ) {
+    return null;
+  }
+
+  return metadata as Prisma.JsonObject;
+}
+
+function isBotRestarted(metadata: Prisma.JsonValue | null): boolean {
+  return getConversationMessageMetadata(metadata)?.botRestarted === true;
+}
+
 @Injectable()
 export class ConversationsService {
   constructor(
@@ -236,17 +254,12 @@ export class ConversationsService {
 
       const latestMessage = conversation.messages[0];
 
-      if (latestMessage) {
+      if (latestMessage && !isBotRestarted(latestMessage.metadata)) {
         if (latestMessage.senderType !== ConversationSenderType.BOT) {
           return [];
         }
 
-        const metadata =
-          latestMessage.metadata &&
-          typeof latestMessage.metadata === 'object' &&
-          !Array.isArray(latestMessage.metadata)
-            ? (latestMessage.metadata as Record<string, unknown>)
-            : null;
+        const metadata = getConversationMessageMetadata(latestMessage.metadata);
 
         if (!metadata && conversation.messages.length === 1) {
           return (configuration.messages ?? []).map(({ id, question }) => ({
@@ -455,23 +468,21 @@ export class ConversationsService {
         },
       });
 
-      if (!latestMessage && questionType !== 'message') {
+      const startsOver =
+        !latestMessage || isBotRestarted(latestMessage.metadata);
+
+      if (startsOver && questionType !== 'message') {
         throw new BadRequestException('Follow-up question is unavailable');
       }
 
-      if (latestMessage) {
+      if (latestMessage && !startsOver) {
         if (latestMessage.senderType !== ConversationSenderType.BOT) {
           throw new BadRequestException(
             'Bot replies are unavailable after a manual conversation message',
           );
         }
 
-        const metadata =
-          latestMessage.metadata &&
-          typeof latestMessage.metadata === 'object' &&
-          !Array.isArray(latestMessage.metadata)
-            ? (latestMessage.metadata as Record<string, unknown>)
-            : null;
+        const metadata = getConversationMessageMetadata(latestMessage.metadata);
 
         if (metadata?.source !== 'BOT_MANAGER') {
           const messageCount = await tx.conversationMessage.count({
@@ -590,6 +601,72 @@ export class ConversationsService {
         type: 'followUp',
       })),
     };
+  }
+
+  async restartClientInquiryBot(
+    userClientId: string,
+    productId: string,
+    conversationId: string,
+  ): Promise<ClientInquiryBotQuestion[]> {
+    const normalizedProductId = productId.trim();
+    const normalizedConversationId = conversationId.trim();
+
+    if (!normalizedProductId || !normalizedConversationId) {
+      throw new BadRequestException('Product and conversation are required');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const [lockedConversation] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id"
+        FROM "conversation"
+        WHERE "id" = ${normalizedConversationId}
+          AND "product_id" = ${normalizedProductId}
+          AND "user_client_id" = ${userClientId}
+          AND "playground_key" IS NULL
+          AND "general_chat_key" IS NULL
+        FOR UPDATE
+      `;
+
+      if (!lockedConversation) {
+        throw new NotFoundException('Inquiry conversation not found');
+      }
+
+      const latestMessage = await tx.conversationMessage.findFirst({
+        where: {
+          conversationId: lockedConversation.id,
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          metadata: true,
+        },
+      });
+
+      if (!latestMessage) {
+        return;
+      }
+
+      const metadata =
+        getConversationMessageMetadata(latestMessage.metadata) ?? {};
+
+      await tx.conversationMessage.update({
+        where: {
+          id: latestMessage.id,
+        },
+        data: {
+          metadata: {
+            ...metadata,
+            botRestarted: true,
+          },
+        },
+      });
+    });
+
+    return this.getClientInquiryBotQuestions(
+      userClientId,
+      normalizedProductId,
+      normalizedConversationId,
+    );
   }
 
   async sendClientInquiryGeminiReply(

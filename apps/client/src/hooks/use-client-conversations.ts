@@ -117,6 +117,7 @@ export function useClientConversations({
   getClientInquiryBotQuestions,
   sendClientInquiryBotReply,
   sendClientInquiryGeminiReply,
+  restartClientInquiryBot,
   initialInquiry,
 }: UseClientConversationsOptions) {
   const inquiryProductId = initialInquiry?.productId;
@@ -135,6 +136,9 @@ export function useClientConversations({
   const [quickQuestionsState, setQuickQuestionsState] =
     useState<ClientInquiryQuickQuestionsState | null>(null);
   const [isSendingBotReply, setIsSendingBotReply] = useState(false);
+  const [restartingConversationId, setRestartingConversationId] = useState<
+    string | null
+  >(null);
 
   const selectedInquiry = conversations.find(
     (conversation) => conversation.id === selectedConversationId,
@@ -150,6 +154,12 @@ export function useClientConversations({
     selectedInquiry?.kind === 'inquiry'
       ? selectedInquiry.messages.at(-1)?.id
       : undefined;
+
+  const hasRestartableReply = Boolean(
+    selectedInquiry?.messages.some(
+      (message) => message.tone === 'auto-reply',
+    ) && !selectedInquiry.messages.some((message) => message.loading),
+  );
 
   const quickQuestionsRequestKey =
     selectedInquiryProductId && selectedInquiry
@@ -544,6 +554,55 @@ export function useClientConversations({
     ],
   );
 
+  const canRestartBot = Boolean(
+    selectedInquiryConversationId &&
+    hasRestartableReply &&
+    !isLoadingQuickQuestions &&
+    !isSendingBotReply,
+  );
+
+  const restartBot = useCallback(() => {
+    if (
+      !selectedInquiryProductId ||
+      !selectedInquiryConversationId ||
+      !quickQuestionsRequestKey ||
+      isSendingBotReply
+    ) {
+      return;
+    }
+
+    const requestKey = quickQuestionsRequestKey;
+    const previousQuestions = quickQuestions;
+
+    setQuickQuestionsState({ requestKey, questions: [] });
+    setIsSendingBotReply(true);
+    setRestartingConversationId(selectedInquiryConversationId);
+
+    void restartClientInquiryBot(
+      selectedInquiryProductId,
+      selectedInquiryConversationId,
+    )
+      .then((questions) => {
+        setQuickQuestionsState({ requestKey, questions });
+      })
+      .catch((error: unknown) => {
+        console.error('Unable to restart the auto-reply.', error);
+
+        setQuickQuestionsState({ requestKey, questions: previousQuestions });
+      })
+      .finally(() => {
+        setIsSendingBotReply(false);
+        setRestartingConversationId(null);
+      });
+  }, [
+    isSendingBotReply,
+    quickQuestions,
+    quickQuestionsRequestKey,
+    restartClientInquiryBot,
+    selectedInquiryConversationId,
+    selectedInquiryProductId,
+  ]);
+
   return {
     conversations,
     selectedConversationId,
@@ -553,5 +612,8 @@ export function useClientConversations({
     isLoadingQuickQuestions,
     isSendingBotReply,
     sendBotQuestion,
+    canRestartBot,
+    restartingConversationId,
+    restartBot,
   };
 }

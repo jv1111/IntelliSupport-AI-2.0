@@ -176,6 +176,21 @@ export class ConversationsResolver {
     return result;
   }
 
+  @Mutation(() => [ClientInquiryBotQuestionModel])
+  async restartClientInquiryBot(
+    @Args('productId') productId: string,
+    @Args('conversationId') conversationId: string,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ClientInquiryBotQuestionModel[]> {
+    const user = await this.getClientUser(context.req);
+
+    return this.conversationsService.restartClientInquiryBot(
+      user.id,
+      productId,
+      conversationId,
+    );
+  }
+
   @Mutation(() => ConversationModel)
   async sendGeneralChatMessage(
     @Args('id') id: string,

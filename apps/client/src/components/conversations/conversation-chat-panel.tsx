@@ -10,6 +10,8 @@ interface ConversationChatPanelProps {
   onSendMessage: (text: string) => void;
   quickQuestions: { id: string; label: string }[];
   onQuickQuestionSelect: (id: string) => void;
+  onRestartQuickQuestions?: () => void;
+  isRestartingQuickQuestions?: boolean;
 }
 
 function statusVariant(status: TicketStatus) {
@@ -24,6 +26,8 @@ export function ConversationChatPanel({
   onSendMessage,
   quickQuestions,
   onQuickQuestionSelect,
+  onRestartQuickQuestions,
+  isRestartingQuickQuestions,
 }: ConversationChatPanelProps) {
   const isTicket = conversation.kind === 'ticket';
   const isInquiry = conversation.kind === 'inquiry';
@@ -75,6 +79,8 @@ export function ConversationChatPanel({
       messages={conversation.messages}
       quickQuestions={quickQuestions}
       onQuickQuestionSelect={onQuickQuestionSelect}
+      onRestartQuickQuestions={onRestartQuickQuestions}
+      isRestartingQuickQuestions={isRestartingQuickQuestions}
       placeholder="Type your message to the specialist..."
       className="min-h-128"
       onSendMessage={onSendMessage}

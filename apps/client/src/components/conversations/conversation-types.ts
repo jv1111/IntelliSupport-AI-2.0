@@ -36,6 +36,10 @@ export interface ClientConversationActions {
     questionType: ClientInquiryBotQuestion['type'],
     conversationId?: string,
   ) => Promise<ClientInquiryBotReply>;
+  restartClientInquiryBot: (
+    productId: string,
+    conversationId: string,
+  ) => Promise<ClientInquiryBotQuestion[]>;
   sendClientInquiryGeminiReply: (
     conversationId: string,
     content: string,

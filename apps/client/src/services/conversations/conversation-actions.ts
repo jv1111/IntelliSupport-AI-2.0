@@ -19,6 +19,7 @@ interface ConversationData {
   clientConversations?: ConversationRecord[];
   clientInquiryBotQuestions?: ClientInquiryBotQuestion[];
   sendClientInquiryBotReply?: ClientInquiryBotReply;
+  restartClientInquiryBot?: ClientInquiryBotQuestion[];
   sendClientInquiryGeminiReply?: ConversationRecord;
 }
 
@@ -288,5 +289,39 @@ export async function sendClientInquiryBotReply(
     },
     'sendClientInquiryBotReply',
     'send the selected question',
+  );
+}
+
+export async function restartClientInquiryBot(
+  productId: string,
+  conversationId: string,
+): Promise<ClientInquiryBotQuestion[]> {
+  const normalizedProductId = productId.trim();
+  const normalizedConversationId = conversationId.trim();
+
+  if (!normalizedProductId || !normalizedConversationId) {
+    throw new Error('Product and conversation are required.');
+  }
+
+  return requestClientConversation(
+    `mutation RestartClientInquiryBot(
+      $productId: String!,
+      $conversationId: String!
+    ) {
+      restartClientInquiryBot(
+        productId: $productId,
+        conversationId: $conversationId
+      ) {
+        id
+        label
+        type
+      }
+    }`,
+    {
+      productId: normalizedProductId,
+      conversationId: normalizedConversationId,
+    },
+    'restartClientInquiryBot',
+    'restart the auto-reply',
   );
 }

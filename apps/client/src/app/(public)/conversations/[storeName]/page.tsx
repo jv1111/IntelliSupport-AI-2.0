@@ -14,6 +14,7 @@ import {
   getClientInquiryBotQuestions,
   sendClientInquiryBotReply,
   sendClientInquiryGeminiReply,
+  restartClientInquiryBot,
 } from '@/services/conversations/conversation-actions';
 
 interface ConversationsPageProps {
@@ -104,6 +105,7 @@ export default async function ConversationsPage({
               getClientInquiryBotQuestions={getClientInquiryBotQuestions}
               sendClientInquiryBotReply={sendClientInquiryBotReply}
               sendClientInquiryGeminiReply={sendClientInquiryGeminiReply}
+              restartClientInquiryBot={restartClientInquiryBot}
               initialInquiry={initialInquiry}
             />
           </Suspense>
