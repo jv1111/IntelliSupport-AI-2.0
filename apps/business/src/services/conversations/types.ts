@@ -2,6 +2,7 @@ export interface ConversationMessageRecord {
   id: string;
   conversationId: string;
   senderType: 'CUSTOMER' | 'AGENT' | 'BOT' | 'SYSTEM';
+  isAutoReply: boolean;
   messageType: 'TEXT' | 'IMAGE' | 'FILE' | 'SYSTEM_EVENT';
   content: string;
   createdAt: string;

@@ -40,12 +40,28 @@ interface UseClientConversationsOptions extends ClientConversationActions {
 function toClientMessage(
   message: Pick<
     ConversationMessageRecord,
-    'id' | 'senderType' | 'content' | 'createdAt'
+    'id' | 'senderType' | 'isAutoReply' | 'content' | 'createdAt'
   >,
 ): ConversationMessage {
   return {
     id: message.id,
     author: message.senderType === 'CUSTOMER' ? 'customer' : 'contact',
+    senderLabel:
+      message.senderType === 'CUSTOMER'
+        ? 'You'
+        : message.senderType === 'AGENT'
+          ? 'Support Agent'
+          : message.senderType === 'BOT'
+            ? message.isAutoReply
+              ? 'Auto-reply'
+              : 'AI'
+            : 'System',
+    tone:
+      message.senderType === 'BOT'
+        ? message.isAutoReply
+          ? 'auto-reply'
+          : 'ai'
+        : undefined,
     text: message.content,
     time: formatChatTime(new Date(message.createdAt)),
   };
@@ -381,6 +397,8 @@ export function useClientConversations({
             const pendingReplyMessage: ConversationMessage = {
               id: pendingMessageId,
               author: 'contact',
+              senderLabel: 'AI',
+              tone: 'ai',
               text: '',
               time: formatChatTime(),
               loading: true,

@@ -6,16 +6,16 @@ import { MessageCircle } from 'lucide-react';
 import { Button } from '../actions/button';
 import { SmallBadge, type SmallBadgeVariant } from '../display/small-badge';
 import { ChatMessageInput } from './chat-message-input';
-import {
-  ChatMessageStatusIndicator,
-  type ChatMessageStatus,
-} from './chat-message-status';
-import { ChatTypingIndicator } from './chat-typing-indicator';
+import { ChatMessageItem } from './chat-message';
+import type { ChatMessageStatus } from './chat-message-status';
 
 export type ChatMessageAuthor = 'contact' | 'customer';
 
 export interface ChatMessage {
   author: ChatMessageAuthor;
+  senderLabel?: string;
+  align?: 'start' | 'end';
+  tone?: 'ai' | 'auto-reply';
   text: string;
   time: string;
   status?: ChatMessageStatus;
@@ -141,48 +141,13 @@ export function ChatBox({
         aria-label="Message history"
         className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-5 sm:px-5"
       >
-        {messages.map((message, index) => {
-          const isCustomer = message.author === 'customer';
-
-          return (
-            <div
-              key={`${index}-${message.time}`}
-              className={[
-                'flex flex-col gap-1',
-                isCustomer ? 'items-end' : 'items-start',
-              ].join(' ')}
-            >
-              {message.loading ? (
-                <ChatTypingIndicator />
-              ) : (
-                <p
-                  className={[
-                    'max-w-[90%] rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[82%]',
-                    isCustomer
-                      ? 'border-brand-600 bg-brand-600 text-text-inverse'
-                      : 'border-border-subtle bg-surface text-text-primary',
-                  ].join(' ')}
-                >
-                  {message.text}
-                </p>
-              )}
-              <div className="flex items-center gap-2 px-1">
-                <time className="text-3xs text-text-muted">{message.time}</time>
-                {message.status && (
-                  <ChatMessageStatusIndicator
-                    status={message.status}
-                    failedLabel={isCustomer ? 'Not sent' : 'Failed'}
-                    onRetry={
-                      isCustomer && onRetryMessage
-                        ? () => onRetryMessage(index)
-                        : undefined
-                    }
-                  />
-                )}
-              </div>
-            </div>
-          );
-        })}
+        {messages.map((message, index) => (
+          <ChatMessageItem
+            key={`${index}-${message.time}`}
+            message={message}
+            onRetry={onRetryMessage ? () => onRetryMessage(index) : undefined}
+          />
+        ))}
 
         {quickQuestions && quickQuestions.length > 0 && (
           <div

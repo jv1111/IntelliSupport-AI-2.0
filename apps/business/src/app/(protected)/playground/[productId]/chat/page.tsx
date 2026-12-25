@@ -94,6 +94,14 @@ function PlaygroundChat({
       setMessages(
         (context.conversation.messages ?? []).map((message) => ({
           author: message.senderType === 'CUSTOMER' ? 'customer' : 'contact',
+          senderLabel:
+            message.senderType === 'CUSTOMER'
+              ? 'You'
+              : message.senderType === 'BOT'
+                ? 'AI Assistant'
+                : message.senderType === 'AGENT'
+                  ? 'Support Agent'
+                  : 'System',
           text: message.content,
           time: new Date(message.createdAt).toLocaleTimeString([], {
             hour: 'numeric',
@@ -198,12 +206,14 @@ function PlaygroundChat({
         ...current,
         {
           author: 'customer',
+          senderLabel: 'You',
           text: response.question || option.label,
           time,
           status: 'SENT',
         },
         {
           author: 'contact',
+          senderLabel: 'AI Assistant',
           text: response.answer,
           time: formatChatTime(),
         },
@@ -237,6 +247,7 @@ function PlaygroundChat({
 
     const optimisticMessage: ChatMessage = {
       author: 'customer',
+      senderLabel: 'You',
       text: content,
       time: formatChatTime(),
       status: 'SENDING',
@@ -289,6 +300,7 @@ function PlaygroundChat({
 
       const pendingReplyMessage: ChatMessage = {
         author: 'contact',
+        senderLabel: 'AI Assistant',
         text: '',
         time: formatChatTime(),
         loading: true,

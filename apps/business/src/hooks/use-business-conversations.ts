@@ -33,11 +33,28 @@ export interface BusinessConversation {
 function toChatMessage(
   message: Pick<
     ConversationMessageRecord,
-    'senderType' | 'content' | 'createdAt'
+    'senderType' | 'isAutoReply' | 'content' | 'createdAt'
   >,
 ): ChatMessage {
   return {
     author: message.senderType === 'AGENT' ? 'customer' : 'contact',
+    senderLabel:
+      message.senderType === 'AGENT'
+        ? 'You'
+        : message.senderType === 'CUSTOMER'
+          ? 'Client'
+          : message.senderType === 'BOT'
+            ? message.isAutoReply
+              ? 'Auto-reply'
+              : 'AI'
+            : 'System',
+    align: message.senderType === 'CUSTOMER' ? 'start' : 'end',
+    tone:
+      message.senderType === 'BOT'
+        ? message.isAutoReply
+          ? 'auto-reply'
+          : 'ai'
+        : undefined,
     text: message.content,
     time: formatChatTime(new Date(message.createdAt)),
   };

@@ -9,6 +9,7 @@ import { CLIENT_SESSION_COOKIE_NAME } from '../client-auth/client-session-cookie
 import { SessionsService } from '../sessions/sessions.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { ConversationModel } from './models/conversation.model.js';
+import { isAutoReply } from './models/conversation-message.model.js';
 
 function getAllowedOrigins(): string[] {
   return (
@@ -155,6 +156,7 @@ export class ConversationsGateway implements OnGatewayConnection {
           messageType: message.messageType,
           content: message.content,
           createdAt: message.createdAt,
+          isAutoReply: isAutoReply(message),
         },
       };
 

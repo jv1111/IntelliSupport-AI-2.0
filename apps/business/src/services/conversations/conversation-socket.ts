@@ -8,7 +8,12 @@ export interface ConversationSocketEvent {
   subject: string | null;
   message: Pick<
     ConversationMessageRecord,
-    'id' | 'senderType' | 'messageType' | 'content' | 'createdAt'
+    | 'id'
+    | 'senderType'
+    | 'isAutoReply'
+    | 'messageType'
+    | 'content'
+    | 'createdAt'
   >;
 }
 
