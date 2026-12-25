@@ -1,14 +1,49 @@
-import type { ConversationKind } from '@intellisupport/ui';
+import type { ChatMessage, ConversationKind } from '@intellisupport/ui';
+import type {
+  ClientInquiryBotQuestion,
+  ClientInquiryBotReply,
+  ConversationRecord,
+} from '@/services/conversations/types';
 
 export type { ConversationKind } from '@intellisupport/ui';
 export type ConversationFilter = 'all' | ConversationKind;
 export type TicketStatus = 'Open' | 'In Progress' | 'Resolved';
 
-export interface ConversationMessage {
+export interface ClientInquiryContext {
+  productId: string;
+  productName: string;
+}
+
+export interface ClientConversationActions {
+  getOrCreateConversation: (storeSlug: string) => Promise<ConversationRecord>;
+  sendConversationMessage: (
+    conversationId: string,
+    content: string,
+  ) => Promise<ConversationRecord>;
+  getClientConversations: (storeSlug: string) => Promise<ConversationRecord[]>;
+  sendInquiryMessage: (
+    productId: string,
+    content: string,
+    conversationId?: string,
+  ) => Promise<ConversationRecord>;
+  getClientInquiryBotQuestions: (
+    productId: string,
+    conversationId?: string,
+  ) => Promise<ClientInquiryBotQuestion[]>;
+  sendClientInquiryBotReply: (
+    productId: string,
+    questionId: string,
+    questionType: ClientInquiryBotQuestion['type'],
+    conversationId?: string,
+  ) => Promise<ClientInquiryBotReply>;
+  sendClientInquiryGeminiReply: (
+    conversationId: string,
+    content: string,
+  ) => Promise<ConversationRecord>;
+}
+
+export interface ConversationMessage extends ChatMessage {
   id: string;
-  author: 'contact' | 'customer';
-  text: string;
-  time: string;
 }
 
 export interface Conversation {

@@ -19,6 +19,7 @@ interface ConversationData {
   clientConversations?: ConversationRecord[];
   clientInquiryBotQuestions?: ClientInquiryBotQuestion[];
   sendClientInquiryBotReply?: ClientInquiryBotReply;
+  sendClientInquiryGeminiReply?: ConversationRecord;
 }
 
 type ConversationDataField = keyof ConversationData;
@@ -175,6 +176,38 @@ export async function sendClientInquiryMessage(
       conversationId: normalizedConversationId,
     },
     'sendClientInquiryMessage',
+  );
+}
+
+export async function sendClientInquiryGeminiReply(
+  conversationId: string,
+  content: string,
+): Promise<ConversationRecord> {
+  const normalizedConversationId = conversationId.trim();
+  const normalizedContent = content.trim();
+
+  if (!normalizedConversationId || !normalizedContent) {
+    throw new Error('Conversation and message content are required.');
+  }
+
+  return requestClientConversation(
+    `mutation SendClientInquiryGeminiReply(
+      $conversationId: String!,
+      $content: String!
+    ) {
+      sendClientInquiryGeminiReply(
+        conversationId: $conversationId,
+        content: $content
+      ) {
+        ${conversationFields}
+      }
+    }`,
+    {
+      conversationId: normalizedConversationId,
+      content: normalizedContent,
+    },
+    'sendClientInquiryGeminiReply',
+    'generate an AI reply',
   );
 }
 

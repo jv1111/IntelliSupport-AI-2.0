@@ -2,15 +2,12 @@
 
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Card, type ConversationListEntry } from '@intellisupport/ui';
-import type {
-  ClientInquiryBotQuestion,
-  ClientInquiryBotReply,
-  ConversationRecord,
-} from '@/services/conversations/types';
 import { useClientConversations } from '@/hooks/use-client-conversations';
 import { ConversationChatPanel } from './conversation-chat-panel';
 import { ConversationListPanel } from './conversation-list-panel';
 import type {
+  ClientConversationActions,
+  ClientInquiryContext,
   Conversation,
   ConversationFilter,
   TicketStatus,
@@ -18,33 +15,9 @@ import type {
 
 const SELECTED_STORE_CHANGE_EVENT = 'selected-store-change';
 
-interface ConversationPageContentProps {
+interface ConversationPageContentProps extends ClientConversationActions {
   storeName: string;
-  getOrCreateConversation: (storeSlug: string) => Promise<ConversationRecord>;
-  sendConversationMessage: (
-    conversationId: string,
-    content: string,
-  ) => Promise<ConversationRecord>;
-  getClientConversations: (storeSlug: string) => Promise<ConversationRecord[]>;
-  sendInquiryMessage: (
-    productId: string,
-    content: string,
-    conversationId?: string,
-  ) => Promise<ConversationRecord>;
-  getClientInquiryBotQuestions: (
-    productId: string,
-    conversationId?: string,
-  ) => Promise<ClientInquiryBotQuestion[]>;
-  sendClientInquiryBotReply: (
-    productId: string,
-    questionId: string,
-    questionType: ClientInquiryBotQuestion['type'],
-    conversationId?: string,
-  ) => Promise<ClientInquiryBotReply>;
-  initialInquiry?: {
-    productId: string;
-    productName: string;
-  };
+  initialInquiry?: ClientInquiryContext;
 }
 
 function subscribeToSelectedStore(onStoreChange: () => void) {
@@ -124,6 +97,7 @@ export function ConversationPageContent({
   sendInquiryMessage,
   getClientInquiryBotQuestions,
   sendClientInquiryBotReply,
+  sendClientInquiryGeminiReply,
   initialInquiry,
 }: ConversationPageContentProps) {
   const selectedStoreName =
@@ -151,6 +125,7 @@ export function ConversationPageContent({
     sendInquiryMessage,
     getClientInquiryBotQuestions,
     sendClientInquiryBotReply,
+    sendClientInquiryGeminiReply,
     initialInquiry,
   });
 

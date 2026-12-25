@@ -11,6 +11,10 @@ import {
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BotManagerService } from '../bot-manager/bot-manager.service.js';
+import { GeminiService } from '../gemini/gemini.service.js';
+import { buildProductInquiryPrompt } from '../gemini/gemini.prompt.js';
+import { KnowledgeService } from '../knowledge/knowledge.service.js';
+import { ProductsService } from '../products/products.service.js';
 import type { ConversationModel } from './models/conversation.model.js';
 
 interface ClientInquiryBotQuestion {
@@ -24,6 +28,9 @@ export class ConversationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly botManagerService: BotManagerService,
+    private readonly geminiService: GeminiService,
+    private readonly knowledgeService: KnowledgeService,
+    private readonly productsService: ProductsService,
   ) {}
 
   async findAll(
@@ -583,6 +590,189 @@ export class ConversationsService {
         type: 'followUp',
       })),
     };
+  }
+
+  async sendClientInquiryGeminiReply(
+    userClientId: string,
+    conversationId: string,
+    content: string,
+    traceId: string,
+  ): Promise<ConversationModel> {
+    const normalizedConversationId = conversationId.trim();
+    const normalizedContent = content.trim();
+
+    if (!normalizedConversationId || !normalizedContent) {
+      throw new BadRequestException(
+        'Conversation and message content are required',
+      );
+    }
+
+    const conversation = await this.prisma.conversation.findFirst({
+      where: {
+        id: normalizedConversationId,
+        userClientId,
+        productId: { not: null },
+        playgroundKey: null,
+        generalChatKey: null,
+      },
+      select: {
+        id: true,
+        productId: true,
+        store: {
+          select: {
+            userBusinessId: true,
+          },
+        },
+      },
+    });
+
+    if (!conversation?.productId) {
+      throw new NotFoundException('Inquiry conversation not found');
+    }
+
+    const customerMessage = await this.prisma.conversationMessage.findFirst({
+      where: {
+        conversationId: conversation.id,
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        senderType: true,
+        content: true,
+      },
+    });
+
+    if (
+      !customerMessage ||
+      customerMessage.senderType !== ConversationSenderType.CUSTOMER ||
+      customerMessage.content !== normalizedContent
+    ) {
+      throw new BadRequestException(
+        'The latest conversation message is unavailable for an AI response',
+      );
+    }
+
+    const userBusinessId = conversation.store.userBusinessId;
+    const [product, knowledgeArticles, botConfiguration] = await Promise.all([
+      this.productsService.findOne(userBusinessId, conversation.productId),
+      this.knowledgeService.findForProduct(
+        userBusinessId,
+        conversation.productId,
+      ),
+      this.botManagerService.findForProduct(
+        userBusinessId,
+        conversation.productId,
+      ),
+    ]);
+
+    const prompt = buildProductInquiryPrompt({
+      product,
+      knowledgeArticles,
+      botConfiguration,
+      customerMessage: normalizedContent,
+    });
+
+    const geminiStartedAt = Date.now();
+    let response: string;
+
+    try {
+      response = await this.geminiService.generateResponse(prompt, traceId);
+    } catch (error) {
+      console.error(
+        `[Conversations][${traceId}] Gemini generation failed after ${Date.now() - geminiStartedAt}ms`,
+        error,
+      );
+
+      response =
+        "AI failed to generate a message. We'll connect you to our agent shortly.";
+    }
+
+    const updatedConversation = await this.prisma.$transaction(async (tx) => {
+      const [lockedConversation] = await tx.$queryRaw<
+        { id: string; lastMessageAt: Date | null }[]
+      >`
+        SELECT "id", "last_message_at" AS "lastMessageAt"
+        FROM "conversation"
+        WHERE "id" = ${conversation.id}
+          AND "user_client_id" = ${userClientId}
+          AND "product_id" = ${conversation.productId}
+          AND "playground_key" IS NULL
+          AND "general_chat_key" IS NULL
+        FOR UPDATE
+      `;
+
+      if (!lockedConversation) {
+        throw new NotFoundException('Inquiry conversation not found');
+      }
+
+      const latestMessage = await tx.conversationMessage.findFirst({
+        where: {
+          conversationId: conversation.id,
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          senderType: true,
+        },
+      });
+
+      if (
+        latestMessage?.id !== customerMessage.id ||
+        latestMessage.senderType !== ConversationSenderType.CUSTOMER
+      ) {
+        throw new BadRequestException(
+          'A newer conversation message was sent before the AI response was ready',
+        );
+      }
+
+      const createdAt = new Date(
+        Math.max(
+          Date.now(),
+          (lockedConversation.lastMessageAt?.getTime() ?? 0) + 1,
+        ),
+      );
+
+      await tx.conversationMessage.create({
+        data: {
+          conversationId: conversation.id,
+          senderType: ConversationSenderType.BOT,
+          messageType: ConversationMessageType.TEXT,
+          content: response,
+          metadata: {
+            source: 'GEMINI',
+          },
+          createdAt,
+        },
+      });
+
+      await tx.conversation.update({
+        where: {
+          id: conversation.id,
+        },
+        data: {
+          lastMessageAt: createdAt,
+        },
+      });
+
+      const updated = await tx.conversation.findUnique({
+        where: {
+          id: conversation.id,
+        },
+        include: {
+          messages: {
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          },
+        },
+      });
+
+      if (!updated) {
+        throw new NotFoundException('Inquiry conversation not found');
+      }
+
+      return updated;
+    });
+
+    return updatedConversation;
   }
 
   async getOrCreateClientGeneralConversation(

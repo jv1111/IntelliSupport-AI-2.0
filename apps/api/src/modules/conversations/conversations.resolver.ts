@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
 import type { Request } from 'express';
 import { getBusinessUser } from '../auth/business-session.js';
@@ -224,6 +225,38 @@ export class ConversationsResolver {
     this.conversationsGateway.publishMessage(conversation);
 
     return conversation;
+  }
+
+  @Mutation(() => ConversationModel)
+  async sendClientInquiryGeminiReply(
+    @Args('conversationId') conversationId: string,
+    @Args('content') content: string,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<ConversationModel> {
+    const traceId = randomUUID();
+    const requestStartedAt = Date.now();
+
+    try {
+      const user = await this.getClientUser(context.req);
+      const conversation =
+        await this.conversationsService.sendClientInquiryGeminiReply(
+          user.id,
+          conversationId,
+          content,
+          traceId,
+        );
+
+      this.conversationsGateway.publishMessage(conversation);
+
+      return conversation;
+    } catch (error) {
+      console.error(
+        `[Conversations][${traceId}] Inquiry AI request failed after ${Date.now() - requestStartedAt}ms`,
+        error,
+      );
+
+      throw error;
+    }
   }
 
   private async getClientUser(request: Request) {

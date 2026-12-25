@@ -6,21 +6,17 @@ import { formatChatTime } from '@intellisupport/ui';
 
 import type {
   ClientInquiryBotQuestion,
-  ClientInquiryBotReply,
   ConversationRecord,
   ConversationMessageRecord,
 } from '@/services/conversations/types';
 import { useConversationSocket } from '@/hooks/use-conversation-socket';
 import type { ConversationSocketEvent } from '@/services/conversations/conversation-socket';
 import type {
+  ClientConversationActions,
+  ClientInquiryContext,
   Conversation,
   ConversationMessage,
 } from '@/components/conversations/conversation-types';
-
-interface ClientInquiryContext {
-  productId: string;
-  productName: string;
-}
 
 interface ClientInquiryQuickQuestionsState {
   requestKey: string;
@@ -35,30 +31,9 @@ function getClientInquiryQuestionsRequestKey(
   return JSON.stringify([productId, conversationId, lastMessageId ?? null]);
 }
 
-interface UseClientConversationsOptions {
+interface UseClientConversationsOptions extends ClientConversationActions {
   storeName: string;
   selectedStoreName: string;
-  getOrCreateConversation: (storeSlug: string) => Promise<ConversationRecord>;
-  getClientConversations: (storeSlug: string) => Promise<ConversationRecord[]>;
-  sendConversationMessage: (
-    conversationId: string,
-    content: string,
-  ) => Promise<ConversationRecord>;
-  sendInquiryMessage: (
-    productId: string,
-    content: string,
-    conversationId?: string,
-  ) => Promise<ConversationRecord>;
-  getClientInquiryBotQuestions: (
-    productId: string,
-    conversationId?: string,
-  ) => Promise<ClientInquiryBotQuestion[]>;
-  sendClientInquiryBotReply: (
-    productId: string,
-    questionId: string,
-    questionType: ClientInquiryBotQuestion['type'],
-    conversationId?: string,
-  ) => Promise<ClientInquiryBotReply>;
   initialInquiry?: ClientInquiryContext;
 }
 
@@ -125,6 +100,7 @@ export function useClientConversations({
   sendInquiryMessage,
   getClientInquiryBotQuestions,
   sendClientInquiryBotReply,
+  sendClientInquiryGeminiReply,
   initialInquiry,
 }: UseClientConversationsOptions) {
   const inquiryProductId = initialInquiry?.productId;
@@ -234,7 +210,7 @@ export function useClientConversations({
   ]);
 
   const applyConversation = useCallback(
-    (data: ConversationRecord) => {
+    (data: ConversationRecord, excludedMessageId?: string) => {
       setConversations((current) => {
         const existing = current.find(
           (conversation) => conversation.id === data.id,
@@ -244,7 +220,7 @@ export function useClientConversations({
         const knownIds = new Set(messages.map((message) => message.id));
 
         existing?.messages.forEach((message) => {
-          if (!knownIds.has(message.id)) {
+          if (message.id !== excludedMessageId && !knownIds.has(message.id)) {
             messages.push(message);
             knownIds.add(message.id);
           }
@@ -287,7 +263,7 @@ export function useClientConversations({
     }
 
     const data = await getClientConversations(storeName);
-    data.forEach(applyConversation);
+    data.forEach((conversation) => applyConversation(conversation));
   }, [
     applyConversation,
     getClientConversations,
@@ -352,7 +328,7 @@ export function useClientConversations({
 
         if (!mounted) return;
 
-        data.forEach(applyConversation);
+        data.forEach((conversation) => applyConversation(conversation));
 
         connectSocket();
       } catch (error: unknown) {
@@ -398,9 +374,58 @@ export function useClientConversations({
           content,
           isTemporary ? undefined : conversation.id,
         )
-          .then(applyConversation)
+          .then(async (savedConversation) => {
+            applyConversation(savedConversation);
+
+            const pendingMessageId = `gemini-pending:${savedConversation.id}:${Date.now()}`;
+            const pendingReplyMessage: ConversationMessage = {
+              id: pendingMessageId,
+              author: 'contact',
+              text: '',
+              time: formatChatTime(),
+              loading: true,
+            };
+
+            setConversations((current) =>
+              current.map((item) =>
+                item.id === savedConversation.id
+                  ? {
+                      ...item,
+                      messages: [...item.messages, pendingReplyMessage],
+                    }
+                  : item,
+              ),
+            );
+
+            try {
+              const updatedConversation = await sendClientInquiryGeminiReply(
+                savedConversation.id,
+                content,
+              );
+
+              applyConversation(updatedConversation, pendingMessageId);
+            } catch (error) {
+              setConversations((current) =>
+                current.map((item) =>
+                  item.id === savedConversation.id
+                    ? {
+                        ...item,
+                        messages: item.messages.filter(
+                          (message) => message.id !== pendingMessageId,
+                        ),
+                      }
+                    : item,
+                ),
+              );
+
+              throw error;
+            }
+          })
           .catch((error: unknown) => {
-            console.error('Unable to send Inquiry message.', error);
+            console.error(
+              'Unable to send Inquiry message or generate its AI reply.',
+              error,
+            );
           });
 
         return;
@@ -417,6 +442,7 @@ export function useClientConversations({
     [
       applyConversation,
       conversations,
+      sendClientInquiryGeminiReply,
       sendConversationMessage,
       sendInquiryMessage,
     ],
