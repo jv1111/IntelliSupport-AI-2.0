@@ -7,7 +7,7 @@ import type {
 
 export type { ConversationKind } from '@intellisupport/ui';
 export type ConversationFilter = 'all' | ConversationKind;
-export type TicketStatus = 'Open' | 'In Progress' | 'Resolved';
+export type TicketStatus = 'Open' | 'In Progress' | 'Resolved' | 'Closed';
 
 export interface ClientInquiryContext {
   productId: string;

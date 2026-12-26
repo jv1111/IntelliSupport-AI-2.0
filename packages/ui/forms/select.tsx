@@ -16,6 +16,7 @@ export interface SelectProps<Value extends string = string> {
   value: Value;
   onValueChange: (value: Value) => void;
   className?: string;
+  prefix?: string;
 }
 
 export function Select<Value extends string>({
@@ -24,6 +25,7 @@ export function Select<Value extends string>({
   value,
   onValueChange,
   className,
+  prefix,
 }: SelectProps<Value>) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -79,7 +81,10 @@ export function Select<Value extends string>({
           'focus-visible:ring-2 focus-visible:ring-brand-500/30',
         ].join(' ')}
       >
-        <span className="truncate">{selectedLabel}</span>
+        <span className="truncate">
+          {prefix && <span className="text-text-muted">{prefix}: </span>}
+          {selectedLabel}
+        </span>
 
         <ChevronDown
           size={16}

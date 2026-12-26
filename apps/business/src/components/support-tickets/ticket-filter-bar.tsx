@@ -1,20 +1,15 @@
 'use client';
 
-import { Download } from 'lucide-react';
-
-import {
-  Button,
-  SearchInput,
-  Select,
-  type SelectOption,
-} from '@intellisupport/ui';
+import { SearchInput, Select, type SelectOption } from '@intellisupport/ui';
 
 import {
   supportTicketPriorityOptions,
   supportTicketStatusOptions,
-  type SupportTicketPriority,
-  type SupportTicketStatus,
-} from '@/sample/support-tickets';
+} from '@/services/support-tickets/constants';
+import type {
+  SupportTicketPriority,
+  SupportTicketStatus,
+} from '@/services/support-tickets/types';
 
 export type TicketStatusFilter = 'all' | SupportTicketStatus;
 export type TicketPriorityFilter = 'all' | SupportTicketPriority;
@@ -45,7 +40,6 @@ interface TicketFilterBarProps {
   onStatusChange: (value: TicketStatusFilter) => void;
   onPriorityChange: (value: TicketPriorityFilter) => void;
   onSortChange: (value: TicketSort) => void;
-  onExport: () => void;
 }
 
 export function TicketFilterBar({
@@ -57,7 +51,6 @@ export function TicketFilterBar({
   onStatusChange,
   onPriorityChange,
   onSortChange,
-  onExport,
 }: TicketFilterBarProps) {
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -94,16 +87,6 @@ export function TicketFilterBar({
         value={sort}
         onValueChange={onSortChange}
       />
-
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-10 rounded-xl"
-        leftIcon={<Download size={15} />}
-        onClick={onExport}
-      >
-        Export
-      </Button>
     </div>
   );
 }

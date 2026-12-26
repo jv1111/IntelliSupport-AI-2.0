@@ -3,14 +3,17 @@ import { SmallBadge, type SmallBadgeVariant } from '@intellisupport/ui';
 import {
   getSupportTicketPriorityLabel,
   getSupportTicketStatusLabel,
-  type SupportTicketPriority,
-  type SupportTicketStatus,
-} from '@/sample/support-tickets';
+} from '@/services/support-tickets/constants';
+import type {
+  SupportTicketPriority,
+  SupportTicketStatus,
+} from '@/services/support-tickets/types';
 
 const STATUS_VARIANTS: Record<SupportTicketStatus, SmallBadgeVariant> = {
   open: 'warning',
   'in-progress': 'info',
   resolved: 'success',
+  closed: 'muted',
 };
 
 const PRIORITY_VARIANTS: Record<SupportTicketPriority, SmallBadgeVariant> = {

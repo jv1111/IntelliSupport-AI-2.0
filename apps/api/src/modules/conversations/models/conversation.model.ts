@@ -6,6 +6,7 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import { ConversationStatus } from '../../../generated/prisma/enums.js';
+import { SupportTicketModel } from '../../support-tickets/models/support-ticket.model.js';
 import { ConversationMessageModel } from './conversation-message.model.js';
 
 registerEnumType(ConversationStatus, {
@@ -55,4 +56,7 @@ export class ConversationModel {
 
   @Field(() => [ConversationMessageModel], { nullable: true })
   messages?: ConversationMessageModel[];
+
+  @Field(() => SupportTicketModel, { nullable: true })
+  supportTicket?: SupportTicketModel | null;
 }

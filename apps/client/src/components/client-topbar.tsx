@@ -62,16 +62,18 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
   const firstSegment = pathSegments[0];
   const secondSegment = pathSegments[1];
 
-  const routeStoreName = [
-    'store',
-    'saved-products-services',
-    'tickets',
-    'conversations',
-  ].includes(firstSegment ?? '')
-    ? secondSegment
-    : secondSegment === 'auth'
-      ? firstSegment
-      : null;
+  const routeStoreName =
+    firstSegment === 'conversations'
+      ? pathSegments.length > 2
+        ? pathSegments[2]
+        : secondSegment
+      : ['store', 'saved-products-services', 'tickets'].includes(
+            firstSegment ?? '',
+          )
+        ? secondSegment
+        : secondSegment === 'auth'
+          ? firstSegment
+          : null;
 
   const storeName = routeStoreName
     ? decodeURIComponent(routeStoreName)

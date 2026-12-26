@@ -7,6 +7,7 @@ import { formatChatTime } from '@intellisupport/ui';
 import type {
   ClientInquiryBotQuestion,
   ConversationRecord,
+  ConversationTicketRecord,
   ConversationMessageRecord,
 } from '@/services/conversations/types';
 import { useConversationSocket } from '@/hooks/use-conversation-socket';
@@ -16,12 +17,23 @@ import type {
   ClientInquiryContext,
   Conversation,
   ConversationMessage,
+  TicketStatus,
 } from '@/components/conversations/conversation-types';
 
 interface ClientInquiryQuickQuestionsState {
   requestKey: string;
   questions: ClientInquiryBotQuestion[];
 }
+
+const TICKET_STATUS_LABELS: Record<
+  ConversationTicketRecord['status'],
+  TicketStatus
+> = {
+  OPEN: 'Open',
+  IN_PROGRESS: 'In Progress',
+  RESOLVED: 'Resolved',
+  CLOSED: 'Closed',
+};
 
 function getClientInquiryQuestionsRequestKey(
   productId: string,
@@ -34,6 +46,7 @@ function getClientInquiryQuestionsRequestKey(
 interface UseClientConversationsOptions extends ClientConversationActions {
   storeName: string;
   selectedStoreName: string;
+  initialConversationId?: string;
   initialInquiry?: ClientInquiryContext;
 }
 
@@ -73,18 +86,28 @@ function toClientConversation(
 ): Conversation {
   const messages = conversation.messages.map(toClientMessage);
   const latestMessage = messages.at(-1);
-  const isInquiry = Boolean(conversation.productId);
+  const ticket = conversation.supportTicket;
+  const isInquiry = !ticket && Boolean(conversation.productId);
 
   return {
     id: conversation.id,
-    kind: isInquiry ? 'inquiry' : 'direct-message',
+    kind: ticket ? 'ticket' : isInquiry ? 'inquiry' : 'direct-message',
     productId: conversation.productId ?? undefined,
-    badgeLabel: isInquiry ? 'Inquiry' : 'General Chat',
-    title: isInquiry ? (conversation.subject ?? 'Product Inquiry') : '',
+    badgeLabel: ticket ? 'Ticket' : isInquiry ? 'Inquiry' : 'General Chat',
+    title:
+      ticket?.subject ??
+      (isInquiry ? (conversation.subject ?? 'Product Inquiry') : ''),
     organization: storeName,
-    subtitle: isInquiry ? 'Product inquiry' : '',
+    relatedItem: ticket?.productName ?? undefined,
+    subtitle: ticket
+      ? (ticket.productName ?? 'Support ticket')
+      : isInquiry
+        ? 'Product inquiry'
+        : '',
     preview: latestMessage?.text ?? '',
     updatedAt: latestMessage?.time ?? '',
+    ticketId: ticket?.code,
+    ticketStatus: ticket ? TICKET_STATUS_LABELS[ticket.status] : undefined,
     messages,
   };
 }
@@ -110,6 +133,7 @@ function createTemporaryInquiry(
 export function useClientConversations({
   storeName,
   selectedStoreName,
+  initialConversationId,
   getOrCreateConversation,
   getClientConversations,
   sendConversationMessage,
@@ -128,9 +152,10 @@ export function useClientConversations({
       : [],
   );
   const [selectedConversationId, setSelectedConversationId] = useState(
-    initialInquiry
-      ? `temporary-inquiry:${initialInquiry.productId}`
-      : 'general-chat',
+    initialConversationId ??
+      (initialInquiry
+        ? `temporary-inquiry:${initialInquiry.productId}`
+        : 'general-chat'),
   );
 
   const [quickQuestionsState, setQuickQuestionsState] =
@@ -380,7 +405,27 @@ export function useClientConversations({
         (item) => item.id === conversationId,
       );
 
-      if (!conversation) return;
+      if (
+        !conversation ||
+        (conversation.kind === 'ticket' &&
+          conversation.ticketStatus === 'Closed')
+      ) {
+        return;
+      }
+
+      if (conversation.kind === 'ticket' && conversation.productId) {
+        void sendInquiryMessage(
+          conversation.productId,
+          content,
+          conversation.id,
+        )
+          .then(applyConversation)
+          .catch((error: unknown) => {
+            console.error('Unable to send ticket message.', error);
+          });
+
+        return;
+      }
 
       if (conversation.kind === 'inquiry' && conversation.productId) {
         setQuickQuestionsState({

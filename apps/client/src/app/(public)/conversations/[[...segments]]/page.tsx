@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { ClientTopbar } from '@/components/client-topbar';
 import { ConversationPageContent } from '@/components/conversations/conversation-page-content';
@@ -19,10 +19,9 @@ import {
 
 interface ConversationsPageProps {
   params: Promise<{
-    storeName: string;
+    segments?: string[];
   }>;
   searchParams: Promise<{
-    ticket?: string | string[];
     inquiryProductId?: string | string[];
     inquiryProductName?: string | string[];
   }>;
@@ -42,10 +41,16 @@ export default async function ConversationsPage({
   params,
   searchParams,
 }: ConversationsPageProps) {
-  const { storeName } = await params;
-  const { ticket, inquiryProductId, inquiryProductName } = await searchParams;
+  const { segments = [] } = await params;
+  const { inquiryProductId, inquiryProductName } = await searchParams;
 
-  const initialTicketId = Array.isArray(ticket) ? ticket[0] : ticket;
+  const storeName = segments.at(-1);
+
+  if (!storeName || segments.length > 2) {
+    notFound();
+  }
+
+  const initialConversationId = segments.length === 2 ? segments[0] : undefined;
   const initialInquiryProductId = Array.isArray(inquiryProductId)
     ? inquiryProductId[0]
     : inquiryProductId;
@@ -61,12 +66,10 @@ export default async function ConversationsPage({
     : undefined;
 
   const user = await getClientSession();
-  const route = `/conversations/${encodeURIComponent(storeName)}`;
+  const route = `/conversations/${segments
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')}`;
   const returnParams = new URLSearchParams();
-
-  if (initialTicketId) {
-    returnParams.set('ticket', initialTicketId);
-  }
 
   if (initialInquiryProductId) {
     returnParams.set('inquiryProductId', initialInquiryProductId);
@@ -96,7 +99,7 @@ export default async function ConversationsPage({
 
           <Suspense fallback={<ConversationsFallback />}>
             <ConversationPageContent
-              key={`${storeName}:${initialInquiryProductId ?? 'default'}`}
+              key={`${storeName}:${initialConversationId ?? 'default'}:${initialInquiryProductId ?? 'default'}`}
               storeName={storeName}
               getOrCreateConversation={getOrCreateClientGeneralConversation}
               sendConversationMessage={sendClientGeneralConversationMessage}
@@ -106,6 +109,7 @@ export default async function ConversationsPage({
               sendClientInquiryBotReply={sendClientInquiryBotReply}
               sendClientInquiryGeminiReply={sendClientInquiryGeminiReply}
               restartClientInquiryBot={restartClientInquiryBot}
+              initialConversationId={initialConversationId}
               initialInquiry={initialInquiry}
             />
           </Suspense>

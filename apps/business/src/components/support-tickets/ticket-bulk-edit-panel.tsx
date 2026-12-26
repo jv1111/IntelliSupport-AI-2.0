@@ -14,10 +14,12 @@ import { TicketUpdateConfirmModal } from '@/components/support-tickets/ticket-up
 import {
   supportTicketPriorityOptions,
   supportTicketStatusOptions,
-  type SupportTicket,
-  type SupportTicketPriority,
-  type SupportTicketStatus,
-} from '@/sample/support-tickets';
+} from '@/services/support-tickets/constants';
+import type {
+  SupportTicket,
+  SupportTicketPriority,
+  SupportTicketStatus,
+} from '@/services/support-tickets/types';
 
 export interface TicketBulkEditValues {
   status: SupportTicketStatus;
@@ -26,8 +28,8 @@ export interface TicketBulkEditValues {
 
 interface TicketBulkEditPanelProps {
   selectedTickets: readonly SupportTicket[];
-  onUpdate: (values: TicketBulkEditValues) => void;
-  onDelete: () => void;
+  onUpdate: (values: TicketBulkEditValues) => Promise<string | null>;
+  onDelete: () => Promise<string | null>;
 }
 
 export function TicketBulkEditPanel({
@@ -35,26 +37,72 @@ export function TicketBulkEditPanel({
   onUpdate,
   onDelete,
 }: TicketBulkEditPanelProps) {
+  const firstSelectedTicket = selectedTickets[0];
+
   const [status, setStatus] = useState<SupportTicketStatus>(
-    selectedTickets[0]?.status ?? 'open',
+    firstSelectedTicket?.status ?? 'open',
   );
   const [priority, setPriority] = useState<SupportTicketPriority>(
-    selectedTickets[0]?.priority ?? 'medium',
+    firstSelectedTicket?.priority ?? 'medium',
   );
   const [updateOpen, setUpdateOpen] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const count = selectedTickets.length;
   const noun = count === 1 ? 'ticket' : 'tickets';
 
-  const handleUpdateConfirm = () => {
-    onUpdate({ status, priority });
-    setUpdateOpen(false);
+  const handleUpdateConfirm = async () => {
+    if (isUpdating) return;
+
+    setIsUpdating(true);
+    setUpdateError(null);
+
+    try {
+      const error = await onUpdate({ status, priority });
+
+      if (error) {
+        setUpdateError(error);
+        return;
+      }
+
+      setUpdateOpen(false);
+    } catch (error) {
+      console.error('Unable to update selected support tickets.', error);
+      setUpdateError(
+        'Unable to update the selected tickets. Please try again.',
+      );
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
-  const handleDeleteConfirm = () => {
-    onDelete();
-    setDeleteOpen(false);
+  const handleDeleteConfirm = async () => {
+    if (isDeleting) return;
+
+    setIsDeleting(true);
+    setDeleteError(null);
+
+    try {
+      const error = await onDelete();
+
+      if (error) {
+        setDeleteError(error);
+        return;
+      }
+
+      setDeleteOpen(false);
+    } catch (error) {
+      console.error('Unable to delete selected support tickets.', error);
+      setDeleteError(
+        'Unable to delete the selected tickets. Please try again.',
+      );
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   if (count === 0) {
@@ -139,7 +187,10 @@ export function TicketBulkEditPanel({
           fullWidth
           className="mt-4"
           leftIcon={<CircleCheck size={16} />}
-          onClick={() => setUpdateOpen(true)}
+          onClick={() => {
+            setUpdateError(null);
+            setUpdateOpen(true);
+          }}
         >
           Update Selected {count === 1 ? 'Ticket' : 'Tickets'}
         </Button>
@@ -153,7 +204,10 @@ export function TicketBulkEditPanel({
             variant="danger-soft"
             size="sm"
             leftIcon={<Trash2 size={14} />}
-            onClick={() => setDeleteOpen(true)}
+            onClick={() => {
+              setDeleteError(null);
+              setDeleteOpen(true);
+            }}
           >
             Delete Selected
           </Button>
@@ -165,8 +219,13 @@ export function TicketBulkEditPanel({
         tickets={selectedTickets}
         status={status}
         priority={priority}
-        onConfirm={handleUpdateConfirm}
-        onClose={() => setUpdateOpen(false)}
+        isLoading={isUpdating}
+        errorMessage={updateError}
+        onConfirm={() => void handleUpdateConfirm()}
+        onClose={() => {
+          setUpdateOpen(false);
+          setUpdateError(null);
+        }}
       />
 
       <DeleteConfirmationModal
@@ -175,8 +234,13 @@ export function TicketBulkEditPanel({
         itemType="support tickets"
         warningMessage="This will permanently delete the selected support tickets."
         confirmLabel="Delete tickets"
-        onConfirm={handleDeleteConfirm}
-        onClose={() => setDeleteOpen(false)}
+        isLoading={isDeleting}
+        errorMessage={deleteError ?? undefined}
+        onConfirm={() => void handleDeleteConfirm()}
+        onClose={() => {
+          setDeleteOpen(false);
+          setDeleteError(null);
+        }}
       />
     </Card>
   );

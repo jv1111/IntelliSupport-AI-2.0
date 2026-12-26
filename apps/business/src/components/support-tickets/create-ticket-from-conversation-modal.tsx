@@ -4,12 +4,14 @@ import { ConfirmationModal } from '@intellisupport/ui';
 
 import { ConversationHistoryPreview } from '@/components/support-tickets/conversation-history-preview';
 import { ConversationPicker } from '@/components/support-tickets/conversation-picker';
-import type { BusinessConversation } from '@/sample/conversations';
+import type { BusinessConversation } from '@/hooks/use-business-conversations';
 
 interface CreateTicketFromConversationModalProps {
   open: boolean;
   conversations: readonly BusinessConversation[];
   selectedConversation?: BusinessConversation;
+  isLoading: boolean;
+  errorMessage: string | null;
   search: string;
   onSearchChange: (value: string) => void;
   onSelectConversation: (conversationId: string) => void;
@@ -21,6 +23,8 @@ export function CreateTicketFromConversationModal({
   open,
   conversations,
   selectedConversation,
+  isLoading,
+  errorMessage,
   search,
   onSearchChange,
   onSelectConversation,
@@ -33,8 +37,10 @@ export function CreateTicketFromConversationModal({
       layout="wide"
       title="Create Ticket from Conversation"
       description="Select a conversation without a ticket to create a support ticket from."
-      confirmLabel="Create Ticket"
-      confirmDisabled={!selectedConversation}
+      confirmLabel={isLoading ? 'Creating...' : 'Create Ticket'}
+      isLoading={isLoading}
+      errorMessage={errorMessage}
+      confirmDisabled={!selectedConversation || isLoading}
       footerStart={
         selectedConversation ? (
           <>

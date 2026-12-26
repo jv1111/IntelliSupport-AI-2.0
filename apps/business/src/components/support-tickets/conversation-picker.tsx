@@ -6,7 +6,7 @@ import {
   type ConversationListEntry,
 } from '@intellisupport/ui';
 
-import type { BusinessConversation } from '@/sample/conversations';
+import type { BusinessConversation } from '@/hooks/use-business-conversations';
 
 interface ConversationPickerProps {
   conversations: readonly BusinessConversation[];

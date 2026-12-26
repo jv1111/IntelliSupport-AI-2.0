@@ -1,7 +1,7 @@
 'use client';
 
-import { Building2, Hash } from 'lucide-react';
-import { ChatBox } from '@intellisupport/ui';
+import { Building2, Hash, Info } from 'lucide-react';
+import { Card, ChatBox } from '@intellisupport/ui';
 import type { Conversation, TicketStatus } from './conversation-types';
 
 interface ConversationChatPanelProps {
@@ -17,7 +17,8 @@ interface ConversationChatPanelProps {
 function statusVariant(status: TicketStatus) {
   if (status === 'Open') return 'warning';
   if (status === 'In Progress') return 'info';
-  return 'success';
+  if (status === 'Resolved') return 'success';
+  return 'muted';
 }
 
 export function ConversationChatPanel({
@@ -31,6 +32,7 @@ export function ConversationChatPanel({
 }: ConversationChatPanelProps) {
   const isTicket = conversation.kind === 'ticket';
   const isInquiry = conversation.kind === 'inquiry';
+  const isClosedTicket = isTicket && conversation.ticketStatus === 'Closed';
 
   return (
     <ChatBox
@@ -81,9 +83,22 @@ export function ConversationChatPanel({
       onQuickQuestionSelect={onQuickQuestionSelect}
       onRestartQuickQuestions={onRestartQuickQuestions}
       isRestartingQuickQuestions={isRestartingQuickQuestions}
+      footer={
+        isClosedTicket ? (
+          <div className="ui-divider-border-t p-3 sm:p-4">
+            <Card
+              variant="subtle"
+              className="flex items-center gap-2.5 px-3 py-3 text-sm text-text-secondary"
+            >
+              <Info size={16} aria-hidden="true" className="shrink-0" />
+              <p>This ticket is closed. You can no longer send messages.</p>
+            </Card>
+          </div>
+        ) : undefined
+      }
       placeholder="Type your message to the specialist..."
       className="min-h-128"
-      onSendMessage={onSendMessage}
+      onSendMessage={isClosedTicket ? undefined : onSendMessage}
     />
   );
 }

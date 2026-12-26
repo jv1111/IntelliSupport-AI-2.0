@@ -4,6 +4,7 @@ import { ClientTopbar } from '@/components/client-topbar';
 import { TicketPageContent } from '@/components/tickets/ticket-page-content';
 import { getClientSession } from '@/services/auth/get-client-session';
 import { logoutClientAccount } from '@/services/auth/logout-client';
+import { getClientSupportTickets } from '@/services/tickets/ticket-actions';
 
 interface TicketsPageProps {
   params: Promise<{
@@ -20,11 +21,13 @@ export default async function TicketsPage({ params }: TicketsPageProps) {
     redirect(`/auth?mode=signin&returnTo=${encodeURIComponent(returnTo)}`);
   }
 
+  const tickets = await getClientSupportTickets(storeName);
+
   return (
     <>
       <ClientTopbar username={user.username} onLogout={logoutClientAccount} />
 
-      <TicketPageContent />
+      <TicketPageContent tickets={tickets} storeName={storeName} />
     </>
   );
 }

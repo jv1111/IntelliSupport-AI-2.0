@@ -14,7 +14,7 @@ import {
   TicketPriorityBadge,
   TicketStatusBadge,
 } from '@/components/support-tickets/ticket-badges';
-import type { SupportTicket } from '@/sample/support-tickets';
+import type { SupportTicket } from '@/services/support-tickets/types';
 
 interface TicketTableProps {
   tickets: readonly SupportTicket[];
@@ -22,7 +22,6 @@ interface TicketTableProps {
   footer?: ReactNode;
   onToggleTicket: (ticketId: string) => void;
   onToggleAll: (checked: boolean) => void;
-  onViewDetails: (ticket: SupportTicket) => void;
   onMessage: (ticket: SupportTicket) => void;
 }
 
@@ -32,7 +31,6 @@ export function TicketTable({
   footer,
   onToggleTicket,
   onToggleAll,
-  onViewDetails,
   onMessage,
 }: TicketTableProps) {
   const selectedOnPage = tickets.filter((ticket) =>
@@ -114,16 +112,6 @@ export function TicketTable({
       headerClassName: 'text-right',
       renderCell: (ticket) => (
         <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-lg px-2.5 text-2xs"
-            aria-label={`View details for ${ticket.code}`}
-            onClick={() => onViewDetails(ticket)}
-          >
-            View Details
-          </Button>
-
           <Button
             variant="outline"
             size="icon"

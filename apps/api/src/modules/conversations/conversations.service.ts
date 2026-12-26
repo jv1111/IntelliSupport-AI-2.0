@@ -170,6 +170,7 @@ export class ConversationsService {
         messages: {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },
+        supportTicket: true,
       },
       orderBy: [
         { lastMessageAt: { sort: 'desc', nulls: 'last' } },
@@ -456,6 +457,8 @@ export class ConversationsService {
       if (!lockedConversation) {
         throw new NotFoundException('Inquiry conversation not found');
       }
+
+      await this.ensureSupportTicketOpen(tx, targetConversation.id);
 
       const latestMessage = await tx.conversationMessage.findFirst({
         where: {
@@ -782,6 +785,8 @@ export class ConversationsService {
         throw new NotFoundException('Inquiry conversation not found');
       }
 
+      await this.ensureSupportTicketOpen(tx, conversation.id);
+
       const latestMessage = await tx.conversationMessage.findFirst({
         where: {
           conversationId: conversation.id,
@@ -879,6 +884,7 @@ export class ConversationsService {
         messages: {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },
+        supportTicket: true,
       },
     });
   }
@@ -927,6 +933,8 @@ export class ConversationsService {
       if (!lockedConversation) {
         throw new NotFoundException('Conversation not found');
       }
+
+      await this.ensureSupportTicketOpen(tx, lockedConversation.id);
 
       return this.sendGeneralMessage(
         tx,
@@ -1019,6 +1027,8 @@ export class ConversationsService {
         throw new NotFoundException('Inquiry conversation not found');
       }
 
+      await this.ensureSupportTicketOpen(tx, conversation.id);
+
       return this.sendGeneralMessage(
         tx,
         conversation.id,
@@ -1075,6 +1085,8 @@ export class ConversationsService {
         throw new NotFoundException('Conversation not found');
       }
 
+      await this.ensureSupportTicketOpen(tx, conversation.id);
+
       return this.sendGeneralMessage(
         tx,
         conversation.id,
@@ -1122,27 +1134,34 @@ export class ConversationsService {
       throw new BadRequestException('Message content is required');
     }
 
-    const exists = await this.prisma.conversation.findFirst({
-      where: {
-        id,
-        storeId,
-        playgroundKey: null,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!exists) {
-      throw new NotFoundException('Conversation not found');
-    }
-
     await this.prisma.$transaction(async (tx) => {
-      const createdAt = new Date();
+      const [lockedConversation] = await tx.$queryRaw<
+        { id: string; lastMessageAt: Date | null }[]
+      >`
+        SELECT "id", "last_message_at" AS "lastMessageAt"
+        FROM "conversation"
+        WHERE "id" = ${id}
+          AND "store_id" = ${storeId}
+          AND "playground_key" IS NULL
+        FOR UPDATE
+      `;
+
+      if (!lockedConversation) {
+        throw new NotFoundException('Conversation not found');
+      }
+
+      await this.ensureSupportTicketOpen(tx, lockedConversation.id);
+
+      const createdAt = new Date(
+        Math.max(
+          Date.now(),
+          (lockedConversation.lastMessageAt?.getTime() ?? 0) + 1,
+        ),
+      );
 
       await tx.conversationMessage.create({
         data: {
-          conversationId: id,
+          conversationId: lockedConversation.id,
           senderType: ConversationSenderType.AGENT,
           messageType: ConversationMessageType.TEXT,
           content: normalizedContent,
@@ -1152,7 +1171,7 @@ export class ConversationsService {
 
       await tx.conversation.update({
         where: {
-          id,
+          id: lockedConversation.id,
         },
         data: {
           lastMessageAt: createdAt,
@@ -1571,6 +1590,7 @@ export class ConversationsService {
         messages: {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },
+        supportTicket: true,
       },
     });
 
@@ -1579,6 +1599,24 @@ export class ConversationsService {
     }
 
     return updated;
+  }
+
+  private async ensureSupportTicketOpen(
+    tx: Prisma.TransactionClient,
+    conversationId: string,
+  ): Promise<void> {
+    const [supportTicket] = await tx.$queryRaw<{ status: string }[]>`
+      SELECT "status"
+      FROM "support_ticket"
+      WHERE "conversation_id" = ${conversationId}
+      FOR UPDATE
+    `;
+
+    if (supportTicket?.status === 'CLOSED') {
+      throw new BadRequestException(
+        'This ticket is closed. Messages cannot be sent.',
+      );
+    }
   }
 
   private getPlaygroundKey(storeId: string, productId: string): string {

@@ -9,6 +9,13 @@ export const conversationFields = `
   createdAt
   updatedAt
   lastMessageAt
+  supportTicket {
+    id
+    code
+    subject
+    status
+    productName
+  }
   messages {
     id
     conversationId

@@ -12,13 +12,15 @@ import type {
   SupportTicket,
   SupportTicketPriority,
   SupportTicketStatus,
-} from '@/sample/support-tickets';
+} from '@/services/support-tickets/types';
 
 interface TicketUpdateConfirmModalProps {
   open: boolean;
   tickets: readonly SupportTicket[];
   status: SupportTicketStatus;
   priority: SupportTicketPriority;
+  isLoading?: boolean;
+  errorMessage?: string | null;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -28,6 +30,8 @@ export function TicketUpdateConfirmModal({
   tickets,
   status,
   priority,
+  isLoading = false,
+  errorMessage,
   onConfirm,
   onClose,
 }: TicketUpdateConfirmModalProps) {
@@ -40,7 +44,9 @@ export function TicketUpdateConfirmModal({
       layout="detailed"
       title="Confirm Ticket Update"
       description="Review the summary of affected tickets and changes before updating."
-      confirmLabel="Confirm Update"
+      confirmLabel={isLoading ? 'Updating...' : 'Confirm Update'}
+      isLoading={isLoading}
+      errorMessage={errorMessage}
       onConfirm={onConfirm}
       onClose={onClose}
     >

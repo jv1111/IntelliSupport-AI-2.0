@@ -4,7 +4,7 @@ import { Building2, Lock } from 'lucide-react';
 
 import { ChatBox } from '@intellisupport/ui';
 
-import type { BusinessConversation } from '@/sample/conversations';
+import type { BusinessConversation } from '@/hooks/use-business-conversations';
 
 interface ConversationHistoryPreviewProps {
   conversation?: BusinessConversation;

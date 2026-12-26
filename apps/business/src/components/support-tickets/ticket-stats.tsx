@@ -7,6 +7,7 @@ export interface TicketCounts {
   open: number;
   inProgress: number;
   resolved: number;
+  closed: number;
 }
 
 interface TicketStatsProps {
@@ -18,7 +19,7 @@ export function TicketStats({ counts }: TicketStatsProps) {
     counts.total === 0 ? 0 : Math.round((counts.resolved / counts.total) * 100);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       <StatCard
         label="Total Tickets"
         value={counts.total}
@@ -45,10 +46,17 @@ export function TicketStats({ counts }: TicketStatsProps) {
       <StatCard
         label="Resolved"
         value={counts.resolved}
-        description="Closed & verified"
+        description="Resolved & verified"
         trailing={
           <SmallBadge variant="success">{resolutionRate}% resolved</SmallBadge>
         }
+      />
+
+      <StatCard
+        label="Closed"
+        value={counts.closed}
+        description="Manually closed tickets"
+        trailing={<SmallBadge variant="muted">Closed</SmallBadge>}
       />
     </div>
   );

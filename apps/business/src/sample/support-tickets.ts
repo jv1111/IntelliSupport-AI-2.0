@@ -1,40 +1,12 @@
 import type { ChatMessage } from '@intellisupport/ui';
 
-export type SupportTicketStatus = 'open' | 'in-progress' | 'resolved';
+import type { SupportTicket } from '@/services/support-tickets/types';
 
-export type SupportTicketPriority = 'high' | 'medium' | 'low';
-
-export interface SupportTicket {
-  id: string;
-  code: string;
-  subject: string;
-  productName: string;
-  priority: SupportTicketPriority;
-  status: SupportTicketStatus;
-  updatedAt: string;
-}
-
-export const supportTicketStatusOptions = [
-  { value: 'open', label: 'Open' },
-  { value: 'in-progress', label: 'In Progress' },
-  { value: 'resolved', label: 'Resolved' },
-] as const;
-
-export const supportTicketPriorityOptions = [
-  { value: 'high', label: 'High' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' },
-] as const;
-
-export const getSupportTicketStatusLabel = (status: SupportTicketStatus) =>
-  supportTicketStatusOptions.find((option) => option.value === status)?.label ??
-  status;
-
-export const getSupportTicketPriorityLabel = (
-  priority: SupportTicketPriority,
-) =>
-  supportTicketPriorityOptions.find((option) => option.value === priority)
-    ?.label ?? priority;
+export type {
+  SupportTicket,
+  SupportTicketPriority,
+  SupportTicketStatus,
+} from '@/services/support-tickets/types';
 
 export const supportTickets: SupportTicket[] = [
   {

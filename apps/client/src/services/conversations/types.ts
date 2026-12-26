@@ -8,6 +8,14 @@ export interface ConversationMessageRecord {
   createdAt: string;
 }
 
+export interface ConversationTicketRecord {
+  id: string;
+  code: string;
+  subject: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+  productName: string | null;
+}
+
 export interface ConversationRecord {
   id: string;
   productId: string | null;
@@ -19,6 +27,7 @@ export interface ConversationRecord {
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string | null;
+  supportTicket?: ConversationTicketRecord | null;
   messages: ConversationMessageRecord[];
 }
 

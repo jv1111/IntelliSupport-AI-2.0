@@ -17,6 +17,7 @@ const SELECTED_STORE_CHANGE_EVENT = 'selected-store-change';
 
 interface ConversationPageContentProps extends ClientConversationActions {
   storeName: string;
+  initialConversationId?: string;
   initialInquiry?: ClientInquiryContext;
 }
 
@@ -39,7 +40,8 @@ function getServerSelectedStoreSnapshot() {
 function statusVariant(status: TicketStatus) {
   if (status === 'Open') return 'warning';
   if (status === 'In Progress') return 'info';
-  return 'success';
+  if (status === 'Resolved') return 'success';
+  return 'muted';
 }
 
 function getConversationSearchText(
@@ -91,6 +93,7 @@ function toListEntry(
 
 export function ConversationPageContent({
   storeName,
+  initialConversationId,
   getOrCreateConversation,
   sendConversationMessage,
   getClientConversations,
@@ -123,6 +126,7 @@ export function ConversationPageContent({
   } = useClientConversations({
     storeName,
     selectedStoreName,
+    initialConversationId,
     getOrCreateConversation,
     getClientConversations,
     sendConversationMessage,

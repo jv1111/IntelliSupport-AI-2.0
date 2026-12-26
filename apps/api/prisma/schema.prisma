@@ -29,6 +29,19 @@ enum ConversationMessageType {
   SYSTEM_EVENT
 }
 
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum SupportTicketPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
 model UserBusiness {
   id                      String                   @id @default(cuid())
   username                String?                  @unique
@@ -53,6 +66,7 @@ model UserClient {
   sessions         Session[]
   productBookmarks ClientProductBookmark[]
   conversations    Conversation[]
+  supportTickets   SupportTicket[]
   oauthAccounts    OAuthAccount[]
 
   @@map("user_client")
@@ -144,6 +158,7 @@ model Store {
   botSettings            BotSetting[]
   botReplyConfigurations BotReplyConfiguration[]
   conversations          Conversation[]
+  supportTickets          SupportTicket[]
 
   @@map("store")
 }
@@ -166,6 +181,7 @@ model Product {
   clientBookmarks        ClientProductBookmark[]
   botReplyConfigurations BotReplyConfiguration[]
   conversations          Conversation[]
+  supportTickets          SupportTicket[]
 
   @@unique([storeId, sampleKey])
   @@index([storeId, createdAt])
@@ -285,6 +301,7 @@ model Conversation {
   product            Product?              @relation(fields: [productId], references: [id], onDelete: SetNull)
   userClient         UserClient?           @relation(fields: [userClientId], references: [id], onDelete: SetNull)
   messages           ConversationMessage[]
+  supportTicket      SupportTicket?
 
   @@index([storeId, lastMessageAt])
   @@index([storeId, status, lastMessageAt])
@@ -305,6 +322,49 @@ model ConversationMessage {
 
   @@index([conversationId, createdAt])
   @@map("conversation_message")
+}
+
+
+model SupportTicket {
+  id             String               @id @default(cuid())
+  code           String               @unique
+  subject        String
+  status         SupportTicketStatus  @default(OPEN)
+  priority       SupportTicketPriority @default(MEDIUM)
+  storeId        String               @map("store_id")
+  userClientId   String?              @map("user_client_id")
+  productId      String?              @map("product_id")
+  productName    String?              @map("product_name")
+  customerName   String?              @map("customer_name")
+  customerEmail  String?              @map("customer_email")
+  conversationId String?              @unique @map("conversation_id")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  store          Store                @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userClient     UserClient?          @relation(fields: [userClientId], references: [id], onDelete: SetNull)
+  product        Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+  conversation   Conversation?        @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  messages       SupportTicketMessage[]
+
+  @@index([storeId, createdAt])
+  @@index([storeId, status, updatedAt])
+  @@index([userClientId])
+  @@index([productId])
+  @@map("support_ticket")
+}
+
+model SupportTicketMessage {
+  id         String                  @id @default(cuid())
+  ticketId   String                  @map("ticket_id")
+  senderType ConversationSenderType  @map("sender_type")
+  messageType ConversationMessageType @map("message_type")
+  content    String                  @db.Text
+  metadata   Json?
+  createdAt  DateTime                @default(now()) @map("created_at")
+  ticket     SupportTicket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_ticket_message")
 }
 
 model Session {

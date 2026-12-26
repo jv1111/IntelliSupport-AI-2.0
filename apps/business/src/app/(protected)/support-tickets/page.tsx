@@ -2,7 +2,12 @@
 
 import { useMemo, useState } from 'react';
 
-import { Button, Pagination, formatChatTime } from '@intellisupport/ui';
+import {
+  Button,
+  ErrorMessage,
+  Pagination,
+  formatChatTime,
+} from '@intellisupport/ui';
 
 import { CreateTicketFromConversationModal } from '@/components/support-tickets/create-ticket-from-conversation-modal';
 import { SupportTicketsHeader } from '@/components/support-tickets/support-tickets-header';
@@ -19,13 +24,33 @@ import {
 import { TicketStats } from '@/components/support-tickets/ticket-stats';
 import { TicketChatBox } from '@/components/support-tickets/ticket-chat-box';
 import { TicketTable } from '@/components/support-tickets/ticket-table';
-import { businessConversations } from '@/sample/conversations';
+import { useBusinessConversations } from '@/hooks/use-business-conversations';
+import { useSupportTickets } from '@/hooks/use-support-tickets';
 import {
-  supportTicketMessages,
-  supportTickets,
-  type SupportTicket,
-  type SupportTicketPriority,
-} from '@/sample/support-tickets';
+  getConversation,
+  getConversations,
+} from '@/services/conversations/conversation-queries';
+import {
+  sendAgentConversationMessage,
+  sendGeneralChatMessage,
+} from '@/services/conversations/conversation-actions';
+import {
+  createBusinessSupportTicket,
+  deleteBusinessSupportTicket,
+  getBusinessSupportTickets,
+  updateBusinessSupportTicket,
+} from '@/services/support-tickets/support-ticket-actions';
+import {
+  supportTicketPriorityFromApi,
+  supportTicketPriorityToApi,
+  supportTicketStatusFromApi,
+  supportTicketStatusToApi,
+} from '@/services/support-tickets/constants';
+import type {
+  SupportTicket,
+  SupportTicketPriority,
+  SupportTicketRecord,
+} from '@/services/support-tickets/types';
 
 const PAGE_SIZE = 5;
 
@@ -35,12 +60,25 @@ const PRIORITY_RANK: Record<SupportTicketPriority, number> = {
   low: 2,
 };
 
-const conversationsWithoutTicket = businessConversations.filter(
-  (conversation) => conversation.kind !== 'ticket',
-);
+function toSupportTicket(record: SupportTicketRecord): SupportTicket {
+  const updatedAt = new Date(record.updatedAt);
+
+  return {
+    id: record.id,
+    code: record.code,
+    subject: record.subject,
+    productName: record.productName ?? '—',
+    priority: supportTicketPriorityFromApi(record.priority),
+    status: supportTicketStatusFromApi(record.status),
+    updatedAt: formatChatTime(updatedAt),
+    updatedAtTimestamp: updatedAt.getTime(),
+    conversationId: record.conversationId,
+    customerName: record.customerName,
+    customerEmail: record.customerEmail,
+  };
+}
 
 export default function SupportTicketsPage() {
-  const [tickets, setTickets] = useState(supportTickets);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TicketStatusFilter>('all');
   const [priorityFilter, setPriorityFilter] =
@@ -49,11 +87,40 @@ export default function SupportTicketsPage() {
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [chatTicketId, setChatTicketId] = useState<string | null>(null);
-  const [chatMessages, setChatMessages] = useState(supportTicketMessages);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreatingTicket, setIsCreatingTicket] = useState(false);
+  const [createTicketError, setCreateTicketError] = useState<string | null>(
+    null,
+  );
   const [conversationSearch, setConversationSearch] = useState('');
   const [selectedConversationId, setSelectedConversationId] =
     useState<string>();
+
+  const { conversations, selectConversation, sendMessage } =
+    useBusinessConversations({
+      getConversations,
+      getConversation,
+      sendAgentConversationMessage,
+      sendGeneralChatMessage,
+    });
+
+  const {
+    tickets: ticketRecords,
+    loadError: ticketLoadError,
+    createTicket,
+    updateTicket,
+    deleteTicket,
+  } = useSupportTickets({
+    getSupportTickets: getBusinessSupportTickets,
+    createSupportTicket: createBusinessSupportTicket,
+    updateSupportTicket: updateBusinessSupportTicket,
+    deleteSupportTicket: deleteBusinessSupportTicket,
+  });
+
+  const tickets = useMemo(
+    () => (ticketRecords ?? []).map(toSupportTicket),
+    [ticketRecords],
+  );
 
   const counts = useMemo(
     () => ({
@@ -62,6 +129,7 @@ export default function SupportTicketsPage() {
       inProgress: tickets.filter((ticket) => ticket.status === 'in-progress')
         .length,
       resolved: tickets.filter((ticket) => ticket.status === 'resolved').length,
+      closed: tickets.filter((ticket) => ticket.status === 'closed').length,
     }),
     [tickets],
   );
@@ -78,7 +146,13 @@ export default function SupportTicketsPage() {
 
       const matchesQuery =
         query.length === 0 ||
-        [ticket.code, ticket.subject, ticket.productName]
+        [
+          ticket.code,
+          ticket.subject,
+          ticket.productName,
+          ticket.customerName ?? '',
+          ticket.customerEmail ?? '',
+        ]
           .join(' ')
           .toLocaleLowerCase()
           .includes(query);
@@ -87,7 +161,9 @@ export default function SupportTicketsPage() {
     });
 
     if (sort === 'oldest') {
-      return [...matching].reverse();
+      return [...matching].sort(
+        (a, b) => (a.updatedAtTimestamp ?? 0) - (b.updatedAtTimestamp ?? 0),
+      );
     }
 
     if (sort === 'priority') {
@@ -96,7 +172,9 @@ export default function SupportTicketsPage() {
       );
     }
 
-    return matching;
+    return [...matching].sort(
+      (a, b) => (b.updatedAtTimestamp ?? 0) - (a.updatedAtTimestamp ?? 0),
+    );
   }, [tickets, search, statusFilter, priorityFilter, sort]);
 
   const pageCount = Math.max(1, Math.ceil(visibleTickets.length / PAGE_SIZE));
@@ -110,6 +188,32 @@ export default function SupportTicketsPage() {
 
   const chatTicket = tickets.find((ticket) => ticket.id === chatTicketId);
 
+  const chatConversation = chatTicket?.conversationId
+    ? conversations.find(
+        (conversation) => conversation.id === chatTicket.conversationId,
+      )
+    : undefined;
+
+  const existingConversationIds = useMemo(
+    () =>
+      new Set(
+        tickets
+          .map((ticket) => ticket.conversationId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    [tickets],
+  );
+
+  const conversationsWithoutTicket = useMemo(
+    () =>
+      ticketRecords === null
+        ? []
+        : conversations.filter(
+            (conversation) => !existingConversationIds.has(conversation.id),
+          ),
+    [ticketRecords, conversations, existingConversationIds],
+  );
+
   const filteredConversations = useMemo(() => {
     const query = conversationSearch.trim().toLocaleLowerCase();
 
@@ -121,7 +225,7 @@ export default function SupportTicketsPage() {
         .toLocaleLowerCase()
         .includes(query),
     );
-  }, [conversationSearch]);
+  }, [conversationsWithoutTicket, conversationSearch]);
 
   const selectedConversation =
     filteredConversations.find(
@@ -183,45 +287,106 @@ export default function SupportTicketsPage() {
     });
   };
 
-  const handleUpdateSelected = (values: TicketBulkEditValues) => {
-    setTickets((current) =>
-      current.map((ticket) =>
-        selectedIds.has(ticket.id)
-          ? { ...ticket, ...values, updatedAt: 'Just now' }
-          : ticket,
-      ),
-    );
+  const handleUpdateSelected = async (
+    values: TicketBulkEditValues,
+  ): Promise<string | null> => {
+    for (const ticket of selectedTickets) {
+      const error = await updateTicket(ticket.id, {
+        status: supportTicketStatusToApi(values.status),
+        priority: supportTicketPriorityToApi(values.priority),
+      });
+
+      if (error) return error;
+    }
+
+    setSelectedIds(new Set());
+    return null;
   };
 
-  const handleDeleteSelected = () => {
-    setTickets((current) =>
-      current.filter((ticket) => !selectedIds.has(ticket.id)),
-    );
-    setSelectedIds(new Set());
+  const handleDeleteSelected = async (): Promise<string | null> => {
+    for (const ticket of selectedTickets) {
+      const error = await deleteTicket(ticket.id);
+
+      if (error) return error;
+
+      setSelectedIds((current) => {
+        const next = new Set(current);
+        next.delete(ticket.id);
+        return next;
+      });
+    }
+
+    return null;
   };
 
   const handleCreateTicket = () => {
+    setCreateTicketError(null);
     setConversationSearch('');
-    setSelectedConversationId(conversationsWithoutTicket[0]?.id);
+
+    const firstConversation = conversationsWithoutTicket[0];
+
+    setSelectedConversationId(firstConversation?.id);
+
+    if (firstConversation) {
+      selectConversation(firstConversation.id);
+    }
+
     setIsCreateModalOpen(true);
   };
 
   const handleCloseCreateModal = () => {
     setIsCreateModalOpen(false);
+    setCreateTicketError(null);
   };
 
   const handleSelectConversation = (conversationId: string) => {
     setSelectedConversationId(conversationId);
+    selectConversation(conversationId);
   };
 
-  const handleConfirmCreateTicket = () => {
-    setIsCreateModalOpen(false);
-  };
+  const handleConfirmCreateTicket = async () => {
+    if (!selectedConversation || isCreatingTicket) return;
 
-  const handleViewTicket = () => {};
+    setIsCreatingTicket(true);
+    setCreateTicketError(null);
+
+    const subject =
+      selectedConversation.preview.trim() ||
+      (selectedConversation.kind === 'inquiry'
+        ? selectedConversation.subtitle
+        : 'Customer support request');
+
+    try {
+      const error = await createTicket({
+        subject,
+        conversationId: selectedConversation.id,
+      });
+
+      if (error) {
+        setCreateTicketError(error);
+        return;
+      }
+      setSelectedIds(new Set());
+      setPage(1);
+      setIsCreateModalOpen(false);
+    } catch (error) {
+      console.error('Support ticket operation failed.', error);
+      setCreateTicketError(
+        'Unable to create the support ticket. Please try again.',
+      );
+    } finally {
+      setIsCreatingTicket(false);
+    }
+  };
 
   const handleOpenChat = (ticket: SupportTicket) => {
+    if (!ticket.conversationId) {
+      console.warn('This ticket is not linked to a conversation.', ticket.id);
+      return;
+    }
+
     setChatTicketId(ticket.id);
+    selectConversation(ticket.conversationId);
   };
 
   const handleCloseChat = () => {
@@ -229,18 +394,10 @@ export default function SupportTicketsPage() {
   };
 
   const handleSendChatMessage = (text: string) => {
-    if (!chatTicket) return;
+    if (!chatTicket?.conversationId) return;
 
-    setChatMessages((current) => ({
-      ...current,
-      [chatTicket.id]: [
-        ...(current[chatTicket.id] ?? []),
-        { author: 'customer', text, time: formatChatTime() },
-      ],
-    }));
+    sendMessage(chatTicket.conversationId, text);
   };
-
-  const handleExport = () => {};
 
   return (
     <div className="flex h-full flex-col">
@@ -265,6 +422,12 @@ export default function SupportTicketsPage() {
           </Button>
         </div>
 
+        <ErrorMessage
+          message={ticketLoadError}
+          variant="banner"
+          className="mt-4"
+        />
+
         <div className="mt-5">
           <TicketStats counts={counts} />
         </div>
@@ -279,7 +442,6 @@ export default function SupportTicketsPage() {
             onStatusChange={handleStatusChange}
             onPriorityChange={handlePriorityChange}
             onSortChange={handleSortChange}
-            onExport={handleExport}
           />
         </div>
 
@@ -297,7 +459,6 @@ export default function SupportTicketsPage() {
             }
             onToggleTicket={handleToggleTicket}
             onToggleAll={handleToggleAll}
-            onViewDetails={handleViewTicket}
             onMessage={handleOpenChat}
           />
 
@@ -314,7 +475,7 @@ export default function SupportTicketsPage() {
         <TicketChatBox
           key={chatTicket.id}
           ticket={chatTicket}
-          messages={chatMessages[chatTicket.id] ?? []}
+          messages={chatConversation?.messages ?? []}
           onSendMessage={handleSendChatMessage}
           onClose={handleCloseChat}
         />
@@ -324,6 +485,8 @@ export default function SupportTicketsPage() {
         open={isCreateModalOpen}
         conversations={filteredConversations}
         selectedConversation={selectedConversation}
+        isLoading={isCreatingTicket}
+        errorMessage={createTicketError}
         search={conversationSearch}
         onSearchChange={setConversationSearch}
         onSelectConversation={handleSelectConversation}

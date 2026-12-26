@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 
 import { Button, Card, ChatBox, type ChatMessage } from '@intellisupport/ui';
 
-import type { SupportTicket } from '@/sample/support-tickets';
+import type { SupportTicket } from '@/services/support-tickets/types';
 
 interface TicketChatBoxProps {
   ticket: SupportTicket;

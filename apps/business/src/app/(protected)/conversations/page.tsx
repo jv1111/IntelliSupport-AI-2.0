@@ -15,6 +15,9 @@ import {
 } from '@intellisupport/ui';
 
 import { ConversationHeader } from '@/components/conversations/conversation-header';
+import { ClosedTicketNotice } from '@/components/conversations/closed-ticket-notice';
+import { CreateTicketAction } from '@/components/conversations/create-ticket-action';
+import { TicketActions } from '@/components/conversations/ticket-actions';
 import {
   getConversation,
   getConversations,
@@ -24,12 +27,39 @@ import {
   sendGeneralChatMessage,
 } from '@/services/conversations/conversation-actions';
 import {
+  createBusinessSupportTicket,
+  deleteBusinessSupportTicket,
+  getBusinessSupportTickets,
+  updateBusinessSupportTicket,
+} from '@/services/support-tickets/support-ticket-actions';
+import { getSupportTicketApiStatusLabel } from '@/services/support-tickets/constants';
+import {
   useBusinessConversations,
   type BusinessConversation,
   type ConversationTicketStatus,
 } from '@/hooks/use-business-conversations';
+import { useSupportTickets } from '@/hooks/use-support-tickets';
 
-type ConversationFilter = 'all' | ConversationKind;
+type ConversationFilter = 'all' | 'closed' | ConversationKind;
+
+function matchesConversationFilter(
+  conversation: BusinessConversation,
+  filter: ConversationFilter,
+) {
+  if (filter === 'all') return true;
+
+  const isClosed = conversation.ticketStatus === 'Closed';
+
+  if (filter === 'closed') return isClosed;
+
+  return !isClosed && conversation.kind === filter;
+}
+
+function getTicketSubject(conversation: BusinessConversation) {
+  return conversation.kind === 'inquiry'
+    ? conversation.subtitle
+    : `General Chat with ${conversation.title}`;
+}
 
 function getStatus(
   status?: ConversationTicketStatus,
@@ -37,6 +67,7 @@ function getStatus(
   if (!status) return undefined;
   if (status === 'Open') return { label: status, variant: 'warning' };
   if (status === 'In Progress') return { label: status, variant: 'info' };
+  if (status === 'Closed') return { label: status, variant: 'muted' };
   return { label: status, variant: 'success' };
 }
 
@@ -58,7 +89,12 @@ function toListEntry(
   return {
     id: conversation.id,
     kind: conversation.kind,
-    badgeLabel: conversation.kind === 'inquiry' ? 'Inquiry' : 'General Chat',
+    badgeLabel:
+      conversation.kind === 'ticket'
+        ? 'Ticket'
+        : conversation.kind === 'inquiry'
+          ? 'Inquiry'
+          : 'General Chat',
     title: conversation.title,
     subtitle: conversation.subtitle,
     preview: conversation.preview,
@@ -71,7 +107,7 @@ function toListEntry(
 
 export default function ConversationsPage() {
   const {
-    conversations,
+    conversations: chatConversations,
     selectedConversationId,
     selectConversation,
     sendMessage,
@@ -82,6 +118,31 @@ export default function ConversationsPage() {
     sendGeneralChatMessage,
   });
 
+  const { tickets, ticketsByConversation, createTicket, updateTicket } =
+    useSupportTickets({
+      getSupportTickets: getBusinessSupportTickets,
+      createSupportTicket: createBusinessSupportTicket,
+      updateSupportTicket: updateBusinessSupportTicket,
+      deleteSupportTicket: deleteBusinessSupportTicket,
+    });
+
+  const conversations = useMemo<BusinessConversation[]>(
+    () =>
+      chatConversations.map((conversation) => {
+        const ticket = ticketsByConversation.get(conversation.id);
+
+        return ticket
+          ? {
+              ...conversation,
+              kind: 'ticket',
+              ticketId: ticket.code,
+              ticketStatus: getSupportTicketApiStatusLabel(ticket.status),
+            }
+          : conversation;
+      }),
+    [chatConversations, ticketsByConversation],
+  );
+
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const [search, setSearch] = useState('');
 
@@ -89,7 +150,7 @@ export default function ConversationsPage() {
     const query = search.trim().toLocaleLowerCase();
 
     return conversations.filter((conversation) => {
-      const matchesFilter = filter === 'all' || conversation.kind === filter;
+      const matchesFilter = matchesConversationFilter(conversation, filter);
       const matchesQuery =
         query.length === 0 || getSearchText(conversation).includes(query);
 
@@ -110,8 +171,12 @@ export default function ConversationsPage() {
     (conversation) => conversation.kind === 'inquiry',
   ).length;
 
-  const ticketCount = conversations.filter(
-    (conversation) => conversation.kind === 'ticket',
+  const ticketCount = conversations.filter((conversation) =>
+    matchesConversationFilter(conversation, 'ticket'),
+  ).length;
+
+  const closedCount = conversations.filter((conversation) =>
+    matchesConversationFilter(conversation, 'closed'),
   ).length;
 
   const filterOptions: FilterTabOption<ConversationFilter>[] = [
@@ -127,10 +192,15 @@ export default function ConversationsPage() {
       count: inquiryCount,
     },
     { value: 'ticket', label: 'Tickets', count: ticketCount },
+    { value: 'closed', label: 'Closed', count: closedCount },
   ];
 
+  const activeTicket = activeConversation
+    ? ticketsByConversation.get(activeConversation.id)
+    : undefined;
+
   const handleSendMessage = (text: string) => {
-    if (!activeConversation) return;
+    if (!activeConversation || activeTicket?.status === 'CLOSED') return;
 
     sendMessage(activeConversation.id, text);
   };
@@ -196,8 +266,36 @@ export default function ConversationsPage() {
                   )
                 }
                 online={activeConversation.online}
-                status={getStatus(activeConversation.ticketStatus)}
+                headerAction={
+                  activeTicket ? (
+                    <TicketActions
+                      status={activeTicket.status}
+                      priority={activeTicket.priority}
+                      onPriorityChange={(priority) =>
+                        updateTicket(activeTicket.id, { priority })
+                      }
+                      onStatusChange={(status) =>
+                        updateTicket(activeTicket.id, { status })
+                      }
+                    />
+                  ) : tickets ? (
+                    <CreateTicketAction
+                      customerName={activeConversation.title}
+                      onConfirm={() =>
+                        createTicket({
+                          conversationId: activeConversation.id,
+                          subject: getTicketSubject(activeConversation),
+                        })
+                      }
+                    />
+                  ) : undefined
+                }
                 messages={activeConversation.messages}
+                footer={
+                  activeTicket?.status === 'CLOSED' ? (
+                    <ClosedTicketNotice />
+                  ) : undefined
+                }
                 placeholder="Type your reply to the customer..."
                 className="min-h-128"
                 onSendMessage={handleSendMessage}

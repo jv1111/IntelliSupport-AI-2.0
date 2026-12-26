@@ -14,8 +14,9 @@ import type {
   ConversationMessageRecord,
 } from '@/services/conversations/types';
 import type { ConversationSocketEvent } from '@/services/conversations/conversation-socket';
+import type { SupportTicketStatusLabel } from '@/services/support-tickets/types';
 
-export type ConversationTicketStatus = 'Open' | 'In Progress' | 'Resolved';
+export type ConversationTicketStatus = SupportTicketStatusLabel;
 
 export interface BusinessConversation {
   id: string;
