@@ -166,6 +166,14 @@ export class AuthResolver {
     return user;
   }
 
+  @Query(() => Boolean)
+  async myPasswordStatus(
+    @Context() context: AuthGraphQLContext,
+  ): Promise<boolean> {
+    const user = await getBusinessUser(context.req, this.sessionsService);
+    return this.authService.hasPassword(user.id);
+  }
+
   @Mutation(() => Boolean)
   async updateMyPassword(
     @Args('input') input: UpdatePasswordInput,

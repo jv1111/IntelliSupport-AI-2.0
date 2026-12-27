@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { CodeInput } from '../forms/code-input';
 import { ErrorMessage } from '../display/error-message';
+import { SuccessMessage } from '../display/success-message';
 import { Button } from './button';
 import { ConfirmationModal } from './confirmation-modal';
 
@@ -15,6 +16,7 @@ export interface VerificationCodeModalProps {
   codeLength?: number;
   resendSeconds?: number;
   error?: string;
+  successMessage?: string;
   changeLabel?: string;
   confirmLabel?: string;
   isLoading?: boolean;
@@ -47,6 +49,7 @@ function VerificationCodeDialog({
   codeLength = 6,
   resendSeconds = 45,
   error,
+  successMessage,
   changeLabel,
   confirmLabel = 'Verify Code',
   isLoading = false,
@@ -94,6 +97,7 @@ function VerificationCodeDialog({
           />
 
           <ErrorMessage message={error} variant="inline" className="w-full" />
+          <SuccessMessage message={successMessage} className="w-full" />
         </div>
 
         <div className="flex flex-col items-center gap-1">

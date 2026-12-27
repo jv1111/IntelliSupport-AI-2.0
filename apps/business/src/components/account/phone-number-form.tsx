@@ -9,6 +9,7 @@ import {
   DeleteConfirmationModal,
   Input,
   SmallBadge,
+  SuccessMessage,
 } from '@intellisupport/ui';
 import type { AccountPhone } from '@/sample/account';
 
@@ -17,6 +18,8 @@ const MAX_PHONES = 3;
 export interface PhoneNumberFormProps {
   countryPrefix: string;
   phones: AccountPhone[];
+  successMessage?: string;
+  infoMessage?: string;
   onAddPhoneNumber: (phoneNumber: string) => void;
   onUpdatePhoneNumber: (phoneId: string, phoneNumber: string) => void;
   onVerifyPhoneNumber: (phoneId: string) => void;
@@ -58,6 +61,8 @@ function PhoneInputRow({
 export function PhoneNumberForm({
   countryPrefix,
   phones,
+  successMessage,
+  infoMessage,
   onAddPhoneNumber,
   onUpdatePhoneNumber,
   onVerifyPhoneNumber,
@@ -102,6 +107,22 @@ export function PhoneNumberForm({
       setPhoneDraft('');
     }
   };
+
+  const feedback = (
+    <>
+      <SuccessMessage message={successMessage} />
+      {infoMessage && (
+        <Card
+          variant="info"
+          className="p-3 text-sm text-blue-800"
+          role="status"
+          aria-live="polite"
+        >
+          {infoMessage}
+        </Card>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -239,6 +260,7 @@ export function PhoneNumberForm({
               value={newPhone}
               onChange={setNewPhone}
             />
+            {feedback}
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
@@ -256,7 +278,11 @@ export function PhoneNumberForm({
               </Button>
             </div>
           </form>
-        ) : canAddPhone ? (
+        ) : (
+          <div className="mt-4 empty:hidden">{feedback}</div>
+        )}
+
+        {addingPhone ? null : canAddPhone ? (
           <Button
             type="button"
             size="sm"

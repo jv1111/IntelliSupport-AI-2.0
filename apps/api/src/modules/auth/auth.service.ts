@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   changePasswordSchema,
+  resetPasswordSchema,
   signUpSchema,
 } from '@intellisupport/validations/auth';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -329,15 +330,42 @@ export class AuthService {
     }
   }
 
+  async hasPassword(userBusinessId: string): Promise<boolean> {
+    const user = await this.prisma.userBusiness.findUnique({
+      where: { id: userBusinessId },
+      select: { passwordHash: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Business account is unavailable');
+    }
+
+    return user.passwordHash !== null;
+  }
+
   async updatePassword(
     userBusinessId: string,
     input: UpdatePasswordInput,
   ): Promise<boolean> {
-    const validation = changePasswordSchema.safeParse({
-      currentPassword: input.currentPassword,
-      newPassword: input.newPassword,
-      confirmPassword: input.newPassword,
+    const user = await this.prisma.userBusiness.findUnique({
+      where: { id: userBusinessId },
+      select: { passwordHash: true },
     });
+
+    if (!user) {
+      throw new UnauthorizedException('Business account is unavailable');
+    }
+
+    const validation = user.passwordHash
+      ? changePasswordSchema.safeParse({
+          currentPassword: input.currentPassword ?? '',
+          newPassword: input.newPassword,
+          confirmPassword: input.confirmPassword,
+        })
+      : resetPasswordSchema.safeParse({
+          newPassword: input.newPassword,
+          confirmPassword: input.confirmPassword,
+        });
 
     if (!validation.success) {
       throw new BadRequestException(
@@ -345,29 +373,31 @@ export class AuthService {
       );
     }
 
-    const { currentPassword, newPassword } = validation.data;
-
-    const user = await this.prisma.userBusiness.findUnique({
-      where: { id: userBusinessId },
-      select: { passwordHash: true },
-    });
-
     if (
-      !user?.passwordHash ||
+      user.passwordHash &&
       !(await this.passwordService.verifyPassword(
-        currentPassword,
+        input.currentPassword ?? '',
         user.passwordHash,
       ))
     ) {
       throw new UnauthorizedException('Current password is incorrect');
     }
 
-    const passwordHash = await this.passwordService.hashPassword(newPassword);
+    const passwordHash = await this.passwordService.hashPassword(
+      input.newPassword,
+    );
 
-    await this.prisma.userBusiness.update({
-      where: { id: userBusinessId },
+    const updated = await this.prisma.userBusiness.updateMany({
+      where: {
+        id: userBusinessId,
+        passwordHash: user.passwordHash,
+      },
       data: { passwordHash },
     });
+
+    if (updated.count !== 1) {
+      throw new ConflictException('Password has changed. Please try again.');
+    }
 
     return true;
   }

@@ -5,15 +5,25 @@ import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
 import {
   changePasswordSchema,
+  resetPasswordSchema,
   type ChangePasswordValues,
 } from '@intellisupport/validations/auth';
 
-import { Button, Card, ErrorMessage, FormikInput } from '@intellisupport/ui';
+import {
+  Button,
+  Card,
+  ErrorMessage,
+  FormikInput,
+  SuccessMessage,
+} from '@intellisupport/ui';
 
 export interface ChangePasswordFormProps {
+  hasPassword: boolean;
+  successMessage?: string;
   onUpdatePassword: (
-    currentPassword: string,
+    currentPassword: string | undefined,
     newPassword: string,
+    confirmPassword: string,
   ) => void | Promise<void>;
 }
 
@@ -25,8 +35,14 @@ const initialValues: ChangePasswordValues = {
 
 function validateChangePassword(
   values: ChangePasswordValues,
+  hasPassword: boolean,
 ): FormikErrors<ChangePasswordValues> {
-  const result = changePasswordSchema.safeParse(values);
+  const result = hasPassword
+    ? changePasswordSchema.safeParse(values)
+    : resetPasswordSchema.safeParse({
+        newPassword: values.newPassword,
+        confirmPassword: values.confirmPassword,
+      });
 
   if (result.success) {
     return {};
@@ -37,7 +53,7 @@ function validateChangePassword(
       const field = issue.path[0];
 
       if (
-        (field === 'currentPassword' ||
+        ((hasPassword && field === 'currentPassword') ||
           field === 'newPassword' ||
           field === 'confirmPassword') &&
         !errors[field]
@@ -52,6 +68,8 @@ function validateChangePassword(
 }
 
 export function ChangePasswordForm({
+  hasPassword,
+  successMessage,
   onUpdatePassword,
 }: ChangePasswordFormProps) {
   return (
@@ -72,19 +90,25 @@ export function ChangePasswordForm({
             Security &amp; Password
           </h2>
           <p className="mt-0.5 text-sm text-text-muted">
-            Update your login credentials.
+            {hasPassword
+              ? 'Update your login credentials.'
+              : 'Add a password to your account for another way to sign in.'}
           </p>
         </div>
       </div>
 
       <Formik
         initialValues={initialValues}
-        validate={validateChangePassword}
+        validate={(values) => validateChangePassword(values, hasPassword)}
         onSubmit={async (values, { resetForm, setStatus }) => {
           setStatus(undefined);
 
           try {
-            await onUpdatePassword(values.currentPassword, values.newPassword);
+            await onUpdatePassword(
+              hasPassword ? values.currentPassword : undefined,
+              values.newPassword,
+              values.confirmPassword,
+            );
             resetForm();
           } catch (error) {
             setStatus(
@@ -100,15 +124,17 @@ export function ChangePasswordForm({
             className="flex flex-col gap-4"
             onChange={() => setStatus(undefined)}
           >
-            <FormikInput
-              id="account-current-password"
-              name="currentPassword"
-              label="Current Password"
-              type="password"
-              autoComplete="current-password"
-              showPasswordIcon={<Eye size={16} aria-hidden="true" />}
-              hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
-            />
+            {hasPassword && (
+              <FormikInput
+                id="account-current-password"
+                name="currentPassword"
+                label="Current Password"
+                type="password"
+                autoComplete="current-password"
+                showPasswordIcon={<Eye size={16} aria-hidden="true" />}
+                hidePasswordIcon={<EyeOff size={16} aria-hidden="true" />}
+              />
+            )}
             <FormikInput
               id="account-new-password"
               name="newPassword"
@@ -122,7 +148,7 @@ export function ChangePasswordForm({
             <FormikInput
               id="account-confirm-password"
               name="confirmPassword"
-              label="Confirm New Password"
+              label={hasPassword ? 'Confirm New Password' : 'Confirm Password'}
               type="password"
               autoComplete="new-password"
               placeholder="Confirm new password"
@@ -131,10 +157,17 @@ export function ChangePasswordForm({
             />
 
             <ErrorMessage message={status} variant="inline" />
+            <SuccessMessage message={successMessage} />
 
             <div className="flex justify-end">
               <Button type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting ? 'Updating...' : 'Update Password'}
+                {isSubmitting
+                  ? hasPassword
+                    ? 'Updating...'
+                    : 'Adding...'
+                  : hasPassword
+                    ? 'Update Password'
+                    : 'Add Password'}
               </Button>
             </div>
           </Form>

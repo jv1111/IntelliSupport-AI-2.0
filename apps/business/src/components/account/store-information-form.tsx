@@ -3,7 +3,13 @@
 import { useState, type FormEvent } from 'react';
 import { Store } from 'lucide-react';
 
-import { Button, Card, ErrorMessage, Input } from '@intellisupport/ui';
+import {
+  Button,
+  Card,
+  ErrorMessage,
+  Input,
+  SuccessMessage,
+} from '@intellisupport/ui';
 import { Textarea } from '@/components/textarea';
 
 export interface StoreInformationFormProps {
@@ -12,6 +18,7 @@ export interface StoreInformationFormProps {
   storeName: string;
   storeUrl: string;
   description: string;
+  successMessage?: string;
   onUpdateStoreInformation: (
     storeName: string,
     description: string,
@@ -24,6 +31,7 @@ export function StoreInformationForm({
   storeName,
   storeUrl,
   description,
+  successMessage,
   onUpdateStoreInformation,
 }: StoreInformationFormProps) {
   const [storeNameDraft, setStoreNameDraft] = useState(storeName);
@@ -117,6 +125,7 @@ export function StoreInformationForm({
         </div>
 
         <ErrorMessage message={error} variant="inline" />
+        <SuccessMessage message={successMessage} />
 
         <div className="flex justify-end">
           <Button type="submit" size="sm" disabled={isSaving}>

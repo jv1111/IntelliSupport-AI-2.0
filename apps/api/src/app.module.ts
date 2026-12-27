@@ -6,6 +6,7 @@ import type { Request, Response } from 'express';
 import { AppResolver } from './app.resolver.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ClientAuthModule } from './modules/client-auth/client-auth.module.js';
+import { ClientEmailModule } from './modules/client-email/client-email.module.js';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
 import { BotManagerModule } from './modules/bot-manager/bot-manager.module.js';
@@ -29,6 +30,7 @@ import { SupportTicketsModule } from './modules/support-tickets/support-tickets.
     }),
     AuthModule,
     ClientAuthModule,
+    ClientEmailModule,
     KnowledgeModule,
     ProductsModule,
     BotManagerModule,

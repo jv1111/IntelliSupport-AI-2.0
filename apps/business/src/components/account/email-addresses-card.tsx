@@ -10,11 +10,13 @@ import {
   ErrorMessage,
   Input,
   SmallBadge,
+  SuccessMessage,
 } from '@intellisupport/ui';
 import type { BusinessEmail } from '@/services/business-email/types';
 
 export interface EmailAddressesCardProps {
   emails: BusinessEmail[];
+  successMessage?: string;
   onAddEmail: (address: string) => Promise<void>;
   onUpdateEmail: (emailId: string, address: string) => Promise<void>;
   onSetPrimaryEmail: (emailId: string) => Promise<void>;
@@ -30,6 +32,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 
 export function EmailAddressesCard({
   emails,
+  successMessage,
   onAddEmail,
   onUpdateEmail,
   onSetPrimaryEmail,
@@ -58,6 +61,7 @@ export function EmailAddressesCard({
     if (!emailToDelete) return;
 
     setDeleteError('');
+    setPrimaryError('');
 
     try {
       await onDeleteEmail(emailToDelete.id);
@@ -79,6 +83,7 @@ export function EmailAddressesCard({
     if (!address) return;
 
     setAddError('');
+    setPrimaryError('');
 
     try {
       await onAddEmail(address);
@@ -99,6 +104,7 @@ export function EmailAddressesCard({
     if (!address) return;
 
     setEditError('');
+    setPrimaryError('');
 
     try {
       await onUpdateEmail(emailId, address);
@@ -120,6 +126,13 @@ export function EmailAddressesCard({
       );
     }
   };
+
+  const feedback = (
+    <>
+      <ErrorMessage message={primaryError} variant="inline" />
+      <SuccessMessage message={successMessage} />
+    </>
+  );
 
   return (
     <>
@@ -156,36 +169,33 @@ export function EmailAddressesCard({
                   onSubmit={(event) => handleUpdateEmail(event, email.id)}
                   className="flex min-w-0 flex-1 flex-col gap-2"
                 >
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <Input
-                      type="email"
-                      label={`Update ${email.isPrimary ? 'primary' : 'additional'} email`}
-                      value={emailDraft}
-                      onChange={(event) => {
-                        setEmailDraft(event.target.value);
+                  <Input
+                    type="email"
+                    label={`Update ${email.isPrimary ? 'primary' : 'additional'} email`}
+                    value={emailDraft}
+                    onChange={(event) => {
+                      setEmailDraft(event.target.value);
+                      setEditError('');
+                    }}
+                    required
+                  />
+                  <ErrorMessage message={editError} variant="inline" />
+                  <div className="flex justify-end gap-2">
+                    <Button type="submit" size="sm">
+                      Save
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setEditingEmailId(null);
                         setEditError('');
                       }}
-                      containerClassName="min-w-0 flex-1"
-                      required
-                    />
-                    <div className="flex gap-2">
-                      <Button type="submit" size="sm">
-                        Save
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setEditingEmailId(null);
-                          setEditError('');
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
+                    >
+                      Cancel
+                    </Button>
                   </div>
-                  <ErrorMessage message={editError} variant="inline" />
                 </form>
               ) : (
                 <>
@@ -281,12 +291,6 @@ export function EmailAddressesCard({
           )}
         </ul>
 
-        <ErrorMessage
-          message={primaryError}
-          variant="inline"
-          className="mt-4"
-        />
-
         {addingEmail ? (
           <form onSubmit={handleAddEmail} className="mt-5 flex flex-col gap-2">
             <Input
@@ -301,6 +305,7 @@ export function EmailAddressesCard({
               required
             />
             <ErrorMessage message={addError} variant="inline" />
+            {feedback}
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
@@ -319,7 +324,13 @@ export function EmailAddressesCard({
               </Button>
             </div>
           </form>
-        ) : canAddEmail ? (
+        ) : (
+          <div className="mt-4 flex flex-col gap-2 empty:hidden">
+            {feedback}
+          </div>
+        )}
+
+        {addingEmail ? null : canAddEmail ? (
           <Button
             type="button"
             size="sm"

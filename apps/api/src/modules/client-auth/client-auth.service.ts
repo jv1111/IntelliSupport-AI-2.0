@@ -4,7 +4,11 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { signUpSchema } from '@intellisupport/validations/auth';
+import {
+  changePasswordSchema,
+  resetPasswordSchema,
+  signUpSchema,
+} from '@intellisupport/validations/auth';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PasswordService } from '../security/password.service.js';
@@ -12,6 +16,7 @@ import { SessionsService } from '../sessions/sessions.service.js';
 import { GoogleAuthService } from '../auth/google-auth.service.js';
 import type { ClientAuthInput } from './dto/client-auth.input.js';
 import type { CompleteGoogleClientOnboardingInput } from './dto/complete-google-client-onboarding.input.js';
+import type { UpdatePasswordInput } from '../auth/dto/update-password.input.js';
 import type { ClientAuthUser } from './models/client-auth-user.model.js';
 
 const clientSignUpSchema = signUpSchema.omit({ storeName: true });
@@ -90,6 +95,16 @@ export class ClientAuthService {
             provider: 'google',
             providerSubject: identity.subject,
             accountType: 'client',
+          },
+        });
+
+        await transaction.clientEmail.create({
+          data: {
+            userClientId: user.id,
+            email: identity.email,
+            normalizedEmail: identity.email.toLowerCase(),
+            isPrimary: true,
+            verifiedAt: new Date(),
           },
         });
 
@@ -297,6 +312,78 @@ export class ClientAuthService {
       sessionToken,
       expiresAt,
     };
+  }
+
+  async hasPassword(userClientId: string): Promise<boolean> {
+    const user = await this.prisma.userClient.findUnique({
+      where: { id: userClientId },
+      select: { passwordHash: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Client account is unavailable');
+    }
+
+    return user.passwordHash !== null;
+  }
+
+  async updatePassword(
+    userClientId: string,
+    input: UpdatePasswordInput,
+  ): Promise<boolean> {
+    const user = await this.prisma.userClient.findUnique({
+      where: { id: userClientId },
+      select: { passwordHash: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Client account is unavailable');
+    }
+
+    const validation = user.passwordHash
+      ? changePasswordSchema.safeParse({
+          currentPassword: input.currentPassword ?? '',
+          newPassword: input.newPassword,
+          confirmPassword: input.confirmPassword,
+        })
+      : resetPasswordSchema.safeParse({
+          newPassword: input.newPassword,
+          confirmPassword: input.confirmPassword,
+        });
+
+    if (!validation.success) {
+      throw new BadRequestException(
+        validation.error.issues.map((issue) => issue.message),
+      );
+    }
+
+    if (
+      user.passwordHash &&
+      !(await this.passwordService.verifyPassword(
+        input.currentPassword ?? '',
+        user.passwordHash,
+      ))
+    ) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    const passwordHash = await this.passwordService.hashPassword(
+      input.newPassword,
+    );
+
+    const updated = await this.prisma.userClient.updateMany({
+      where: {
+        id: userClientId,
+        passwordHash: user.passwordHash,
+      },
+      data: { passwordHash },
+    });
+
+    if (updated.count !== 1) {
+      throw new ConflictException('Password has changed. Please try again.');
+    }
+
+    return true;
   }
 
   private async createGoogleSession(

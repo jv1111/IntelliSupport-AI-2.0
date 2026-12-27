@@ -26,13 +26,15 @@ async function loadModule(modulePath) {
 const [
   { AuthService },
   { AuthResolver },
+  { PasswordRecoveryService },
   { PasswordService },
   cookieModule,
   verificationModule,
 ] = await Promise.all([
   loadModule('modules/auth/auth.service.js'),
   loadModule('modules/auth/auth.resolver.js'),
-  loadModule('modules/auth/password.service.js'),
+  loadModule('modules/auth/password-recovery.service.js'),
+  loadModule('modules/security/password.service.js'),
   loadModule('modules/auth/session-cookie.js'),
   loadModule('common/verification-code.js'),
 ]);
@@ -45,7 +47,6 @@ function createAuthService({
   sessionsService = {},
   passwordService = {},
   storeService = {},
-  mailService = {},
   googleAuthService = {},
 } = {}) {
   return new AuthService(
@@ -53,9 +54,20 @@ function createAuthService({
     sessionsService,
     passwordService,
     storeService,
-    mailService,
     googleAuthService,
   );
+}
+
+function createPasswordRecoveryService({
+  prisma = {},
+  passwordService = {},
+  mailService = {},
+} = {}) {
+  return new PasswordRecoveryService(prisma, passwordService, mailService);
+}
+
+function createAuthResolver(authService = {}, sessionsService = {}) {
+  return new AuthResolver(authService, {}, sessionsService);
 }
 
 async function withVerificationSecret(callback) {
@@ -431,8 +443,9 @@ test('AUTH SUCCESS: update password verifies the current password and saves the 
         findUnique: async () => ({
           passwordHash: 'current-hash',
         }),
-        update: async ({ data }) => {
+        updateMany: async ({ data }) => {
           updatedData = data;
+          return { count: 1 };
         },
       },
     },
@@ -446,6 +459,7 @@ test('AUTH SUCCESS: update password verifies the current password and saves the 
   const result = await service.updatePassword('business-1', {
     currentPassword: 'Current123',
     newPassword: 'NewPassword456',
+    confirmPassword: 'NewPassword456',
   });
 
   assert.equal(result, true);
@@ -468,7 +482,7 @@ test('AUTH SUCCESS: password reset request creates a challenge and sends a verif
       },
     };
 
-    const service = createAuthService({
+    const service = createPasswordRecoveryService({
       prisma: {
         businessEmail: {
           findFirst: async () => ({
@@ -527,7 +541,7 @@ test('AUTH SUCCESS: password reset verification issues a token and resets the pa
       },
     };
 
-    const service = createAuthService({
+    const service = createPasswordRecoveryService({
       prisma: {
         passwordResetChallenge: {
           findUnique: async () => ({
@@ -592,7 +606,7 @@ test('AUTH SUCCESS: login resolver sets the session cookie', async () => {
   const expiresAt = new Date(Date.now() + 86_400_000);
   let cookie;
 
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {
       login: async () => ({
         user: {
@@ -633,7 +647,7 @@ test('AUTH SUCCESS: logout revokes the current session and clears the cookie', a
   let revokedToken;
   let clearedCookie;
 
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {},
     {
       revoke: async (token) => {

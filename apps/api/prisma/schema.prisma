@@ -68,19 +68,46 @@ model UserClient {
   conversations    Conversation[]
   supportTickets   SupportTicket[]
   oauthAccounts    OAuthAccount[]
+  emails           ClientEmail[]
 
   @@map("user_client")
 }
 
+model ClientEmail {
+  id                        String       @id @default(cuid())
+  userClientId              String       @map("user_client_id")
+  email                     String
+  normalizedEmail           String       @map("normalized_email")
+  isPrimary                 Boolean      @default(false) @map("is_primary")
+  verifiedAt                DateTime?    @map("verified_at")
+  verificationCodeHash      String?      @map("verification_code_hash")
+  verificationCodeExpiresAt DateTime?    @map("verification_code_expires_at")
+  verificationAttempts      Int          @default(0) @map("verification_attempts")
+  lastVerificationSentAt    DateTime?    @map("last_verification_sent_at")
+  replacesEmailId           String?      @unique(map: "client_email_replaces_email_id_key") @map("replaces_email_id")
+  replacesEmail             ClientEmail? @relation("ClientEmailReplacement", fields: [replacesEmailId], references: [id], onDelete: SetNull)
+  replacement               ClientEmail? @relation("ClientEmailReplacement")
+  createdAt                 DateTime     @default(now()) @map("created_at")
+  updatedAt                 DateTime     @updatedAt @map("updated_at")
+  userClient                UserClient   @relation(fields: [userClientId], references: [id], onDelete: Cascade)
+
+  @@unique([userClientId, normalizedEmail], map: "client_email_owner_normalized_email_key")
+  @@unique([normalizedEmail], where: { verifiedAt: { not: null } }, map: "client_email_verified_normalized_email_key")
+  @@unique([userClientId], where: { isPrimary: true }, map: "client_email_one_primary_per_owner_idx")
+  @@index([userClientId, createdAt], map: "client_email_user_client_id_created_at_idx")
+  @@index([normalizedEmail], map: "client_email_normalized_email_idx")
+  @@map("client_email")
+}
+
 model OAuthAccount {
-  id              String       @id @default(cuid())
-  userBusinessId  String?      @map("user_business_id")
-  userClientId    String?      @map("user_client_id")
+  id              String        @id @default(cuid())
+  userBusinessId  String?       @map("user_business_id")
+  userClientId    String?       @map("user_client_id")
   provider        String
-  providerSubject String       @map("provider_subject")
-  accountType     String       @default("business") @map("account_type")
-  createdAt       DateTime     @default(now()) @map("created_at")
-  updatedAt       DateTime     @updatedAt @map("updated_at")
+  providerSubject String        @map("provider_subject")
+  accountType     String        @default("business") @map("account_type")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
   userBusiness    UserBusiness? @relation(fields: [userBusinessId], references: [id], onDelete: Cascade)
   userClient      UserClient?   @relation(fields: [userClientId], references: [id], onDelete: Cascade)
 
@@ -158,7 +185,7 @@ model Store {
   botSettings            BotSetting[]
   botReplyConfigurations BotReplyConfiguration[]
   conversations          Conversation[]
-  supportTickets          SupportTicket[]
+  supportTickets         SupportTicket[]
 
   @@map("store")
 }
@@ -181,7 +208,7 @@ model Product {
   clientBookmarks        ClientProductBookmark[]
   botReplyConfigurations BotReplyConfiguration[]
   conversations          Conversation[]
-  supportTickets          SupportTicket[]
+  supportTickets         SupportTicket[]
 
   @@unique([storeId, sampleKey])
   @@index([storeId, createdAt])
@@ -324,26 +351,25 @@ model ConversationMessage {
   @@map("conversation_message")
 }
 
-
 model SupportTicket {
-  id             String               @id @default(cuid())
-  code           String               @unique
+  id             String                 @id @default(cuid())
+  code           String                 @unique
   subject        String
-  status         SupportTicketStatus  @default(OPEN)
-  priority       SupportTicketPriority @default(MEDIUM)
-  storeId        String               @map("store_id")
-  userClientId   String?              @map("user_client_id")
-  productId      String?              @map("product_id")
-  productName    String?              @map("product_name")
-  customerName   String?              @map("customer_name")
-  customerEmail  String?              @map("customer_email")
-  conversationId String?              @unique @map("conversation_id")
-  createdAt      DateTime             @default(now()) @map("created_at")
-  updatedAt      DateTime             @updatedAt @map("updated_at")
-  store          Store                @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  userClient     UserClient?          @relation(fields: [userClientId], references: [id], onDelete: SetNull)
-  product        Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
-  conversation   Conversation?        @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  status         SupportTicketStatus    @default(OPEN)
+  priority       SupportTicketPriority  @default(MEDIUM)
+  storeId        String                 @map("store_id")
+  userClientId   String?                @map("user_client_id")
+  productId      String?                @map("product_id")
+  productName    String?                @map("product_name")
+  customerName   String?                @map("customer_name")
+  customerEmail  String?                @map("customer_email")
+  conversationId String?                @unique @map("conversation_id")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @updatedAt @map("updated_at")
+  store          Store                  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userClient     UserClient?            @relation(fields: [userClientId], references: [id], onDelete: SetNull)
+  product        Product?               @relation(fields: [productId], references: [id], onDelete: SetNull)
+  conversation   Conversation?          @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   messages       SupportTicketMessage[]
 
   @@index([storeId, createdAt])
@@ -354,14 +380,14 @@ model SupportTicket {
 }
 
 model SupportTicketMessage {
-  id         String                  @id @default(cuid())
-  ticketId   String                  @map("ticket_id")
-  senderType ConversationSenderType  @map("sender_type")
+  id          String                  @id @default(cuid())
+  ticketId    String                  @map("ticket_id")
+  senderType  ConversationSenderType  @map("sender_type")
   messageType ConversationMessageType @map("message_type")
-  content    String                  @db.Text
-  metadata   Json?
-  createdAt  DateTime                @default(now()) @map("created_at")
-  ticket     SupportTicket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  content     String                  @db.Text
+  metadata    Json?
+  createdAt   DateTime                @default(now()) @map("created_at")
+  ticket      SupportTicket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@index([ticketId, createdAt])
   @@map("support_ticket_message")

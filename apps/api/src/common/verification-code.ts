@@ -5,7 +5,8 @@ export const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
 export const VERIFICATION_RESEND_INTERVAL_MS = 45 * 1000;
 export const MAX_VERIFICATION_ATTEMPTS = 5;
 
-type VerificationCodePurpose = 'business-email' | 'password-reset';
+type VerificationCodePurpose =
+  'business-email' | 'client-email' | 'password-reset';
 
 const PURPOSE_SETTINGS: Record<
   VerificationCodePurpose,
@@ -13,6 +14,10 @@ const PURPOSE_SETTINGS: Record<
 > = {
   'business-email': {
     prefix: '',
+    configurationError: 'Email verification is not configured',
+  },
+  'client-email': {
+    prefix: 'client-email-verification-code:',
     configurationError: 'Email verification is not configured',
   },
   'password-reset': {

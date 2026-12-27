@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { ClientAuthService } from './client-auth.service.js';
 import { ClientAuthInput } from './dto/client-auth.input.js';
+import { UpdatePasswordInput } from '../auth/dto/update-password.input.js';
 import { CompleteGoogleClientOnboardingInput } from './dto/complete-google-client-onboarding.input.js';
 import { ClientAuthUser } from './models/client-auth-user.model.js';
 import { ClientLoginResult } from './models/client-login-result.model.js';
@@ -128,6 +129,45 @@ export class ClientAuthResolver {
     }
 
     return user;
+  }
+
+  @Query(() => Boolean)
+  async myClientPasswordStatus(
+    @Context() context: ClientAuthGraphQLContext,
+  ): Promise<boolean> {
+    const sessionToken = getClientSessionToken(context.req);
+
+    if (!sessionToken) {
+      throw new UnauthorizedException('Client authentication required');
+    }
+
+    const client = await this.sessionsService.validateClient(sessionToken);
+
+    if (!client) {
+      throw new UnauthorizedException('Client session is invalid or expired');
+    }
+
+    return this.clientAuthService.hasPassword(client.id);
+  }
+
+  @Mutation(() => Boolean)
+  async updateClientPassword(
+    @Args('input') input: UpdatePasswordInput,
+    @Context() context: ClientAuthGraphQLContext,
+  ): Promise<boolean> {
+    const sessionToken = getClientSessionToken(context.req);
+
+    if (!sessionToken) {
+      throw new UnauthorizedException('Client authentication required');
+    }
+
+    const client = await this.sessionsService.validateClient(sessionToken);
+
+    if (!client) {
+      throw new UnauthorizedException('Client session is invalid or expired');
+    }
+
+    return this.clientAuthService.updatePassword(client.id, input);
   }
 
   @Mutation(() => Boolean)

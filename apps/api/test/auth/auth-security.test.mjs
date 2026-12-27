@@ -33,6 +33,7 @@ async function loadModule(modulePath) {
 const [
   { AuthService },
   { AuthResolver },
+  { PasswordRecoveryService },
   { GoogleAuthService },
   { SessionsService },
   businessSessionModule,
@@ -41,6 +42,7 @@ const [
 ] = await Promise.all([
   loadModule('modules/auth/auth.service.js'),
   loadModule('modules/auth/auth.resolver.js'),
+  loadModule('modules/auth/password-recovery.service.js'),
   loadModule('modules/auth/google-auth.service.js'),
   loadModule('modules/sessions/sessions.service.js'),
   loadModule('modules/auth/business-session.js'),
@@ -57,7 +59,6 @@ function createAuthService({
   sessionsService = {},
   passwordService = {},
   storeService = {},
-  mailService = {},
   googleAuthService = {},
 } = {}) {
   return new AuthService(
@@ -65,9 +66,20 @@ function createAuthService({
     sessionsService,
     passwordService,
     storeService,
-    mailService,
     googleAuthService,
   );
+}
+
+function createPasswordRecoveryService({
+  prisma = {},
+  passwordService = {},
+  mailService = {},
+} = {}) {
+  return new PasswordRecoveryService(prisma, passwordService, mailService);
+}
+
+function createAuthResolver(authService = {}, sessionsService = {}) {
+  return new AuthResolver(authService, {}, sessionsService);
 }
 
 async function withEnv(values, callback) {
@@ -320,7 +332,7 @@ test('AUTH SECURITY: Google authentication rejects origins containing paths', as
 test('AUTH SECURITY: Google resolver rejects requests without the expected request header', async () => {
   let googleLoginCalled = false;
 
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {
       googleLogin: async () => {
         googleLoginCalled = true;
@@ -347,7 +359,7 @@ test('AUTH SECURITY: Google resolver rejects requests without the expected reque
 });
 
 test('AUTH SECURITY: Google resolver rejects requests without an origin', async () => {
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {
       googleLogin: async () => {},
     },
@@ -370,7 +382,7 @@ test('AUTH SECURITY: Google resolver rejects requests without an origin', async 
 });
 
 test('AUTH SECURITY: Google onboarding rejects requests without an onboarding session', async () => {
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {},
     {
       validateOnboarding: async () => null,
@@ -389,7 +401,7 @@ test('AUTH SECURITY: Google onboarding rejects requests without an onboarding se
 });
 
 test('AUTH SECURITY: Google onboarding completion rejects missing onboarding authentication', async () => {
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {},
     {
       validateOnboarding: async () => null,
@@ -477,33 +489,51 @@ test('AUTH SECURITY: password update rejects an incorrect current password', asy
     service.updatePassword('business-1', {
       currentPassword: 'WrongPassword123',
       newPassword: 'NewPassword123',
+      confirmPassword: 'NewPassword123',
     }),
     UnauthorizedException,
   );
 });
 
-test('AUTH SECURITY: password update rejects accounts without a password hash', async () => {
+test('AUTH SECURITY: password update allows accounts without a password hash to add one', async () => {
+  let updatedRecord;
+
   const service = createAuthService({
     prisma: {
       userBusiness: {
         findUnique: async () => ({
           passwordHash: null,
         }),
+        updateMany: async (args) => {
+          updatedRecord = args;
+          return { count: 1 };
+        },
       },
+    },
+    passwordService: {
+      hashPassword: async (password) => `new-hash-${password}`,
     },
   });
 
-  await assert.rejects(
-    service.updatePassword('business-1', {
-      currentPassword: 'Password123',
-      newPassword: 'NewPassword123',
-    }),
-    UnauthorizedException,
-  );
+  const result = await service.updatePassword('business-1', {
+    newPassword: 'NewPassword123',
+    confirmPassword: 'NewPassword123',
+  });
+
+  assert.equal(result, true);
+  assert.deepEqual(updatedRecord, {
+    where: {
+      id: 'business-1',
+      passwordHash: null,
+    },
+    data: {
+      passwordHash: 'new-hash-NewPassword123',
+    },
+  });
 });
 
 test('AUTH SECURITY: password reset rejects invalid email addresses', async () => {
-  const service = createAuthService();
+  const service = createPasswordRecoveryService();
 
   for (const email of ['', 'invalid', 'missing@', 'a'.repeat(255)]) {
     await assert.rejects(
@@ -519,7 +549,7 @@ test('AUTH SECURITY: password reset rejects requests when verification is not co
       BUSINESS_EMAIL_VERIFICATION_SECRET: null,
     },
     async () => {
-      const service = createAuthService();
+      const service = createPasswordRecoveryService();
 
       await assert.rejects(
         service.requestPasswordReset('owner@example.com'),
@@ -531,7 +561,7 @@ test('AUTH SECURITY: password reset rejects requests when verification is not co
 
 test('AUTH SECURITY: password reset rejects unknown business email addresses', async () => {
   await withVerificationSecret(async () => {
-    const service = createAuthService({
+    const service = createPasswordRecoveryService({
       prisma: {
         businessEmail: {
           findFirst: async () => null,
@@ -550,7 +580,7 @@ test('AUTH SECURITY: password reset rejects unverified business email addresses'
   await withVerificationSecret(async () => {
     let lookupCount = 0;
 
-    const service = createAuthService({
+    const service = createPasswordRecoveryService({
       prisma: {
         businessEmail: {
           findFirst: async () => {
@@ -570,7 +600,7 @@ test('AUTH SECURITY: password reset rejects unverified business email addresses'
 });
 
 test('AUTH SECURITY: password reset verification rejects malformed challenge IDs and codes', async () => {
-  const service = createAuthService();
+  const service = createPasswordRecoveryService();
 
   await assert.rejects(
     service.verifyPasswordResetCode('invalid-id', '123456'),
@@ -584,7 +614,7 @@ test('AUTH SECURITY: password reset verification rejects malformed challenge IDs
 });
 
 test('AUTH SECURITY: password reset verification rejects unknown challenges', async () => {
-  const service = createAuthService({
+  const service = createPasswordRecoveryService({
     prisma: {
       passwordResetChallenge: {
         findUnique: async () => null,
@@ -600,7 +630,7 @@ test('AUTH SECURITY: password reset verification rejects unknown challenges', as
 
 test('AUTH SECURITY: password reset verification rejects consumed challenges', async () => {
   await withVerificationSecret(async () => {
-    const service = createAuthService({
+    const service = createPasswordRecoveryService({
       prisma: {
         passwordResetChallenge: {
           findUnique: async () => ({
@@ -622,7 +652,7 @@ test('AUTH SECURITY: password reset verification rejects expired challenges', as
   await withVerificationSecret(async () => {
     let consumed = false;
 
-    const service = createAuthService({
+    const service = createPasswordRecoveryService({
       prisma: {
         passwordResetChallenge: {
           findUnique: async () => ({
@@ -652,7 +682,7 @@ test('AUTH SECURITY: password reset verification rejects expired challenges', as
 
 test('AUTH SECURITY: password reset verification enforces the maximum attempt limit', async () => {
   await withVerificationSecret(async () => {
-    const service = createAuthService({
+    const service = createPasswordRecoveryService({
       prisma: {
         passwordResetChallenge: {
           findUnique: async () => ({
@@ -678,7 +708,7 @@ test('AUTH SECURITY: password reset verification counts incorrect codes', async 
   await withVerificationSecret(async () => {
     let attemptsUpdated = false;
 
-    const service = createAuthService({
+    const service = createPasswordRecoveryService({
       prisma: {
         passwordResetChallenge: {
           findUnique: async () => ({
@@ -707,7 +737,7 @@ test('AUTH SECURITY: password reset verification counts incorrect codes', async 
 });
 
 test('AUTH SECURITY: password reset rejects passwords that do not satisfy the password rules', async () => {
-  const service = createAuthService();
+  const service = createPasswordRecoveryService();
 
   await assert.rejects(
     service.resetPassword({
@@ -720,7 +750,7 @@ test('AUTH SECURITY: password reset rejects passwords that do not satisfy the pa
 });
 
 test('AUTH SECURITY: password reset rejects mismatched password confirmation', async () => {
-  const service = createAuthService();
+  const service = createPasswordRecoveryService();
 
   await assert.rejects(
     service.resetPassword({
@@ -733,7 +763,7 @@ test('AUTH SECURITY: password reset rejects mismatched password confirmation', a
 });
 
 test('AUTH SECURITY: password reset rejects empty tokens', async () => {
-  const service = createAuthService();
+  const service = createPasswordRecoveryService();
 
   await assert.rejects(
     service.resetPassword({
@@ -746,7 +776,7 @@ test('AUTH SECURITY: password reset rejects empty tokens', async () => {
 });
 
 test('AUTH SECURITY: password reset rejects unknown tokens', async () => {
-  const service = createAuthService({
+  const service = createPasswordRecoveryService({
     prisma: {
       passwordResetToken: {
         findUnique: async () => null,
@@ -765,7 +795,7 @@ test('AUTH SECURITY: password reset rejects unknown tokens', async () => {
 });
 
 test('AUTH SECURITY: password reset rejects expired tokens', async () => {
-  const service = createAuthService({
+  const service = createPasswordRecoveryService({
     prisma: {
       passwordResetToken: {
         findUnique: async () => ({
@@ -790,7 +820,7 @@ test('AUTH SECURITY: password reset rejects expired tokens', async () => {
 });
 
 test('AUTH SECURITY: password reset rejects consumed tokens', async () => {
-  const service = createAuthService({
+  const service = createPasswordRecoveryService({
     prisma: {
       passwordResetToken: {
         findUnique: async () => ({
@@ -928,7 +958,7 @@ test('AUTH SECURITY: session validation hashes tokens before database lookup', a
 });
 
 test('AUTH SECURITY: protected password update rejects missing authentication', async () => {
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {},
     {
       validate: async () => null,
@@ -952,7 +982,7 @@ test('AUTH SECURITY: protected password update rejects missing authentication', 
 });
 
 test('AUTH SECURITY: logout all rejects missing authentication', async () => {
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {},
     {
       validate: async () => null,
@@ -973,7 +1003,7 @@ test('AUTH SECURITY: logout all rejects missing authentication', async () => {
 });
 
 test('AUTH SECURITY: current user query returns null without a session', async () => {
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {},
     {
       validate: async () => null,
@@ -995,7 +1025,7 @@ test('AUTH SECURITY: current user query returns null without a session', async (
 test('AUTH SECURITY: current user query clears an invalid session cookie', async () => {
   let clearedCookie;
 
-  const resolver = new AuthResolver(
+  const resolver = createAuthResolver(
     {},
     {
       validate: async () => null,

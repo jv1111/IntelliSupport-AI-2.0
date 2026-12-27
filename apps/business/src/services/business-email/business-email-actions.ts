@@ -1,11 +1,7 @@
 'use server';
 
 import { requestBusinessGraphQL } from '../business-graphql';
-import type {
-  BusinessEmail,
-  BusinessEmailActionResult,
-  BusinessEmailInput,
-} from './types';
+import type { BusinessEmail, BusinessEmailInput } from './types';
 
 interface MyBusinessEmailsData {
   myBusinessEmails: BusinessEmail[];
@@ -65,7 +61,7 @@ export async function getMyBusinessEmails(): Promise<BusinessEmail[]> {
 
 export async function addBusinessEmail(
   input: BusinessEmailInput,
-): Promise<BusinessEmailActionResult> {
+): Promise<BusinessEmail> {
   const result = await requestBusinessGraphQL<
     BusinessEmailData,
     { input: BusinessEmailInput }
@@ -79,10 +75,10 @@ export async function addBusinessEmail(
   );
 
   if (!result.success) {
-    return { success: false, message: result.message };
+    throw new Error(result.message);
   }
 
-  return { success: true, data: result.data.addBusinessEmail };
+  return result.data.addBusinessEmail;
 }
 
 export async function updateBusinessEmail(

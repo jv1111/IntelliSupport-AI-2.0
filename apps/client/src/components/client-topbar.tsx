@@ -2,8 +2,8 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { LogOut, Sparkles } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { LogOut, Sparkles, UserRound } from 'lucide-react';
 import {
   Brand,
   LogoutConfirmationModal,
@@ -42,6 +42,7 @@ function isPathActive(pathname: string, href: string) {
 
 export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
   const pathname = usePathname();
+  const router = useRouter();
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggedOut, setIsLoggedOut] = useState(false);
 
@@ -162,6 +163,12 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
                 items={
                   [
                     {
+                      key: 'account',
+                      label: 'My Account',
+                      group: 'account',
+                      icon: <UserRound size={15} />,
+                    },
+                    {
                       key: 'logout',
                       label: 'Logout',
                       group: 'session',
@@ -170,7 +177,13 @@ export function ClientTopbar({ username, onLogout }: ClientTopbarProps = {}) {
                     },
                   ] as ActionMenuItem[]
                 }
-                onItemClick={() => setLogoutModalOpen(true)}
+                onItemClick={(item) => {
+                  if (item.key === 'account') {
+                    router.push('/account');
+                  } else if (item.key === 'logout') {
+                    setLogoutModalOpen(true);
+                  }
+                }}
                 placement="bottom"
                 className="min-w-40"
               />

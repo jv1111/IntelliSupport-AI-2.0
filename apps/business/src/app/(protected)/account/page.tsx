@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, Smartphone } from 'lucide-react';
 
@@ -29,7 +29,10 @@ import {
   verifyBusinessEmail,
 } from '@/services/business-email/business-email-actions';
 import type { BusinessEmail } from '@/services/business-email/types';
-import { updateBusinessPassword } from '@/services/auth/update-business-password';
+import {
+  getBusinessPasswordStatus,
+  updateBusinessPassword,
+} from '@/services/auth/update-business-password';
 import { getMyStore, updateMyStore } from '@/services/store/store-actions';
 import type { StoreInformation } from '@/services/store/types';
 import {
@@ -44,6 +47,17 @@ interface VerificationTarget {
   resendSeconds?: number;
 }
 
+type NoticeSection =
+  'page' | 'store' | 'email' | 'phone' | 'password' | 'verification';
+
+type NoticeType = 'success' | 'info' | 'error';
+
+interface Notice {
+  section: NoticeSection;
+  message: string;
+  type: NoticeType;
+}
+
 export default function AccountPage() {
   const router = useRouter();
   const [store, setStore] = useState<StoreInformation | null>(null);
@@ -52,13 +66,13 @@ export default function AccountPage() {
   );
   const [isStoreLoading, setIsStoreLoading] = useState(true);
   const [isEmailLoading, setIsEmailLoading] = useState(true);
+  const [hasPassword, setHasPassword] = useState<boolean | null>(null);
+  const [isPasswordStatusLoading, setIsPasswordStatusLoading] = useState(true);
   const [resetKey, setResetKey] = useState(0);
   const [emails, setEmails] = useState<BusinessEmail[]>([]);
   const [phones, setPhones] = useState(accountPhones);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [noticeType, setNoticeType] = useState<'success' | 'info' | 'error'>(
-    'success',
-  );
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isPasswordConfirmationOpen, setIsPasswordConfirmationOpen] =
     useState(false);
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
@@ -69,20 +83,29 @@ export default function AccountPage() {
   );
   const [isVerificationLoading, setIsVerificationLoading] = useState(false);
 
-  const showNotice = (message: string | null) => {
-    setNotice(message);
-    setNoticeType('success');
+  const showNotice = (
+    section: NoticeSection,
+    message: string,
+    type: NoticeType = 'success',
+  ) => {
+    setNotice({ section, message, type });
   };
 
-  const showInfoNotice = (message: string) => {
-    setNotice(message);
-    setNoticeType('info');
+  const showErrorNotice = useCallback((message: string) => {
+    setNotice({ section: 'page', message, type: 'error' });
+  }, []);
+
+  const clearNotice = () => {
+    setNotice(null);
   };
 
-  const showErrorNotice = (message: string) => {
-    setNotice(message);
-    setNoticeType('error');
-  };
+  const getNoticeMessage = (
+    section: NoticeSection,
+    type: NoticeType = 'success',
+  ) =>
+    notice?.section === section && notice.type === type
+      ? notice.message
+      : undefined;
 
   useEffect(() => {
     let cancelled = false;
@@ -112,7 +135,7 @@ export default function AccountPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showErrorNotice]);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,12 +164,43 @@ export default function AccountPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showErrorNotice]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getBusinessPasswordStatus()
+      .then((result) => {
+        if (!cancelled) {
+          setHasPassword(result);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          showErrorNotice(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load password information.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsPasswordStatusLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showErrorNotice]);
 
   const handleUpdateStoreInformation = async (
     updatedStoreName: string,
     updatedDescription: string,
   ) => {
+    clearNotice();
+
     const updatedStore = await updateMyStore({
       name: updatedStoreName,
       description: updatedDescription,
@@ -155,27 +209,23 @@ export default function AccountPage() {
     setStore(updatedStore);
     setInitialStore(updatedStore);
     router.refresh();
-    showNotice('Store information updated successfully.');
+    showNotice('store', 'Store information updated successfully.');
   };
 
   const handleAddEmail = async (address: string): Promise<void> => {
-    showNotice(null);
+    clearNotice();
 
-    const result = await addBusinessEmail({ email: address });
+    const addedEmail = await addBusinessEmail({ email: address });
 
-    if (!result.success) {
-      throw new Error(result.message);
-    }
-
-    setEmails((currentEmails) => [...currentEmails, result.data]);
-    showNotice('Email address added successfully.');
+    setEmails((currentEmails) => [...currentEmails, addedEmail]);
+    showNotice('email', 'Email address added successfully.');
   };
 
   const handleUpdateEmail = async (
     emailId: string,
     address: string,
   ): Promise<void> => {
-    showNotice(null);
+    clearNotice();
 
     const updatedEmail = await updateBusinessEmail(emailId, {
       email: address,
@@ -183,6 +233,7 @@ export default function AccountPage() {
 
     setEmails(await getMyBusinessEmails());
     showNotice(
+      'email',
       updatedEmail.replacesEmailId
         ? 'Replacement email saved. Verify the new address to replace the current one.'
         : 'Email address updated successfully.',
@@ -190,7 +241,7 @@ export default function AccountPage() {
   };
 
   const handleSetPrimaryEmail = async (emailId: string): Promise<void> => {
-    showNotice(null);
+    clearNotice();
 
     const updatedEmail = await setPrimaryBusinessEmail(emailId);
 
@@ -200,15 +251,15 @@ export default function AccountPage() {
         isPrimary: email.id === updatedEmail.id,
       })),
     );
-    showNotice('Primary email updated successfully.');
+    showNotice('email', 'Primary email updated successfully.');
   };
 
   const handleDeleteEmail = async (emailId: string): Promise<void> => {
-    showNotice(null);
+    clearNotice();
 
     await deleteBusinessEmail(emailId);
     setEmails(await getMyBusinessEmails());
-    showNotice('Email address deleted successfully.');
+    showNotice('email', 'Email address deleted successfully.');
   };
 
   const refreshResendSeconds = async (emailId: string) => {
@@ -226,7 +277,7 @@ export default function AccountPage() {
   const handleVerifyEmail = async (emailId: string) => {
     setVerificationTarget({ type: 'email', id: emailId });
     setVerificationError(null);
-    showNotice(null);
+    clearNotice();
     setIsVerificationLoading(true);
 
     try {
@@ -236,7 +287,10 @@ export default function AccountPage() {
         throw new Error('Unable to generate verification code.');
       }
 
-      showNotice('Verification code sent. Check your email inbox.');
+      showNotice(
+        'verification',
+        'Verification code sent. Check your email inbox.',
+      );
     } catch (requestError: unknown) {
       setVerificationError(
         requestError instanceof Error
@@ -257,7 +311,7 @@ export default function AccountPage() {
     };
 
     setPhones((currentPhones) => [...currentPhones, phone]);
-    showNotice('Phone number added in this preview.');
+    showNotice('phone', 'Phone number added in this preview.');
   };
 
   const handleUpdatePhoneNumber = (phoneId: string, number: string) => {
@@ -268,10 +322,11 @@ export default function AccountPage() {
           : phone,
       ),
     );
-    showNotice('Phone number updated in this preview.');
+    showNotice('phone', 'Phone number updated in this preview.');
   };
 
   const handleVerifyPhoneNumber = (phoneId: string) => {
+    clearNotice();
     setVerificationTarget({ type: 'phone', id: phoneId });
   };
 
@@ -285,12 +340,15 @@ export default function AccountPage() {
 
     if (verificationTarget.type === 'phone') {
       setVerificationTarget(null);
-      showInfoNotice(
+      showNotice(
+        'phone',
         'SMS verification is not connected yet. The number remains unverified.',
+        'info',
       );
       return;
     }
 
+    clearNotice();
     setVerificationError(null);
     setIsVerificationLoading(true);
 
@@ -298,7 +356,7 @@ export default function AccountPage() {
       await verifyBusinessEmail(verificationTarget.id, code);
       setEmails(await getMyBusinessEmails());
 
-      showNotice('Email address verified successfully.');
+      showNotice('email', 'Email address verified successfully.');
       setVerificationTarget(null);
     } catch (requestError: unknown) {
       setVerificationError(
@@ -315,10 +373,13 @@ export default function AccountPage() {
     if (!verificationTarget) return;
 
     if (verificationTarget.type === 'phone') {
-      showInfoNotice('Resending verification codes is not connected yet.');
+      setVerificationError(
+        'Resending verification codes is not connected yet.',
+      );
       return;
     }
 
+    clearNotice();
     setVerificationError(null);
     setIsVerificationLoading(true);
 
@@ -331,7 +392,10 @@ export default function AccountPage() {
         throw new Error('Unable to generate verification code.');
       }
 
-      showNotice('A new verification code was sent. Check your email inbox.');
+      showNotice(
+        'verification',
+        'A new verification code was sent. Check your email inbox.',
+      );
     } catch (requestError: unknown) {
       setVerificationError(
         requestError instanceof Error
@@ -348,27 +412,41 @@ export default function AccountPage() {
     setPhones((currentPhones) =>
       currentPhones.filter((phone) => phone.id !== phoneId),
     );
-    showNotice('Phone number deleted in this preview.');
+    showNotice('phone', 'Phone number deleted in this preview.');
   };
 
   const handleUpdatePassword = async (
-    currentPassword: string,
+    currentPassword: string | undefined,
     newPassword: string,
+    confirmPassword: string,
   ): Promise<void> => {
-    await updateBusinessPassword(currentPassword, newPassword);
-    showNotice('Password updated successfully.');
-    setIsPasswordConfirmationOpen(true);
+    const isAddingPassword = !hasPassword;
+    clearNotice();
+
+    await updateBusinessPassword(currentPassword, newPassword, confirmPassword);
+    setHasPassword(true);
+    showNotice(
+      'password',
+      isAddingPassword
+        ? 'Password added successfully.'
+        : 'Password updated successfully.',
+    );
+
+    if (!isAddingPassword) {
+      setIsPasswordConfirmationOpen(true);
+    }
   };
 
   const handleLogoutAll = async () => {
     setIsLoggingOutAll(true);
+    setLogoutError(null);
 
     try {
       await logoutAllBusinessSessions();
       setIsPasswordConfirmationOpen(false);
       router.replace('/auth');
     } catch (error) {
-      showErrorNotice(
+      setLogoutError(
         error instanceof Error
           ? error.message
           : 'Unable to log out of all devices. Please try again.',
@@ -379,13 +457,13 @@ export default function AccountPage() {
   };
 
   const handleSaveAll = () => {
-    showNotice('All changes are saved in this preview.');
+    showNotice('page', 'All changes are saved in this preview.');
   };
 
   const handleCancel = () => {
     setStore(initialStore);
     setPhones(accountPhones);
-    showNotice(null);
+    clearNotice();
     setResetKey((currentKey) => currentKey + 1);
   };
 
@@ -434,25 +512,12 @@ export default function AccountPage() {
             Manage your store settings, account credentials, and contact
             verification.
           </p>
-          {notice &&
-            (noticeType === 'error' ? (
-              <ErrorMessage
-                message={notice}
-                variant="banner"
-                className="mt-4"
-              />
-            ) : noticeType === 'success' ? (
-              <SuccessMessage message={notice} className="mt-4" />
-            ) : (
-              <Card
-                variant="info"
-                className="mt-4 p-3 text-sm text-blue-800"
-                role="status"
-                aria-live="polite"
-              >
-                {notice}
-              </Card>
-            ))}
+          <ErrorMessage
+            message={getNoticeMessage('page', 'error')}
+            variant="banner"
+            className="mt-4"
+          />
+          <SuccessMessage message={getNoticeMessage('page')} className="mt-4" />
         </div>
 
         <div className="flex flex-col gap-4">
@@ -476,6 +541,7 @@ export default function AccountPage() {
               storeName={store.name}
               storeUrl={`${(process.env.NEXT_PUBLIC_CLIENT_URL ?? '').replace(/\/+$/, '')}/store/${store.slug}`}
               description={store.description}
+              successMessage={getNoticeMessage('store')}
               onUpdateStoreInformation={handleUpdateStoreInformation}
             />
           ) : (
@@ -495,6 +561,7 @@ export default function AccountPage() {
             <EmailAddressesCard
               key={`email-${resetKey}`}
               emails={emails}
+              successMessage={getNoticeMessage('email')}
               onAddEmail={handleAddEmail}
               onUpdateEmail={handleUpdateEmail}
               onSetPrimaryEmail={handleSetPrimaryEmail}
@@ -506,15 +573,33 @@ export default function AccountPage() {
             key={`phone-${resetKey}`}
             countryPrefix={accountCountryPrefix}
             phones={phones}
+            successMessage={getNoticeMessage('phone')}
+            infoMessage={getNoticeMessage('phone', 'info')}
             onAddPhoneNumber={handleAddPhoneNumber}
             onUpdatePhoneNumber={handleUpdatePhoneNumber}
             onVerifyPhoneNumber={handleVerifyPhoneNumber}
             onDeletePhoneNumber={handleDeletePhoneNumber}
           />
-          <ChangePasswordForm
-            key={`password-${resetKey}`}
-            onUpdatePassword={handleUpdatePassword}
-          />
+          {isPasswordStatusLoading ? (
+            <Card variant="panel" className="p-5 md:p-6">
+              <p className="text-sm text-text-muted">
+                Loading password information...
+              </p>
+            </Card>
+          ) : hasPassword === null ? (
+            <Card variant="panel" className="p-5 md:p-6">
+              <p className="text-sm text-text-muted">
+                Password information is unavailable. Please refresh the page.
+              </p>
+            </Card>
+          ) : (
+            <ChangePasswordForm
+              key={`password-${resetKey}-${hasPassword}`}
+              hasPassword={hasPassword}
+              successMessage={getNoticeMessage('password')}
+              onUpdatePassword={handleUpdatePassword}
+            />
+          )}
         </div>
       </div>
       <footer className="sticky bottom-0 z-10 flex shrink-0 justify-end gap-2 border-t border-border bg-surface px-4 py-3 md:px-6">
@@ -535,8 +620,12 @@ export default function AccountPage() {
         cancelLabel="Keep me logged in"
         variant="danger"
         isLoading={isLoggingOutAll}
+        errorMessage={logoutError}
         onConfirm={handleLogoutAll}
-        onClose={() => setIsPasswordConfirmationOpen(false)}
+        onClose={() => {
+          setIsPasswordConfirmationOpen(false);
+          setLogoutError(null);
+        }}
       />
       <VerificationCodeModal
         open={verificationTarget !== null}
@@ -546,6 +635,7 @@ export default function AccountPage() {
         changeLabel={verificationContent.changeLabel}
         resendSeconds={verificationTarget?.resendSeconds}
         error={verificationError ?? undefined}
+        successMessage={getNoticeMessage('verification')}
         isLoading={isVerificationLoading}
         onVerify={handleSubmitVerificationCode}
         onResend={handleResendVerificationCode}
