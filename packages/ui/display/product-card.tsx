@@ -7,7 +7,7 @@ import { Button } from '../actions/button';
 import { ToggleButton } from '../actions/toggle-button';
 import { Card } from './card';
 import { Divider } from './divider';
-import { SmallBadge } from './small-badge';
+import { Badge } from './badge';
 
 export interface ProductCardProps {
   image: ReactNode;
@@ -64,7 +64,9 @@ export function ProductCard({
 
         <div className="flex flex-1 flex-col p-6">
           <div className="flex min-w-0 items-center gap-2 text-xs">
-            <SmallBadge variant="muted">{category}</SmallBadge>
+            <Badge size="small" variant="muted">
+              {category}
+            </Badge>
             <span
               aria-hidden="true"
               className="size-1 shrink-0 rounded-full bg-text-subtle"

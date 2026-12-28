@@ -2,7 +2,7 @@
 
 import { ChevronDown, FileText, Pencil, Trash2 } from 'lucide-react';
 
-import { Button, Card, SmallBadge, ToggleButton } from '@intellisupport/ui';
+import { Button, Card, Badge, ToggleButton } from '@intellisupport/ui';
 
 import type { BusinessKnowledgeArticle } from '@/services/knowledge/types';
 
@@ -106,21 +106,23 @@ export function ArticleGroupTable({
                   </td>
 
                   <td className="px-3">
-                    <SmallBadge
+                    <Badge
+                      size="small"
                       variant="muted"
                       className="max-w-full truncate border border-border bg-surface px-2 py-0.5 text-3xs text-text-label"
                     >
                       {article.productName ?? 'Generic / Store Policy'}
-                    </SmallBadge>
+                    </Badge>
                   </td>
 
                   <td className="px-3">
-                    <SmallBadge
+                    <Badge
+                      size="small"
                       variant="muted"
                       className="max-w-full truncate border border-border bg-surface px-2 py-0.5 text-3xs text-text-label"
                     >
                       {article.topic || '—'}
-                    </SmallBadge>
+                    </Badge>
                   </td>
 
                   <td className="px-2">

@@ -1,4 +1,4 @@
-import { Card, SmallBadge } from '@intellisupport/ui';
+import { Card, Badge } from '@intellisupport/ui';
 
 interface InstantChatReplyParentMessageProps {
   question: string;
@@ -11,7 +11,9 @@ export function InstantChatReplyParentMessage({
 }: InstantChatReplyParentMessageProps) {
   return (
     <Card variant="info" className="p-4">
-      <SmallBadge variant="info">PARENT MESSAGE (LEVEL 0)</SmallBadge>
+      <Badge size="small" variant="info">
+        PARENT MESSAGE (LEVEL 0)
+      </Badge>
 
       <p className="mt-3 text-sm font-medium text-text-primary">{question}</p>
       <p className="mt-2 text-sm text-text-secondary">{answer}</p>

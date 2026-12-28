@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 
-import { SmallBadge } from '@intellisupport/ui';
+import { Badge } from '@intellisupport/ui';
 
 export interface ProFeatureHighlightProps {
   icon: ReactNode;
@@ -43,13 +43,14 @@ export function ProFeatureHighlight({
       <ul className="flex list-none flex-wrap justify-center gap-2">
         {features.map((feature) => (
           <li key={feature}>
-            <SmallBadge
+            <Badge
+              size="small"
               variant="muted"
               className="gap-1.5 border border-border"
             >
               <Check size={10} aria-hidden="true" />
               {feature}
-            </SmallBadge>
+            </Badge>
           </li>
         ))}
       </ul>

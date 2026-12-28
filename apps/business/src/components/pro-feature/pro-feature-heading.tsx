@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { SmallBadge } from '@intellisupport/ui';
+import { Badge } from '@intellisupport/ui';
 
 export type ProFeatureHeadingLevel = 'page' | 'section';
 
@@ -34,10 +34,10 @@ export function ProFeatureHeading({
         .filter(Boolean)
         .join(' ')}
     >
-      <SmallBadge variant="active" className="mb-4 gap-1.5 uppercase">
+      <Badge size="small" variant="active" className="mb-4 gap-1.5 uppercase">
         {icon}
         {badge}
-      </SmallBadge>
+      </Badge>
 
       <Title
         className={[

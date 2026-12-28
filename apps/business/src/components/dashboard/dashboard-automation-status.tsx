@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Button, Card, SmallBadge } from '@intellisupport/ui';
+import { Button, Card, Badge } from '@intellisupport/ui';
 
 import { DashboardSectionHeader } from '@/components/dashboard/dashboard-section-header';
 import type { DashboardSummary } from '@/sample/dashboard';
@@ -33,15 +33,15 @@ export function DashboardAutomationStatus({
       <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-2 text-sm text-text-primary">
         <dt>AI Support Assistant</dt>
         <dd className="text-right">
-          <SmallBadge variant={bot.enabled ? 'success' : 'muted'}>
+          <Badge size="small" variant={bot.enabled ? 'success' : 'muted'}>
             {bot.enabled ? 'Enabled' : 'Disabled'}
-          </SmallBadge>
+          </Badge>
         </dd>
         <dt>Instant Chat Reply</dt>
         <dd className="text-right">
-          <SmallBadge variant={bot.instantReply ? 'success' : 'muted'}>
+          <Badge size="small" variant={bot.instantReply ? 'success' : 'muted'}>
             {bot.instantReply ? 'Active' : 'Inactive'}
-          </SmallBadge>
+          </Badge>
         </dd>
         <dt>Configured Products</dt>
         <dd className="text-right font-semibold">

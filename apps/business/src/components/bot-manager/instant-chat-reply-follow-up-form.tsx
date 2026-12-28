@@ -2,7 +2,7 @@
 
 import { useRef, useState, type SubmitEventHandler } from 'react';
 
-import { SmallBadge } from '@intellisupport/ui';
+import { Badge } from '@intellisupport/ui';
 
 import { InstantChatReplyFollowUpList } from '@/components/bot-manager/instant-chat-reply-follow-up-list';
 import { FormActions } from '@/components/shared/form-primitives';
@@ -103,10 +103,10 @@ export function InstantChatReplyFollowUpForm({
             Follow-up Level 1
           </h2>
 
-          <SmallBadge variant="muted">
+          <Badge size="small" variant="muted">
             {followUps.length} of {MAX_FOLLOW_UPS} follow-ups created (Max{' '}
             {MAX_FOLLOW_UPS})
-          </SmallBadge>
+          </Badge>
         </div>
 
         <InstantChatReplyFollowUpList

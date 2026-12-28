@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { Bot, Database, MessageSquare, Ticket } from 'lucide-react';
-import { Button, SmallBadge, StatCard } from '@intellisupport/ui';
+import { Button, Badge, StatCard } from '@intellisupport/ui';
 
 import type { DashboardSummary } from '@/sample/dashboard';
 
@@ -31,7 +31,9 @@ export function DashboardStats({ summary, onStatSelect }: DashboardStatsProps) {
         label="New Conversations"
         value={conversations.total}
         badge={
-          <SmallBadge variant="success">{conversations.change}</SmallBadge>
+          <Badge size="small" variant="success">
+            {conversations.change}
+          </Badge>
         }
         description={`Active: ${conversations.active} · Awaiting Response: ${conversations.awaiting}`}
         trailing={action('Open messages', '/conversations', MessageSquare)}
@@ -40,9 +42,9 @@ export function DashboardStats({ summary, onStatSelect }: DashboardStatsProps) {
         label="Open Support Tickets"
         value={tickets.open}
         badge={
-          <SmallBadge variant="warning">
+          <Badge size="small" variant="danger">
             {tickets.high} High Priority
-          </SmallBadge>
+          </Badge>
         }
         description={`In progress: ${tickets.inProgress} · Unresolved: ${tickets.unresolved}`}
         trailing={action('Open support tickets', '/support-tickets', Ticket)}
@@ -51,9 +53,9 @@ export function DashboardStats({ summary, onStatSelect }: DashboardStatsProps) {
         label="AI Support Assistant"
         value={bot.enabled ? 'Enabled' : 'Disabled'}
         badge={
-          <SmallBadge variant={bot.enabled ? 'success' : 'muted'}>
+          <Badge size="small" variant={bot.enabled ? 'success' : 'muted'}>
             {bot.enabled ? 'Active' : 'Inactive'}
-          </SmallBadge>
+          </Badge>
         }
         description={`${
           bot.resolutionRate === null

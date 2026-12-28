@@ -1,4 +1,4 @@
-import type { SmallBadgeVariant } from '@intellisupport/ui';
+import type { BadgeVariant } from '@intellisupport/ui';
 
 export const DASHBOARD_PERIODS = [
   { value: 'today', label: 'Today' },
@@ -15,7 +15,7 @@ export interface DashboardConversation {
   customer: string;
   product: string;
   status: string;
-  statusVariant: SmallBadgeVariant;
+  statusVariant: BadgeVariant;
   time: string;
 }
 

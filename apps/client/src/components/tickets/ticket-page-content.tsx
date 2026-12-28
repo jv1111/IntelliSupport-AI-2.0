@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   DataTable,
   FilterTabs,
-  SmallBadge,
+  Badge,
   type DataTableColumn,
   type FilterTabOption,
 } from '@intellisupport/ui';
@@ -111,15 +111,12 @@ function createTicketColumns(
       header: 'Priority',
       cellClassName: 'whitespace-nowrap text-sm',
       renderCell: (ticket) => (
-        <span
-          className={
-            ticket.priority === 'HIGH'
-              ? 'font-medium text-danger'
-              : 'text-text-label'
-          }
+        <Badge
+          size="small"
+          variant={ticket.priority === 'HIGH' ? 'danger' : 'muted'}
         >
           {ticket.priority === 'HIGH' ? 'High' : 'Normal'}
-        </span>
+        </Badge>
       ),
     },
     {
@@ -127,12 +124,13 @@ function createTicketColumns(
       header: 'Status',
       cellClassName: 'whitespace-nowrap',
       renderCell: (ticket) => (
-        <SmallBadge
+        <Badge
+          size="small"
           variant={statusVariant(statusLabels[ticket.status])}
           className="px-3 py-1 text-xs"
         >
           {statusLabels[ticket.status]}
-        </SmallBadge>
+        </Badge>
       ),
     },
     {

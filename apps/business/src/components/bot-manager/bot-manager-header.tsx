@@ -1,6 +1,6 @@
 'use client';
 
-import { SmallBadge } from '@intellisupport/ui';
+import { Badge } from '@intellisupport/ui';
 
 import {
   BusinessHeader,
@@ -70,7 +70,9 @@ export function BotManagerHeader({
       breadcrumbs={breadcrumbs}
       leftContent={
         productName ? (
-          <SmallBadge variant="muted">{productName}</SmallBadge>
+          <Badge size="small" variant="muted">
+            {productName}
+          </Badge>
         ) : null
       }
     />

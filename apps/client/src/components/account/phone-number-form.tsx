@@ -8,7 +8,7 @@ import {
   Card,
   DeleteConfirmationModal,
   Input,
-  SmallBadge,
+  Badge,
 } from '@intellisupport/ui';
 
 interface ClientPhone {
@@ -200,7 +200,8 @@ export function PhoneNumberForm() {
                         <span className="text-sm text-text-primary">
                           {phone.number}
                         </span>
-                        <SmallBadge
+                        <Badge
+                          size="small"
                           variant={
                             phone.status === 'verified' ? 'success' : 'warning'
                           }
@@ -214,7 +215,7 @@ export function PhoneNumberForm() {
                           {phone.status === 'verified'
                             ? 'Verified'
                             : 'Unverified'}
-                        </SmallBadge>
+                        </Badge>
                       </div>
                     </div>
 

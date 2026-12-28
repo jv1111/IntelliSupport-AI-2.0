@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode, Ref } from 'react';
-import { SmallBadge, type SmallBadgeVariant } from '../display/small-badge';
+import { Badge, type BadgeVariant } from '../display/badge';
 import { ChatMessageInput } from './chat-message-input';
 import { ChatMessageItem } from './chat-message';
 import type { ChatMessageStatus } from './chat-message-status';
@@ -25,7 +25,7 @@ export interface ChatMessage {
 
 export interface ChatBoxStatus {
   label: string;
-  variant: SmallBadgeVariant;
+  variant: BadgeVariant;
 }
 
 export type { ChatQuickQuestion };
@@ -93,9 +93,13 @@ export function ChatBox({
                 {title}
               </h2>
               {badgeLabel && (
-                <SmallBadge variant="muted" className="px-2 py-0.5 text-3xs">
+                <Badge
+                  size="small"
+                  variant="muted"
+                  className="px-2 py-0.5 text-3xs"
+                >
                   {badgeLabel}
-                </SmallBadge>
+                </Badge>
               )}
             </div>
             {subtitle && (
@@ -112,12 +116,13 @@ export function ChatBox({
             </span>
           )}
           {status && (
-            <SmallBadge
+            <Badge
+              size="small"
               variant={status.variant}
               className="hidden sm:inline-flex"
             >
               {status.label}
-            </SmallBadge>
+            </Badge>
           )}
           {headerAction}
         </div>

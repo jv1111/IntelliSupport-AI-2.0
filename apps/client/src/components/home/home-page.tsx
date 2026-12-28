@@ -18,7 +18,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { Badge, Button, Card, Input, SmallBadge } from '@intellisupport/ui';
+import { Badge, Button, Card, Input } from '@intellisupport/ui';
 import {
   fallbackStoreDescription,
   featuredStores,
@@ -309,9 +309,9 @@ export function HomePage({ onSearchStores }: HomePageProps) {
                     <p className="min-w-0 truncate text-xl font-bold text-text-primary">
                       {selectedStore}
                     </p>
-                    <SmallBadge variant="active" className="shrink-0">
+                    <Badge size="small" variant="active" className="shrink-0">
                       {visitStatus.statusLabel}
-                    </SmallBadge>
+                    </Badge>
                   </div>
 
                   <p className="mt-1 text-sm leading-relaxed text-text-secondary">
@@ -380,7 +380,9 @@ export function HomePage({ onSearchStores }: HomePageProps) {
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
 
-                    <SmallBadge variant="muted">{store.category}</SmallBadge>
+                    <Badge size="small" variant="muted">
+                      {store.category}
+                    </Badge>
                   </div>
 
                   <h3

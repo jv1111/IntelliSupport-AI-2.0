@@ -26,9 +26,7 @@ export { LogoutConfirmationModal } from './actions/logout-confirmation-modal';
 export type { LogoutConfirmationModalProps } from './actions/logout-confirmation-modal';
 
 export { Badge } from './display/badge';
-export type { BadgeProps, BadgeVariant } from './display/badge';
-export { SmallBadge } from './display/small-badge';
-export type { SmallBadgeProps, SmallBadgeVariant } from './display/small-badge';
+export type { BadgeProps, BadgeSize, BadgeVariant } from './display/badge';
 export { StatCard } from './display/stat-card';
 export type { StatCardProps } from './display/stat-card';
 export { Brand } from './display/brand';

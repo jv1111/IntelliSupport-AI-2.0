@@ -2,7 +2,7 @@
 
 import { ArrowRight, Info } from 'lucide-react';
 
-import { Card, ConfirmationModal, SmallBadge } from '@intellisupport/ui';
+import { Card, ConfirmationModal, Badge } from '@intellisupport/ui';
 
 import {
   TicketPriorityBadge,
@@ -54,9 +54,9 @@ export function TicketUpdateConfirmModal({
         <h3 className="text-sm font-semibold text-text-primary">
           Summary of Affected Tickets
         </h3>
-        <SmallBadge variant="active">
+        <Badge size="small" variant="active">
           {count} {count === 1 ? 'Ticket' : 'Tickets'} Selected
-        </SmallBadge>
+        </Badge>
       </div>
 
       <Card variant="compact" className="mt-3 overflow-hidden rounded-xl">

@@ -8,7 +8,7 @@ import {
   Card,
   DeleteConfirmationModal,
   Input,
-  SmallBadge,
+  Badge,
   SuccessMessage,
 } from '@intellisupport/ui';
 import type { AccountPhone } from '@/sample/account';
@@ -195,7 +195,8 @@ export function PhoneNumberForm({
                         <span className="text-sm text-text-primary">
                           {`🇵🇭 ${countryPrefix} ${phone.number}`}
                         </span>
-                        <SmallBadge
+                        <Badge
+                          size="small"
                           variant={
                             phone.status === 'verified' ? 'success' : 'warning'
                           }
@@ -209,7 +210,7 @@ export function PhoneNumberForm({
                           {phone.status === 'verified'
                             ? 'Verified'
                             : 'Unverified'}
-                        </SmallBadge>
+                        </Badge>
                       </div>
                     </div>
 

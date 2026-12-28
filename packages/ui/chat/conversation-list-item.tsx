@@ -1,6 +1,6 @@
 import { Building2, Hash } from 'lucide-react';
 
-import { SmallBadge } from '../display/small-badge';
+import { Badge } from '../display/badge';
 import type { ChatBoxStatus } from './chat-box';
 
 export type ConversationKind = 'direct-message' | 'inquiry' | 'ticket';
@@ -67,19 +67,21 @@ export function ConversationListItem({
               </span>
             )}
             {isTicket && status ? (
-              <SmallBadge
+              <Badge
+                size="small"
                 variant={status.variant}
                 className="shrink-0 px-2 py-0.5 text-3xs"
               >
                 {status.label}
-              </SmallBadge>
+              </Badge>
             ) : (
-              <SmallBadge
+              <Badge
+                size="small"
                 variant="muted"
                 className="shrink-0 px-2 py-0.5 text-3xs"
               >
                 {badgeLabel}
-              </SmallBadge>
+              </Badge>
             )}
           </span>
           <span className="shrink-0 text-3xs text-text-muted">{updatedAt}</span>

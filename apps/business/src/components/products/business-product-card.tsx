@@ -9,7 +9,7 @@ import {
   Card,
   DeleteConfirmationModal,
   Divider,
-  SmallBadge,
+  Badge,
 } from '@intellisupport/ui';
 
 export type DeleteProductResult =
@@ -83,18 +83,21 @@ export function BusinessProductCard({
         <div className="relative aspect-16/10 overflow-hidden rounded-t-2xl bg-surface-muted">
           {image}
           {needsUpdateReason && (
-            <SmallBadge
+            <Badge
+              size="small"
               variant="warning"
               className="absolute top-4 left-4 shadow-sm"
             >
               Needs update: {needsUpdateReason}
-            </SmallBadge>
+            </Badge>
           )}
         </div>
 
         <div className="flex flex-1 flex-col p-6">
           <div className="flex min-w-0 items-center gap-2 text-xs">
-            <SmallBadge variant="muted">{category}</SmallBadge>
+            <Badge size="small" variant="muted">
+              {category}
+            </Badge>
             <span
               aria-hidden="true"
               className="size-1 shrink-0 rounded-full bg-text-subtle"

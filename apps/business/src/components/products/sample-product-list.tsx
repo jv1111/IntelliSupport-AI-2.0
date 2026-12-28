@@ -9,7 +9,7 @@ import {
   Button,
   ErrorMessage,
   ProductRowCard,
-  SmallBadge,
+  Badge,
 } from '@intellisupport/ui';
 import type {
   BusinessSampleActionResult,
@@ -159,7 +159,9 @@ export function SampleProductList({
                     Added
                   </span>
                 ) : (
-                  <SmallBadge variant="muted">Not added</SmallBadge>
+                  <Badge size="small" variant="muted">
+                    Not added
+                  </Badge>
                 )
               }
               actions={

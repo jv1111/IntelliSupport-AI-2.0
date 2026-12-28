@@ -9,7 +9,7 @@ import {
   Button,
   Card,
   DeleteConfirmationModal,
-  SmallBadge,
+  Badge,
 } from '@intellisupport/ui';
 
 import type { BusinessBotReplyConfiguration } from '@/services/bot-manager/types';
@@ -67,12 +67,13 @@ export function InstantChatReplyConfigurationTable({
           >
             Product Instant Chat Replies
           </h2>
-          <SmallBadge
+          <Badge
+            size="small"
             variant="muted"
             className="rounded-md px-1.5 py-0.5 text-3xs"
           >
             {products.length} products
-          </SmallBadge>
+          </Badge>
         </div>
 
         <Button

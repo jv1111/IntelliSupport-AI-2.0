@@ -1,4 +1,4 @@
-import { SmallBadge, type SmallBadgeVariant } from '@intellisupport/ui';
+import { Badge, type BadgeVariant } from '@intellisupport/ui';
 
 import {
   getSupportTicketPriorityLabel,
@@ -9,14 +9,14 @@ import type {
   SupportTicketStatus,
 } from '@/services/support-tickets/types';
 
-const STATUS_VARIANTS: Record<SupportTicketStatus, SmallBadgeVariant> = {
+const STATUS_VARIANTS: Record<SupportTicketStatus, BadgeVariant> = {
   open: 'warning',
   'in-progress': 'info',
   resolved: 'success',
   closed: 'muted',
 };
 
-const PRIORITY_VARIANTS: Record<SupportTicketPriority, SmallBadgeVariant> = {
+const PRIORITY_VARIANTS: Record<SupportTicketPriority, BadgeVariant> = {
   high: 'danger',
   medium: 'warning',
   low: 'muted',
@@ -24,9 +24,9 @@ const PRIORITY_VARIANTS: Record<SupportTicketPriority, SmallBadgeVariant> = {
 
 export function TicketStatusBadge({ status }: { status: SupportTicketStatus }) {
   return (
-    <SmallBadge variant={STATUS_VARIANTS[status]}>
+    <Badge size="small" variant={STATUS_VARIANTS[status]}>
       {getSupportTicketStatusLabel(status)}
-    </SmallBadge>
+    </Badge>
   );
 }
 
@@ -36,8 +36,8 @@ export function TicketPriorityBadge({
   priority: SupportTicketPriority;
 }) {
   return (
-    <SmallBadge variant={PRIORITY_VARIANTS[priority]}>
+    <Badge size="small" variant={PRIORITY_VARIANTS[priority]}>
       {getSupportTicketPriorityLabel(priority)}
-    </SmallBadge>
+    </Badge>
   );
 }

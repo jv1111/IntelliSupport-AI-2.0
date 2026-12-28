@@ -1,6 +1,6 @@
 import { Ticket } from 'lucide-react';
 
-import { SmallBadge, StatCard } from '@intellisupport/ui';
+import { Badge, StatCard } from '@intellisupport/ui';
 
 export interface TicketCounts {
   total: number;
@@ -33,14 +33,22 @@ export function TicketStats({ counts }: TicketStatsProps) {
         label="Open"
         value={counts.open}
         description="Awaiting first response"
-        trailing={<SmallBadge variant="warning">Active</SmallBadge>}
+        trailing={
+          <Badge size="small" variant="warning">
+            Active
+          </Badge>
+        }
       />
 
       <StatCard
         label="In Progress"
         value={counts.inProgress}
         description="Under investigation"
-        trailing={<SmallBadge variant="info">Assigned</SmallBadge>}
+        trailing={
+          <Badge size="small" variant="info">
+            Assigned
+          </Badge>
+        }
       />
 
       <StatCard
@@ -48,7 +56,9 @@ export function TicketStats({ counts }: TicketStatsProps) {
         value={counts.resolved}
         description="Resolved & verified"
         trailing={
-          <SmallBadge variant="success">{resolutionRate}% resolved</SmallBadge>
+          <Badge size="small" variant="success">
+            {resolutionRate}% resolved
+          </Badge>
         }
       />
 
@@ -56,7 +66,11 @@ export function TicketStats({ counts }: TicketStatsProps) {
         label="Closed"
         value={counts.closed}
         description="Manually closed tickets"
-        trailing={<SmallBadge variant="muted">Closed</SmallBadge>}
+        trailing={
+          <Badge size="small" variant="muted">
+            Closed
+          </Badge>
+        }
       />
     </div>
   );

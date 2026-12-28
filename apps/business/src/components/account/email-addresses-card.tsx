@@ -9,7 +9,7 @@ import {
   DeleteConfirmationModal,
   ErrorMessage,
   Input,
-  SmallBadge,
+  Badge,
   SuccessMessage,
 } from '@intellisupport/ui';
 import type { BusinessEmail } from '@/services/business-email/types';
@@ -211,7 +211,8 @@ export function EmailAddressesCard({
                       <span className="text-sm break-all text-text-secondary">
                         {email.email}
                       </span>
-                      <SmallBadge
+                      <Badge
+                        size="small"
                         variant={email.verifiedAt ? 'success' : 'warning'}
                         className="gap-1"
                       >
@@ -225,7 +226,7 @@ export function EmailAddressesCard({
                           : email.replacesEmailId
                             ? 'Pending Verification'
                             : 'Unverified'}
-                      </SmallBadge>
+                      </Badge>
                     </div>
                     {email.replacesEmailId && (
                       <p className="mt-2 text-xs text-text-muted">

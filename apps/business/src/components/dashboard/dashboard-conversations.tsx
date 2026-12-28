@@ -1,11 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import {
-  DataTable,
-  SmallBadge,
-  type DataTableColumn,
-} from '@intellisupport/ui';
+import { DataTable, Badge, type DataTableColumn } from '@intellisupport/ui';
 
 import { DashboardSectionHeader } from '@/components/dashboard/dashboard-section-header';
 import type { DashboardConversation } from '@/sample/dashboard';
@@ -47,7 +43,9 @@ export function DashboardConversations({
       key: 'status',
       header: 'Status',
       renderCell: (row) => (
-        <SmallBadge variant={row.statusVariant}>{row.status}</SmallBadge>
+        <Badge size="small" variant={row.statusVariant}>
+          {row.status}
+        </Badge>
       ),
     },
     {
