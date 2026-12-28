@@ -7,6 +7,7 @@ export interface StatCardProps {
   value: ReactNode;
   description?: string;
   trailing?: ReactNode;
+  badge?: ReactNode;
   className?: string;
 }
 
@@ -15,6 +16,7 @@ export function StatCard({
   value,
   description,
   trailing,
+  badge,
   className,
 }: StatCardProps) {
   return (
@@ -27,7 +29,10 @@ export function StatCard({
         {trailing}
       </div>
 
-      <p className="mt-3 text-3xl font-semibold text-text-primary">{value}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <p className="text-2xl font-semibold text-text-primary">{value}</p>
+        {badge}
+      </div>
 
       {description && (
         <p className="mt-1 text-xs text-text-muted">{description}</p>

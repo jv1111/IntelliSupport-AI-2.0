@@ -96,7 +96,8 @@ export { SuccessMessage } from './display/success-message';
 export type { SuccessMessageProps } from './display/success-message';
 export type { NotFoundPageProps } from './display/not-found-page';
 
-export { ChatBox, formatChatTime } from './chat/chat-box';
+export { ChatBox } from './chat/chat-box';
+export { formatChatTime } from './chat/format-chat-time';
 export type {
   ChatBoxProps,
   ChatBoxStatus,

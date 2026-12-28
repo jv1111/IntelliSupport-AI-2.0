@@ -17,6 +17,19 @@ const DEFAULT_STORE_DESCRIPTION =
 export class StoreService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async getStoreId(userBusinessId: string): Promise<string> {
+    const store = await this.prisma.store.findUnique({
+      where: { userBusinessId },
+      select: { id: true },
+    });
+
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+
+    return store.id;
+  }
+
   async searchStores(query: string): Promise<StoreSearchResultModel[]> {
     const normalizedQuery = query.trim();
 

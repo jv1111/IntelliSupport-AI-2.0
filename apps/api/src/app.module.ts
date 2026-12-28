@@ -16,6 +16,7 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { StoreModule } from './modules/store/store.module.js';
 import { BusinessEmailModule } from './modules/business-email/business-email.module.js';
 import { SupportTicketsModule } from './modules/support-tickets/support-tickets.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { SupportTicketsModule } from './modules/support-tickets/support-tickets.
     StoreModule,
     BusinessEmailModule,
     SupportTicketsModule,
+    DashboardModule,
   ],
   providers: [AppResolver],
 })

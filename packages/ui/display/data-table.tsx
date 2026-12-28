@@ -21,6 +21,8 @@ export interface DataTableProps<T> {
   tableClassName?: string;
   emptyState?: ReactNode;
   footer?: ReactNode;
+  header?: ReactNode;
+  hideColumnHeaders?: boolean;
 }
 
 export function DataTable<T>({
@@ -33,6 +35,8 @@ export function DataTable<T>({
   tableClassName,
   emptyState,
   footer,
+  header,
+  hideColumnHeaders = false,
 }: DataTableProps<T>) {
   return (
     <Card
@@ -41,13 +45,16 @@ export function DataTable<T>({
       aria-label={ariaLabel}
       className={['overflow-hidden', className].filter(Boolean).join(' ')}
     >
+      {header}
       <div className="overflow-x-auto">
         <table
           className={['w-full border-collapse text-left', tableClassName]
             .filter(Boolean)
             .join(' ')}
         >
-          <thead className="bg-surface-subtle">
+          <thead
+            className={hideColumnHeaders ? 'sr-only' : 'bg-surface-subtle'}
+          >
             <tr className="border-b border-border">
               {columns.map((column) => (
                 <th

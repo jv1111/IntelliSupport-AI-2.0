@@ -5,13 +5,23 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { StoreService } from '../store/store.service.js';
 import type { CreateProductInput } from './dto/create-product.input.js';
 import type { UpdateProductInput } from './dto/update-product.input.js';
 import type { ProductModel } from './models/product.model.js';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storeService: StoreService,
+  ) {}
+
+  async countByStore(storeId: string): Promise<number> {
+    return this.prisma.product.count({
+      where: { storeId },
+    });
+  }
 
   async findBookmarkedByClient(userClientId: string): Promise<ProductModel[]> {
     const bookmarks = await this.prisma.clientProductBookmark.findMany({
@@ -75,7 +85,7 @@ export class ProductsService {
     userBusinessId: string,
     search?: string,
   ): Promise<ProductModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const products = await this.prisma.product.findMany({
       where: {
         storeId,
@@ -150,7 +160,7 @@ export class ProductsService {
   }
 
   async findOne(userBusinessId: string, id: string): Promise<ProductModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const product = await this.prisma.product.findFirst({
       where: { id, storeId },
     });
@@ -166,7 +176,7 @@ export class ProductsService {
     userBusinessId: string,
     input: CreateProductInput,
   ): Promise<ProductModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const name = input.name.trim();
     const description = input.description.trim();
 
@@ -289,7 +299,7 @@ export class ProductsService {
     userBusinessId: string,
     productId: string,
   ): Promise<string> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const product = await this.prisma.product.findFirst({
       where: { id: productId, storeId },
       select: { isSample: true },
@@ -304,19 +314,6 @@ export class ProductsService {
     }
 
     return storeId;
-  }
-
-  private async getStoreId(userBusinessId: string): Promise<string> {
-    const store = await this.prisma.store.findUnique({
-      where: { userBusinessId },
-      select: { id: true },
-    });
-
-    if (!store) {
-      throw new NotFoundException('Store not found');
-    }
-
-    return store.id;
   }
 
   private normalizePrice(

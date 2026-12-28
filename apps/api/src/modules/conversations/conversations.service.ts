@@ -6,10 +6,11 @@ import {
 import {
   ConversationMessageType,
   ConversationSenderType,
-  type ConversationStatus,
+  ConversationStatus,
 } from '../../generated/prisma/enums.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { StoreService } from '../store/store.service.js';
 import { BotManagerService } from '../bot-manager/bot-manager.service.js';
 import { GeminiService } from '../gemini/gemini.service.js';
 import { buildProductInquiryPrompt } from '../gemini/gemini.prompt.js';
@@ -21,6 +22,32 @@ interface ClientInquiryBotQuestion {
   id: string;
   label: string;
   type: 'message' | 'followUp';
+}
+
+export interface ConversationDashboardItem {
+  id: string;
+  subject: string;
+  customer: string;
+  product: string;
+  status: string;
+  statusVariant: string;
+  updatedAt: Date;
+}
+
+export interface ConversationDashboardSummary {
+  total: number;
+  previous: number;
+  active: number;
+  awaiting: number;
+  recentConversations: ConversationDashboardItem[];
+}
+
+export interface ConversationDashboardActivity {
+  id: string;
+  type: 'ai' | 'message';
+  title: string;
+  description: string;
+  createdAt: Date;
 }
 
 function getConversationMessageMetadata(
@@ -45,17 +72,159 @@ function isBotRestarted(metadata: Prisma.JsonValue | null): boolean {
 export class ConversationsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly storeService: StoreService,
     private readonly botManagerService: BotManagerService,
     private readonly geminiService: GeminiService,
     private readonly knowledgeService: KnowledgeService,
     private readonly productsService: ProductsService,
   ) {}
 
+  async getSummary(
+    storeId: string,
+    startDate: Date | null,
+    previousStartDate: Date | null,
+  ): Promise<ConversationDashboardSummary> {
+    const conversationWhere: Prisma.ConversationWhereInput = {
+      storeId,
+      playgroundKey: null,
+      ...(startDate ? { createdAt: { gte: startDate } } : {}),
+    };
+
+    const activeConversationWhere: Prisma.ConversationWhereInput = {
+      storeId,
+      playgroundKey: null,
+      status: {
+        in: [ConversationStatus.OPEN, ConversationStatus.IN_PROGRESS],
+      },
+      ...(startDate
+        ? {
+            OR: [
+              { lastMessageAt: { gte: startDate } },
+              {
+                lastMessageAt: null,
+                createdAt: { gte: startDate },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const previousConversationQuery =
+      startDate && previousStartDate
+        ? this.prisma.conversation.count({
+            where: {
+              storeId,
+              playgroundKey: null,
+              createdAt: {
+                gte: previousStartDate,
+                lt: startDate,
+              },
+            },
+          })
+        : Promise.resolve(0);
+
+    const [total, previous, conversationGroups, recent] = await Promise.all([
+      this.prisma.conversation.count({
+        where: conversationWhere,
+      }),
+      previousConversationQuery,
+      this.prisma.conversation.groupBy({
+        by: ['status'],
+        where: activeConversationWhere,
+        _count: { _all: true },
+      }),
+      this.prisma.conversation.findMany({
+        where: activeConversationWhere,
+        select: {
+          id: true,
+          subject: true,
+          customerName: true,
+          customerEmail: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          lastMessageAt: true,
+          product: {
+            select: {
+              name: true,
+            },
+          },
+        },
+        orderBy: [
+          { lastMessageAt: { sort: 'desc', nulls: 'last' } },
+          { createdAt: 'desc' },
+        ],
+        take: 4,
+      }),
+    ]);
+
+    const countByStatus = (status: ConversationStatus) =>
+      conversationGroups.find((group) => group.status === status)?._count
+        ._all ?? 0;
+
+    return {
+      total,
+      previous,
+      active: countByStatus(ConversationStatus.IN_PROGRESS),
+      awaiting: countByStatus(ConversationStatus.OPEN),
+      recentConversations: recent.map((conversation) =>
+        this.toDashboardConversation(conversation),
+      ),
+    };
+  }
+
+  async getRecentDashboardActivities(
+    storeId: string,
+    startDate: Date | null,
+  ): Promise<ConversationDashboardActivity[]> {
+    const messageWhere: Prisma.ConversationMessageWhereInput = {
+      ...(startDate ? { createdAt: { gte: startDate } } : {}),
+      senderType: {
+        in: [
+          ConversationSenderType.CUSTOMER,
+          ConversationSenderType.AGENT,
+          ConversationSenderType.BOT,
+        ],
+      },
+      conversation: {
+        is: {
+          storeId,
+          playgroundKey: null,
+        },
+      },
+    };
+
+    const messages = await this.prisma.conversationMessage.findMany({
+      where: messageWhere,
+      select: {
+        id: true,
+        senderType: true,
+        metadata: true,
+        createdAt: true,
+        conversation: {
+          select: {
+            subject: true,
+            customerName: true,
+            product: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 10,
+    });
+
+    return messages.map((message) => this.toDashboardMessageActivity(message));
+  }
+
   async findAll(
     userBusinessId: string,
     status?: ConversationStatus,
   ): Promise<ConversationModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     return this.prisma.conversation.findMany({
       where: {
@@ -81,7 +250,7 @@ export class ConversationsService {
     userBusinessId: string,
     id: string,
   ): Promise<ConversationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const conversation = await this.prisma.conversation.findFirst({
       where: {
@@ -106,7 +275,7 @@ export class ConversationsService {
   async findGeneralConversations(
     userBusinessId: string,
   ): Promise<ConversationModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     return this.prisma.conversation.findMany({
       where: {
@@ -131,7 +300,7 @@ export class ConversationsService {
     userBusinessId: string,
     id: string,
   ): Promise<ConversationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const conversation = await this.prisma.conversation.findFirst({
       where: {
@@ -1044,7 +1213,7 @@ export class ConversationsService {
     id: string,
     content: string,
   ): Promise<ConversationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const normalizedContent = content.trim();
 
     if (!normalizedContent) {
@@ -1102,7 +1271,7 @@ export class ConversationsService {
     id: string,
     status: ConversationStatus,
   ): Promise<ConversationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const result = await this.prisma.conversation.updateMany({
       where: {
@@ -1127,7 +1296,7 @@ export class ConversationsService {
     id: string,
     content: string,
   ): Promise<ConversationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const normalizedContent = content.trim();
 
     if (!normalizedContent) {
@@ -1188,7 +1357,7 @@ export class ConversationsService {
     conversationId: string,
     content: string,
   ): Promise<string> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const normalizedContent = content.trim();
 
     if (!normalizedContent) {
@@ -1266,7 +1435,7 @@ export class ConversationsService {
     conversationId: string,
     content: string,
   ): Promise<string> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const normalizedContent = content.trim();
 
     if (!normalizedContent) {
@@ -1348,7 +1517,7 @@ export class ConversationsService {
     productName: string,
     greeting: string,
   ): Promise<ConversationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const normalizedGreeting = greeting.trim();
     const normalizedProductName = productName.trim();
 
@@ -1403,7 +1572,7 @@ export class ConversationsService {
       followUpId?: string;
     },
   ): Promise<string> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const normalizedGreeting = greeting.trim();
     const normalizedQuestion = question.trim();
     const normalizedAnswer = answer.trim();
@@ -1539,7 +1708,7 @@ export class ConversationsService {
     userBusinessId: string,
     productId: string,
   ): Promise<boolean> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const result = await this.prisma.conversation.deleteMany({
       where: {
@@ -1550,6 +1719,91 @@ export class ConversationsService {
     });
 
     return result.count > 0;
+  }
+
+  private toDashboardConversation(conversation: {
+    id: string;
+    subject: string | null;
+    customerName: string | null;
+    customerEmail: string | null;
+    status: ConversationStatus;
+    updatedAt: Date;
+    lastMessageAt: Date | null;
+    product: {
+      name: string;
+    } | null;
+  }): ConversationDashboardItem {
+    const isAwaitingReply = conversation.status === ConversationStatus.OPEN;
+
+    return {
+      id: conversation.id,
+      subject:
+        conversation.subject?.trim() ||
+        (conversation.product?.name
+          ? `${conversation.product.name} inquiry`
+          : 'General inquiry'),
+      customer:
+        conversation.customerName?.trim() ||
+        conversation.customerEmail?.trim() ||
+        'Customer',
+      product: conversation.product?.name ?? 'General inquiry',
+      status: isAwaitingReply ? 'Awaiting Reply' : 'Active',
+      statusVariant: isAwaitingReply ? 'warning' : 'info',
+      updatedAt: conversation.lastMessageAt ?? conversation.updatedAt,
+    };
+  }
+
+  private toDashboardMessageActivity(message: {
+    id: string;
+    senderType: ConversationSenderType;
+    metadata: Prisma.JsonValue | null;
+    createdAt: Date;
+    conversation: {
+      subject: string | null;
+      customerName: string | null;
+      product: {
+        name: string;
+      } | null;
+    };
+  }): ConversationDashboardActivity {
+    const metadata =
+      message.metadata !== null &&
+      typeof message.metadata === 'object' &&
+      !Array.isArray(message.metadata)
+        ? (message.metadata as Prisma.JsonObject)
+        : null;
+
+    const isGeminiReply = metadata?.source === 'GEMINI';
+    const isBotReply = message.senderType === ConversationSenderType.BOT;
+
+    const customer = message.conversation.customerName?.trim() || 'A customer';
+
+    const subject =
+      message.conversation.subject?.trim() ||
+      message.conversation.product?.name ||
+      'a conversation';
+
+    const title = isBotReply
+      ? isGeminiReply
+        ? 'AI auto-reply'
+        : 'Instant chat reply'
+      : message.senderType === ConversationSenderType.AGENT
+        ? 'Agent reply'
+        : 'New message';
+
+    const description = isBotReply
+      ? `Automated response sent in ${customer}'s ${subject}`
+      : message.senderType === ConversationSenderType.AGENT
+        ? `A business agent replied to ${customer} about ${subject}`
+        : `${customer} sent a message about ${subject}`;
+
+    return {
+      id: `message-${message.id}`,
+      type: isBotReply ? 'ai' : 'message',
+      title,
+      description,
+      createdAt: message.createdAt,
+    };
   }
 
   private async sendGeneralMessage(
@@ -1652,22 +1906,5 @@ export class ConversationsService {
     }
 
     return store;
-  }
-
-  private async getStoreId(userBusinessId: string): Promise<string> {
-    const store = await this.prisma.store.findUnique({
-      where: {
-        userBusinessId,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!store) {
-      throw new NotFoundException('Store not found');
-    }
-
-    return store.id;
   }
 }

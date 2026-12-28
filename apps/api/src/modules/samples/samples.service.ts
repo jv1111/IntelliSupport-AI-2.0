@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { StoreService } from '../store/store.service.js';
 import {
   SAMPLE_KNOWLEDGE_ARTICLES,
   SAMPLE_PRODUCTS,
@@ -19,10 +20,13 @@ import type { SampleProductModel } from './models/sample-product.model.js';
 
 @Injectable()
 export class SamplesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storeService: StoreService,
+  ) {}
 
   async findAll(userBusinessId: string): Promise<SampleProductModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const importedProducts = await this.prisma.product.findMany({
       where: {
@@ -54,7 +58,7 @@ export class SamplesService {
     sampleKey: string,
   ): Promise<SampleProductModel> {
     const template = this.getTemplate(sampleKey);
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     await this.prisma.$transaction((tx) =>
       this.importSampleProduct(tx, storeId, template),
@@ -64,7 +68,7 @@ export class SamplesService {
   }
 
   async addAll(userBusinessId: string): Promise<SampleProductModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     await this.prisma.$transaction(async (tx) => {
       for (const template of SAMPLE_PRODUCTS) {
@@ -77,7 +81,7 @@ export class SamplesService {
 
   async remove(userBusinessId: string, sampleKey: string): Promise<boolean> {
     this.getTemplate(sampleKey);
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const product = await this.prisma.product.findFirst({
       where: {
@@ -123,7 +127,7 @@ export class SamplesService {
   }
 
   async removeAll(userBusinessId: string): Promise<boolean> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.knowledgeArticle.deleteMany({
@@ -334,22 +338,5 @@ export class SamplesService {
     }
 
     return template;
-  }
-
-  private async getStoreId(userBusinessId: string): Promise<string> {
-    const store = await this.prisma.store.findUnique({
-      where: {
-        userBusinessId,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!store) {
-      throw new NotFoundException('Store not found');
-    }
-
-    return store.id;
   }
 }

@@ -4,16 +4,26 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { StoreService } from '../store/store.service.js';
 import type { CreateKnowledgeArticleInput } from './dto/create-knowledge-article.input.js';
 import type { UpdateKnowledgeArticleInput } from './dto/update-knowledge-article.input.js';
 import type { KnowledgeArticleModel } from './models/knowledge-article.model.js';
 
 @Injectable()
 export class KnowledgeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storeService: StoreService,
+  ) {}
+
+  async countByStore(storeId: string): Promise<number> {
+    return this.prisma.knowledgeArticle.count({
+      where: { storeId },
+    });
+  }
 
   async findAll(userBusinessId: string): Promise<KnowledgeArticleModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     return this.prisma.knowledgeArticle.findMany({
       where: { storeId },
@@ -26,7 +36,7 @@ export class KnowledgeService {
     userBusinessId: string,
     id: string,
   ): Promise<KnowledgeArticleModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const article = await this.prisma.knowledgeArticle.findFirst({
       where: { id, storeId },
       include: { product: { select: { name: true } } },
@@ -43,7 +53,7 @@ export class KnowledgeService {
     userBusinessId: string,
     input: CreateKnowledgeArticleInput,
   ): Promise<KnowledgeArticleModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const title = input.title.trim();
     const content = input.content.trim();
 
@@ -78,7 +88,7 @@ export class KnowledgeService {
     id: string,
     input: UpdateKnowledgeArticleInput,
   ): Promise<KnowledgeArticleModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const data: {
       title?: string;
       topic?: string;
@@ -137,7 +147,7 @@ export class KnowledgeService {
   }
 
   async remove(userBusinessId: string, id: string): Promise<boolean> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     await this.ensureEditableArticle(storeId, id);
 
     const result = await this.prisma.knowledgeArticle.deleteMany({
@@ -175,7 +185,7 @@ export class KnowledgeService {
     userBusinessId: string,
     productId: string,
   ): Promise<KnowledgeArticleModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const product = await this.prisma.product.findFirst({
       where: { id: productId, storeId },
@@ -194,19 +204,6 @@ export class KnowledgeService {
       include: { product: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
     });
-  }
-
-  private async getStoreId(userBusinessId: string): Promise<string> {
-    const store = await this.prisma.store.findUnique({
-      where: { userBusinessId },
-      select: { id: true },
-    });
-
-    if (!store) {
-      throw new NotFoundException('Store not found');
-    }
-
-    return store.id;
   }
 
   private async validateProduct(storeId: string, productId: string) {

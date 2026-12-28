@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { StoreService } from '../store/store.service.js';
 import type { BotReplyFollowUpInput } from './dto/bot-reply-follow-up.input.js';
 import type { BotReplyMessageInput } from './dto/bot-reply-message.input.js';
 import type { CreateBotReplyConfigurationInput } from './dto/create-bot-reply-configuration.input.js';
@@ -21,6 +22,13 @@ const BOT_SETTING_KEYS = [
 ] as const;
 
 type BotSettingKey = (typeof BOT_SETTING_KEYS)[number];
+
+export interface BotManagerDashboardSummary {
+  enabled: boolean;
+  instantReply: boolean;
+  resolutionRate: number | null;
+  configuredProducts: number;
+}
 
 interface NormalizedFollowUp {
   id?: string;
@@ -54,10 +62,44 @@ interface FollowUpRecord {
 
 @Injectable()
 export class BotManagerService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storeService: StoreService,
+  ) {}
+
+  async getSummary(storeId: string): Promise<BotManagerDashboardSummary> {
+    const [botSettings, configuredProducts] = await Promise.all([
+      this.prisma.botSetting.findMany({
+        where: {
+          storeId,
+          key: {
+            in: ['AI_SUPPORT_ASSISTANT', 'INSTANT_CHAT_REPLY'],
+          },
+        },
+        select: {
+          key: true,
+          enabled: true,
+        },
+      }),
+      this.prisma.botReplyConfiguration.count({
+        where: { storeId },
+      }),
+    ]);
+
+    return {
+      enabled:
+        botSettings.find(({ key }) => key === 'AI_SUPPORT_ASSISTANT')
+          ?.enabled ?? false,
+      instantReply:
+        botSettings.find(({ key }) => key === 'INSTANT_CHAT_REPLY')?.enabled ??
+        false,
+      resolutionRate: null,
+      configuredProducts,
+    };
+  }
 
   async findSettings(userBusinessId: string): Promise<BotSettingModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     return Promise.all(
       BOT_SETTING_KEYS.map((key) =>
@@ -80,7 +122,7 @@ export class BotManagerService {
   }
 
   async isInstantChatReplyEnabled(userBusinessId: string): Promise<boolean> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const setting = await this.prisma.botSetting.findUnique({
       where: {
@@ -101,7 +143,7 @@ export class BotManagerService {
     userBusinessId: string,
     input: UpdateBotManagerSettingInput,
   ): Promise<BotSettingModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     if (!(BOT_SETTING_KEYS as readonly string[]).includes(input.key)) {
       throw new BadRequestException('Invalid bot setting');
@@ -126,7 +168,7 @@ export class BotManagerService {
   }
 
   async findAll(userBusinessId: string): Promise<BotReplyConfigurationModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const configurations = await this.prisma.botReplyConfiguration.findMany({
       where: { storeId },
@@ -157,7 +199,7 @@ export class BotManagerService {
     userBusinessId: string,
     id: string,
   ): Promise<BotReplyConfigurationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const configuration = await this.prisma.botReplyConfiguration.findFirst({
       where: {
@@ -218,7 +260,7 @@ export class BotManagerService {
     id: string,
     productId?: string,
   ): Promise<BotReplyMessageModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const message = await this.prisma.botReplyMessage.findFirst({
       where: {
@@ -285,7 +327,7 @@ export class BotManagerService {
     userBusinessId: string,
     input: CreateBotReplyConfigurationInput,
   ): Promise<BotReplyConfigurationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const messages = this.normalizeMessages(input.messages);
 
     const product = await this.prisma.product.findFirst({
@@ -365,7 +407,7 @@ export class BotManagerService {
     id: string,
     input: UpdateBotReplyConfigurationInput,
   ): Promise<BotReplyConfigurationModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const messages = this.normalizeMessages(input.messages);
 
     const configuration = await this.prisma.botReplyConfiguration.findFirst({
@@ -454,7 +496,7 @@ export class BotManagerService {
   }
 
   async remove(userBusinessId: string, id: string): Promise<boolean> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const configuration = await this.prisma.botReplyConfiguration.findFirst({
       where: { id, storeId },
@@ -490,7 +532,7 @@ export class BotManagerService {
     userBusinessId: string,
     productId: string,
   ): Promise<BotReplyConfigurationModel | null> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const configuration = await this.prisma.botReplyConfiguration.findFirst({
       where: { storeId, productId },
@@ -509,7 +551,7 @@ export class BotManagerService {
     id: string,
     productId?: string,
   ): Promise<BotReplyFollowUpModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const followUp = await this.prisma.botReplyFollowUp.findFirst({
       where: {
@@ -549,23 +591,6 @@ export class BotManagerService {
         nestedFollowUps: [],
       })),
     };
-  }
-
-  private async getStoreId(userBusinessId: string): Promise<string> {
-    const store = await this.prisma.store.findUnique({
-      where: {
-        userBusinessId,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!store) {
-      throw new NotFoundException('Store not found');
-    }
-
-    return store.id;
   }
 
   private normalizeMessages(

@@ -6,15 +6,110 @@ import {
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client.js';
-import { SupportTicketPriority } from '../../generated/prisma/enums.js';
+import {
+  SupportTicketPriority,
+  SupportTicketStatus,
+} from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { StoreService } from '../store/store.service.js';
 import type { CreateSupportTicketInput } from './dto/create-support-ticket.input.js';
 import type { UpdateSupportTicketInput } from './dto/update-support-ticket.input.js';
 import type { SupportTicketModel } from './models/support-ticket.model.js';
 
+export interface SupportTicketDashboardSummary {
+  open: number;
+  inProgress: number;
+  unresolved: number;
+  high: number;
+  medium: number;
+  low: number;
+}
+
+export interface SupportTicketDashboardActivity {
+  id: string;
+  type: 'ticket';
+  title: string;
+  description: string;
+  createdAt: Date;
+}
+
 @Injectable()
 export class SupportTicketsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storeService: StoreService,
+  ) {}
+
+  async getSummary(
+    storeId: string,
+    startDate: Date | null,
+  ): Promise<SupportTicketDashboardSummary> {
+    const ticketGroups = await this.prisma.supportTicket.groupBy({
+      by: ['status', 'priority'],
+      where: {
+        storeId,
+        ...(startDate ? { createdAt: { gte: startDate } } : {}),
+      },
+      _count: { _all: true },
+    });
+
+    const countByStatus = (status: SupportTicketStatus) =>
+      ticketGroups
+        .filter((group) => group.status === status)
+        .reduce((total, group) => total + group._count._all, 0);
+
+    const activeTicketGroups = ticketGroups.filter(
+      (group) =>
+        group.status === SupportTicketStatus.OPEN ||
+        group.status === SupportTicketStatus.IN_PROGRESS,
+    );
+
+    const countByPriority = (priority: SupportTicketPriority) =>
+      activeTicketGroups
+        .filter((group) => group.priority === priority)
+        .reduce((total, group) => total + group._count._all, 0);
+
+    const open = countByStatus(SupportTicketStatus.OPEN);
+    const inProgress = countByStatus(SupportTicketStatus.IN_PROGRESS);
+
+    return {
+      open,
+      inProgress,
+      unresolved: open + inProgress,
+      high: countByPriority(SupportTicketPriority.HIGH),
+      medium: countByPriority(SupportTicketPriority.MEDIUM),
+      low: countByPriority(SupportTicketPriority.LOW),
+    };
+  }
+
+  async getRecentDashboardActivities(
+    storeId: string,
+    startDate: Date | null,
+  ): Promise<SupportTicketDashboardActivity[]> {
+    const tickets = await this.prisma.supportTicket.findMany({
+      where: {
+        storeId,
+        ...(startDate ? { updatedAt: { gte: startDate } } : {}),
+      },
+      select: {
+        id: true,
+        code: true,
+        subject: true,
+        status: true,
+        updatedAt: true,
+      },
+      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+      take: 10,
+    });
+
+    return tickets.map((ticket) => ({
+      id: `ticket-${ticket.id}`,
+      type: 'ticket',
+      title: 'Ticket updated',
+      description: `#${ticket.code} ${ticket.subject} · ${ticket.status.toLowerCase().replace(/_/g, ' ')}`,
+      createdAt: ticket.updatedAt,
+    }));
+  }
 
   async findAll(
     userBusinessId: string,
@@ -22,7 +117,7 @@ export class SupportTicketsService {
     status?: Prisma.SupportTicketWhereInput['status'],
     priority?: Prisma.SupportTicketWhereInput['priority'],
   ): Promise<SupportTicketModel[]> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     return this.prisma.supportTicket.findMany({
       where: {
@@ -39,7 +134,7 @@ export class SupportTicketsService {
     userBusinessId: string,
     id: string,
   ): Promise<SupportTicketModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const ticket = await this.prisma.supportTicket.findFirst({
       where: {
@@ -59,7 +154,7 @@ export class SupportTicketsService {
     userBusinessId: string,
     input: CreateSupportTicketInput,
   ): Promise<SupportTicketModel> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
     const subject = input.subject.trim();
 
     if (!subject) {
@@ -163,7 +258,7 @@ export class SupportTicketsService {
       );
     }
 
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const result = await this.prisma.supportTicket.updateMany({
       where: {
@@ -181,7 +276,7 @@ export class SupportTicketsService {
   }
 
   async remove(userBusinessId: string, id: string): Promise<boolean> {
-    const storeId = await this.getStoreId(userBusinessId);
+    const storeId = await this.storeService.getStoreId(userBusinessId);
 
     const result = await this.prisma.supportTicket.deleteMany({
       where: {
@@ -238,23 +333,6 @@ export class SupportTicketsService {
         },
       ],
     };
-  }
-
-  private async getStoreId(userBusinessId: string): Promise<string> {
-    const store = await this.prisma.store.findUnique({
-      where: {
-        userBusinessId,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!store) {
-      throw new NotFoundException('Store not found');
-    }
-
-    return store.id;
   }
 
   private generateTicketCode(): string {

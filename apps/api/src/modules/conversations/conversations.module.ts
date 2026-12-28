@@ -5,6 +5,7 @@ import { GeminiModule } from '../gemini/gemini.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { ProductsModule } from '../products/products.module.js';
 import { SessionsModule } from '../sessions/sessions.module.js';
+import { StoreModule } from '../store/store.module.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { ConversationsResolver } from './conversations.resolver.js';
 import { ConversationsService } from './conversations.service.js';
@@ -13,6 +14,7 @@ import { ConversationsService } from './conversations.service.js';
   imports: [
     PrismaModule,
     SessionsModule,
+    StoreModule,
     BotManagerModule,
     GeminiModule,
     KnowledgeModule,
