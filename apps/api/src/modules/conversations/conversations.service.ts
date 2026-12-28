@@ -348,6 +348,37 @@ export class ConversationsService {
     });
   }
 
+  async isClientInquiryInstantChatReplyEnabled(
+    productId: string,
+  ): Promise<boolean> {
+    const normalizedProductId = productId.trim();
+
+    if (!normalizedProductId) {
+      throw new BadRequestException('Product ID is required');
+    }
+
+    const product = await this.prisma.product.findUnique({
+      where: {
+        id: normalizedProductId,
+      },
+      select: {
+        store: {
+          select: {
+            userBusinessId: true,
+          },
+        },
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    return this.botManagerService.isInstantChatReplyEnabled(
+      product.store.userBusinessId,
+    );
+  }
+
   async getClientInquiryBotQuestions(
     userClientId: string,
     productId: string,

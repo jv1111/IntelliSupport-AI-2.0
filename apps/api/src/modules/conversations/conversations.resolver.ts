@@ -77,6 +77,18 @@ export class ConversationsResolver {
     );
   }
 
+  @Query(() => Boolean)
+  async clientInquiryInstantChatReplyEnabled(
+    @Args('productId') productId: string,
+    @Context() context: ConversationsGraphQLContext,
+  ): Promise<boolean> {
+    await this.getClientUser(context.req);
+
+    return this.conversationsService.isClientInquiryInstantChatReplyEnabled(
+      productId,
+    );
+  }
+
   @Query(() => [ClientInquiryBotQuestionModel])
   async clientInquiryBotQuestions(
     @Args('productId') productId: string,

@@ -17,6 +17,7 @@ interface ConversationData {
   sendClientGeneralConversationMessage?: ConversationRecord;
   sendClientInquiryMessage?: ConversationRecord;
   clientConversations?: ConversationRecord[];
+  clientInquiryInstantChatReplyEnabled?: boolean;
   clientInquiryBotQuestions?: ClientInquiryBotQuestion[];
   sendClientInquiryBotReply?: ClientInquiryBotReply;
   restartClientInquiryBot?: ClientInquiryBotQuestion[];
@@ -65,7 +66,7 @@ async function requestClientConversation<
 
   const response = result.payload.data[responseField];
 
-  if (!response) {
+  if (response === undefined || response === null) {
     throw new Error('Conversation response is unavailable.');
   }
 
@@ -209,6 +210,27 @@ export async function sendClientInquiryGeminiReply(
     },
     'sendClientInquiryGeminiReply',
     'generate an AI reply',
+  );
+}
+
+export async function getClientInquiryInstantChatReplyEnabled(
+  productId: string,
+): Promise<boolean> {
+  const normalizedProductId = productId.trim();
+
+  if (!normalizedProductId) {
+    throw new Error('Product ID is required.');
+  }
+
+  return requestClientConversation(
+    `query ClientInquiryInstantChatReplyEnabled($productId: String!) {
+      clientInquiryInstantChatReplyEnabled(productId: $productId)
+    }`,
+    {
+      productId: normalizedProductId,
+    },
+    'clientInquiryInstantChatReplyEnabled',
+    'load instant chat reply settings',
   );
 }
 

@@ -138,6 +138,7 @@ export function useClientConversations({
   getClientConversations,
   sendConversationMessage,
   sendInquiryMessage,
+  getClientInquiryInstantChatReplyEnabled,
   getClientInquiryBotQuestions,
   sendClientInquiryBotReply,
   sendClientInquiryGeminiReply,
@@ -160,6 +161,10 @@ export function useClientConversations({
 
   const [quickQuestionsState, setQuickQuestionsState] =
     useState<ClientInquiryQuickQuestionsState | null>(null);
+  const [instantChatReplyState, setInstantChatReplyState] = useState<{
+    productId: string;
+    enabled: boolean;
+  } | null>(null);
   const [isSendingBotReply, setIsSendingBotReply] = useState(false);
   const [restartingConversationId, setRestartingConversationId] = useState<
     string | null
@@ -170,6 +175,11 @@ export function useClientConversations({
   );
   const selectedInquiryProductId =
     selectedInquiry?.kind === 'inquiry' ? selectedInquiry.productId : undefined;
+  const instantChatReplyEnabledForSelectedInquiry =
+    selectedInquiryProductId !== undefined &&
+    instantChatReplyState?.productId === selectedInquiryProductId &&
+    instantChatReplyState.enabled;
+
   const selectedInquiryConversationId =
     selectedInquiry?.kind === 'inquiry' &&
     !selectedInquiry.id.startsWith('temporary-inquiry:')
@@ -208,6 +218,38 @@ export function useClientConversations({
     quickQuestionsRequestKey &&
     quickQuestionsState?.requestKey !== quickQuestionsRequestKey,
   );
+
+  useEffect(() => {
+    if (!selectedInquiryProductId) {
+      return;
+    }
+
+    let active = true;
+
+    void getClientInquiryInstantChatReplyEnabled(selectedInquiryProductId)
+      .then((enabled) => {
+        if (active) {
+          setInstantChatReplyState({
+            productId: selectedInquiryProductId,
+            enabled,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Unable to load instant chat reply settings.', error);
+
+        if (active) {
+          setInstantChatReplyState({
+            productId: selectedInquiryProductId,
+            enabled: false,
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [getClientInquiryInstantChatReplyEnabled, selectedInquiryProductId]);
 
   const hasConnectedRef = useRef(false);
 
@@ -601,6 +643,7 @@ export function useClientConversations({
 
   const canRestartBot = Boolean(
     selectedInquiryConversationId &&
+    instantChatReplyEnabledForSelectedInquiry &&
     hasRestartableReply &&
     !isLoadingQuickQuestions &&
     !isSendingBotReply,

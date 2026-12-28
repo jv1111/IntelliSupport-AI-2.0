@@ -26,6 +26,9 @@ export interface ClientConversationActions {
     content: string,
     conversationId?: string,
   ) => Promise<ConversationRecord>;
+  getClientInquiryInstantChatReplyEnabled: (
+    productId: string,
+  ) => Promise<boolean>;
   getClientInquiryBotQuestions: (
     productId: string,
     conversationId?: string,

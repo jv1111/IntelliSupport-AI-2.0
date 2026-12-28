@@ -11,6 +11,7 @@ import {
   getClientConversations,
   sendClientGeneralConversationMessage,
   sendClientInquiryMessage,
+  getClientInquiryInstantChatReplyEnabled,
   getClientInquiryBotQuestions,
   sendClientInquiryBotReply,
   sendClientInquiryGeminiReply,
@@ -105,6 +106,9 @@ export default async function ConversationsPage({
               sendConversationMessage={sendClientGeneralConversationMessage}
               getClientConversations={getClientConversations}
               sendInquiryMessage={sendClientInquiryMessage}
+              getClientInquiryInstantChatReplyEnabled={
+                getClientInquiryInstantChatReplyEnabled
+              }
               getClientInquiryBotQuestions={getClientInquiryBotQuestions}
               sendClientInquiryBotReply={sendClientInquiryBotReply}
               sendClientInquiryGeminiReply={sendClientInquiryGeminiReply}
